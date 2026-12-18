@@ -1,21 +1,21 @@
 {
-  "versao": "1.30",
-  "notas": "v1.30: botao 'Dividir conta' movido da secao Fechamento de mesa para a secao Pagamento, junto de Registrar pagamento parcial e Pagar por item. Painel igual (2 a 20 pessoas sobre o saldo, centavos exatos, receber parte a parte); Fechamento fica so com conferencia, fechar conta e cancelar comanda.",
+  "versao": "1.31",
+  "notas": "v1.31: tela de Relatorios dimensionada para o celular. Filtro De/Ate lado a lado ocupando a largura disponivel e botao Buscar em largura total abaixo no celular (no computador continua numa linha so), sem rolagem horizontal; linhas de resumo/garcom/produtos com valor alinhado sem cortar nomes longos. Mesmo encolhimento nos campos lado a lado das outras telas.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "c678f7c496e12e17bd2cc0d7e73e440de050fa8525e62e350b6114462e0834f5"
+      "sha256": "dcea941dea2c21f125bc69b754f355a001a79023f55e2af3510c4d6b51b937b9"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "0c1f2a4776ff086637c1c26e2bee24461e14620d5c142d2a211f8bf188654036"
+      "sha256": "180185883caddd27c13c01ba9e356c3c657059a1ed291bf7878e0c3eae404776"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "1ec28c02f7374ef4021a6ad042d56d3b8f6c7f66cd1e113968baed0d69eb350c"
+      "sha256": "9a9da82f4a2ad14733781748ac990cbc96c36b29d9ec9b58df8467aa93ca7ac6"
     },
     {
       "nome": "iniciar-bar.bat",

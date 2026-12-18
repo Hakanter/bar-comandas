@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.30
+# Sistema de Gestão do Bar — v1.31
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,21 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.30) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.31) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.31** — **tela de Relatórios dimensionada para o celular**:
+  os campos De/Até e o botão Buscar estouravam a largura e
+  forçavam rolagem horizontal. Agora De e Até ficam lado a lado
+  ocupando a largura disponível e o Buscar vai em largura total
+  abaixo no celular (no computador continua tudo numa linha);
+  linhas de resumo, garçom e produtos mantêm o valor alinhado
+  sem cortar nomes longos. Mesmo ajuste de encolhimento aplicado
+  aos campos lado a lado das outras telas. Sem mudança de
+  função nem de valores.
 
 - **v1.30** — **botão "Dividir conta" na seção Pagamento**: saiu da
   seção Fechamento de mesa e ficou junto de Registrar pagamento
