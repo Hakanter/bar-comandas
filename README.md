@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v20
+# Sistema de Gestão do Bar — v21
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,31 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v20) e substitui todas as anteriores.**
+**Esta é a versão atual (v21) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v21** — **botão "Dividir conta" no fechamento de mesa** (pedido do
+  Felipe): na seção **Fechamento de mesa**, ao lado de imprimir a
+  conferência e fechar a conta. Abre um painel para escolher o número
+  de pessoas (**− / +**, de 2 a 20) e mostra o valor de cada parte
+  sobre o **saldo restante** (total com taxa, já descontados os
+  pagamentos parciais), em **centavos exatos** — ex.: R$ 100,00 em 3
+  pessoas = R$ 33,34 + R$ 33,33 + R$ 33,33, e a soma fecha o saldo.
+  Cada parte tem botão **"Receber R$ …"**, que registra o pagamento
+  como **pagamento parcial** comum (sem perguntar forma de pagamento —
+  continua no relatório da maquininha) e marca a parte como paga, até
+  o saldo zerar; o número de pessoas trava depois do primeiro
+  recebimento. Fechar o painel sem receber nada não altera a comanda.
+  A divisão é só ajuda de cálculo/registro: **não cria mesas nem
+  comandas separadas**, vale para salão e delivery e o garçom pode
+  usar. A trava de só fechar com a **conferência impressa e
+  atualizada** continua valendo — receber partes depois de imprimir
+  desatualiza a conferência e pede reimprimir antes de fechar, como
+  qualquer pagamento parcial. Sem taxa de entrega e sem comissão de
+  garçom.
 
 - **v20** — **tela Cadastros e menu reorganizado** (pedido do Felipe):
   saem do menu principal as telas **Produtos**, **Fornecedores** e
@@ -290,10 +310,10 @@ cada um antes de qualquer troca.
 
 **Jeito manual por .zip (desde a v18, sem descompactar nada):**
 
-1. Baixe o arquivo `.zip` da nova versão (ex.: `bar-comandas-v20.zip`).
+1. Baixe o arquivo `.zip` da nova versão (ex.: `bar-comandas-v21.zip`).
 2. Entre como **admin** e abra **Configurações → Atualizar sistema**.
 3. Escolha o arquivo `.zip` e toque em **Verificar pacote** — confira
-   a troca de versão mostrada (ex.: v19 → v20).
+   a troca de versão mostrada (ex.: v20 → v21).
 4. Toque em **Atualizar agora**, confirme e **aguarde**: o sistema faz
    backup automático, atualiza, reinicia sozinho e a tela recarrega
    já na versão nova. Não feche a tela durante o processo.
@@ -308,7 +328,7 @@ os arquivos de uma versão anterior em Configurações → Atualizar sistema.
 **Jeito manual descompactando (emergência):**
 
 1. Feche o sistema (feche a janela do `iniciar-bar.bat`).
-2. Descompacte o `bar-comandas-v20.zip` **por cima** da pasta atual,
+2. Descompacte o `bar-comandas-v21.zip` **por cima** da pasta atual,
    substituindo os arquivos. O zip contém só os 4 arquivos do programa
    (`app.py`, `index.html`, `README.md`, `iniciar-bar.bat`) e **não**
    contém o banco de dados (`bar.db`), então produtos, comandas e
@@ -326,12 +346,12 @@ este manifesto estável:
 
     https://raw.githubusercontent.com/Hakanter/bar-comandas/main/atualizacao.json
 
-Para publicar, por exemplo, a v20:
+Para publicar, por exemplo, a v21:
 
 1. Prepare os 4 arquivos da nova versão (`app.py`, `index.html`,
    `README.md`, `iniciar-bar.bat`) já com a versão nova visível no
    topo, na tela de login e em Configurações (`VERSAO = "20.0"` no
-   `app.py`, histórico v1–v20 neste README).
+   `app.py`, histórico v1–v21 neste README).
 2. Calcule o sha256 de cada arquivo final (no Windows:
    `certutil -hashfile app.py SHA256`; no Linux/macOS:
    `sha256sum app.py index.html README.md iniciar-bar.bat`).
@@ -363,7 +383,7 @@ Regras que o sistema impõe ao manifesto (não adianta tentar burlar):
 só os 4 nomes de arquivo acima; URLs obrigatoriamente `https` em
 `raw.githubusercontent.com/Hakanter/bar-comandas/`; sha256 conferindo
 arquivo a arquivo; `app.py` compilando e declarando a mesma versão do
-manifesto; README citando a versão maior (ex.: `v20`). Versão igual ou
+manifesto; README citando a versão maior (ex.: `v21`). Versão igual ou
 mais antiga que a instalada é ignorada.
 
 ## Cardápio Zero Grau Cervejaria (v17)

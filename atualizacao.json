@@ -1,21 +1,21 @@
 {
-  "versao": "20.0",
-  "notas": "v20: nova tela Cadastros com Cadastro de Produtos (com categorias e importar cardapio), Cadastro de Compras, Cadastro de Fornecedores e Cadastro de Usuarios; Configuracoes exclusiva para configuracoes do sistema.",
+  "versao": "21.0",
+  "notas": "v21: botao Dividir conta no fechamento de mesa — divide o saldo restante entre 2 a 20 pessoas em centavos exatos e recebe cada parte como pagamento parcial, ate zerar o saldo.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "ad8c09580e260741210b41033b7ff365be0fc03cc7234931bb2090a9c0dfa59d"
+      "sha256": "f61f03dad69be0d450fb0e55e9b1d11faf68602c9d92647250d17c151f65b1d1"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "1d8e2d8dd18a97896f3263449a485960dbe7aca47d170936e12eb52652cc272a"
+      "sha256": "74be7be0f930e7dda3f15ba83d9cea5f2138c6ab9bb6e53e8486e081f6daca85"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "71ee1dff4b0838d924abe51f1785bdd947b44cdf4f9fa9b63b0e149294840a92"
+      "sha256": "b8717633c9ad39d8603e6a9ca6270477427033d04398ccfa011c42a6f6579ee9"
     },
     {
       "nome": "iniciar-bar.bat",

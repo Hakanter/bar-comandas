@@ -132,6 +132,16 @@
   .acoes-comanda { display: grid; gap: 10px; }
   .acoes-comanda .btn { margin-top: 0; padding: 15px 18px; }
   .acoes-comanda .destrutiva { margin-top: 14px; padding-top: 14px; border-top: 1px solid #3a3a3a; }
+  /* v21: painel Dividir conta no fechamento */
+  .painel-divisao { background: #181818; border: 2px solid #e8a020; border-radius: 13px; padding: 14px; }
+  .painel-divisao h3 { margin-top: 0; }
+  .divisao-pessoas { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 10px 0; }
+  .divisao-pessoas .qtd-passo { min-width: 64px; }
+  .divisao-pessoas .rotulo-pessoas { text-align: center; font-weight: 700; color: #bbb; }
+  .parte-divisao { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #2c2c2c; }
+  .parte-divisao .nome { flex: 1; font-weight: 700; }
+  .parte-divisao.paga { color: #7ee2a0; }
+  .parte-divisao .btn { width: auto; margin: 0; padding: 11px 14px; white-space: nowrap; }
   .total { font-size: 22px; font-weight: 800; text-align: right; margin-top: 10px; }
   .resumo { text-align: right; color: #bbb; line-height: 1.6; }
   .voltar { background: none; border: 0; color: #e8a020; font-size: 16px; cursor: pointer; padding: 0 0 12px; }
@@ -853,6 +863,8 @@ function renderComanda() {
           : '🧾 Conferência ainda não impressa: imprima a conferência antes de fechar a mesa.')}</p>
       <div class="acoes-comanda">
         <button class="btn sec" onclick="imprimirConferencia()">🧾 Imprimir conferência (pré-conta do cliente)</button>
+        <button class="btn sec" onclick="abrirDivisao()"${c.saldo > 0 ? '' : ' disabled title="Sem saldo para dividir"'}>👥 Dividir conta${c.saldo > 0 ? ' — saldo de ' + fmt(c.saldo) : ' — sem saldo'}</button>
+        ${painelDivisao(c)}
         <button class="btn" onclick="fecharConta()">Fechar conta — cobrar saldo de ${fmt(c.saldo)}</button>
         <div class="destrutiva">
           <button class="btn vermelho" onclick="cancelarComanda()">Cancelar comanda</button>
@@ -909,6 +921,97 @@ async function atualizarComanda() {
   if (m) comanda = m.comanda;
   renderComanda();
 }
+
+/* ---------- v21: Dividir conta (ajuda de calculo/registro) ----------
+   Divide o SALDO restante (total com taxa - parciais ja feitos) entre
+   2 e 20 pessoas, em centavos exatos: os centavos que sobram vao para
+   as primeiras partes (R$ 100,00 em 3 = 33,34 + 33,33 + 33,33).
+   Receber uma parte registra pagamento parcial comum (sem perguntar
+   forma de pagamento); nao cria mesa nem comanda nova. Fechar o painel
+   sem receber nada nao altera a comanda. */
+let divisaoConta = null; // {comanda_id, id, pessoas, partes:[centavos], pagas:[bool], aberta}
+function calcularPartesDivisao(saldoCentavos, pessoas) {
+  const base = Math.floor(saldoCentavos / pessoas);
+  const resto = saldoCentavos - base * pessoas;
+  return Array.from({ length: pessoas }, (_, i) => base + (i < resto ? 1 : 0));
+}
+function abrirDivisao() {
+  if (!comanda || comanda.saldo <= 0) { aviso('Sem saldo para dividir.', true); return; }
+  if (!divisaoConta || divisaoConta.comanda_id !== comanda.id) {
+    const saldoCent = Math.round(comanda.saldo * 100);
+    divisaoConta = { comanda_id: comanda.id,
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      pessoas: 2, saldo_inicial: saldoCent,
+      partes: calcularPartesDivisao(saldoCent, 2), pagas: [false, false], aberta: true };
+  } else divisaoConta.aberta = true;
+  renderComandaMantendoRolagem();
+}
+function fecharPainelDivisao() {
+  if (divisaoConta) divisaoConta.aberta = false;
+  renderComandaMantendoRolagem();
+}
+function mudarPessoasDivisao(delta) {
+  const d = divisaoConta;
+  if (!d || d.pagas.some(p => p)) return; // ja comecou a receber: nao recalcula
+  const n = Math.min(20, Math.max(2, d.pessoas + delta));
+  if (n === d.pessoas) return;
+  d.pessoas = n;
+  d.partes = calcularPartesDivisao(d.saldo_inicial, n);
+  d.pagas = Array(n).fill(false);
+  renderComandaMantendoRolagem();
+}
+function painelDivisao(c) {
+  const d = divisaoConta;
+  if (!d || !d.aberta || d.comanda_id !== c.id) return '';
+  const recebidas = d.pagas.filter(p => p).length;
+  const comecou = recebidas > 0;
+  const tudoPago = recebidas === d.pessoas;
+  return `<div class="painel-divisao">
+    <h3>👥 Dividir conta</h3>
+    <p class="obs">Dividindo o <b>saldo restante de ${fmt(d.saldo_inicial / 100)}</b>
+      (total com taxa, já descontados os pagamentos parciais).
+      Receber uma parte registra como pagamento parcial; a mesa continua aberta.</p>
+    <div class="divisao-pessoas">
+      <button class="btn-passo menos" onclick="mudarPessoasDivisao(-1)"
+        ${comecou || d.pessoas <= 2 ? 'disabled' : ''} aria-label="Menos uma pessoa">−</button>
+      <div><div class="qtd-passo">${d.pessoas}</div>
+        <div class="rotulo-pessoas">pessoas</div></div>
+      <button class="btn-passo mais" onclick="mudarPessoasDivisao(1)"
+        ${comecou || d.pessoas >= 20 ? 'disabled' : ''} aria-label="Mais uma pessoa">+</button>
+    </div>
+    ${d.partes.map((cent, i) => `<div class="parte-divisao${d.pagas[i] ? ' paga' : ''}">
+      <div class="nome">Pessoa ${i + 1}${d.pagas[i] ? ' ✓ pago' : ''}</div>
+      <div><b>${fmt(cent / 100)}</b></div>
+      ${d.pagas[i] ? '' : `<button class="btn verde" onclick="receberParteDivisao(${i})">Receber ${fmt(cent / 100)}</button>`}
+    </div>`).join('')}
+    <p class="obs" style="margin-top:10px">${tudoPago
+      ? '✓ Todas as partes recebidas — saldo zerado. Imprima a conferência atualizada (se pedir) e feche a conta.'
+      : (comecou ? `${recebidas} de ${d.pessoas} partes recebidas · saldo atual: ${fmt(c.saldo)}. O número de pessoas fica travado depois do primeiro recebimento.`
+                 : 'A soma das partes fecha exatamente o saldo, centavo a centavo.')}</p>
+    <button class="btn sec" onclick="fecharPainelDivisao()">Fechar painel de divisão</button>
+  </div>`;
+}
+let recebendoParte = false;
+async function receberParteDivisao(i) {
+  const d = divisaoConta;
+  if (!d || recebendoParte || d.pagas[i]) return;
+  const valor = d.partes[i] / 100;
+  recebendoParte = true;
+  let r;
+  try {
+    r = await api('/api/comandas/pagamento-parcial',
+      { comanda_id: d.comanda_id, valor, divisao_id: d.id, divisao_parte: i + 1 });
+  } finally { recebendoParte = false; }
+  if (r.comanda) {
+    // duplicado = a mesma parte ja tinha sido registrada (duplo toque)
+    d.pagas[i] = true;
+    comanda = r.comanda;
+    aviso(r.duplicado ? `Parte ${i + 1} já estava registrada. Saldo: ${fmt(comanda.saldo)}.`
+      : `Parte ${i + 1} de ${fmt(valor)} recebida. Saldo: ${fmt(comanda.saldo)} — mesa continua aberta.`);
+    renderComandaMantendoRolagem();
+  }
+}
+
 let registrandoPagamento = false;
 async function pagamentoParcial() {
   if (registrandoPagamento) return;
@@ -951,6 +1054,7 @@ async function fecharConta() {
       return;
     }
     if (d.comanda) {
+      divisaoConta = null;
       // fechar nao imprime: a impressao do cliente e pelo botao
       // "Imprimir conferencia", antes do fechamento
       mostrar('mesas');
@@ -961,7 +1065,7 @@ async function fecharConta() {
 async function cancelarComanda() {
   if (!confirm('Cancelar esta comanda sem cobrar?')) return;
   const d = await api('/api/comandas/cancelar', { comanda_id: comanda.id });
-  if (d.ok) mostrar('mesas');
+  if (d.ok) { divisaoConta = null; mostrar('mesas'); }
 }
 /* ---------- Cadastros (Produtos, Compras, Fornecedores, Usuários) ---------- */
 let cadastroAtual = 'produtos';

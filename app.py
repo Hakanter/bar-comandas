@@ -51,7 +51,7 @@ from datetime import datetime, date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-VERSAO = "20.0"
+VERSAO = "21.0"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3639,7 +3639,18 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(
                         {"erro": f"O valor e maior que o saldo da comanda "
                                  f"(R$ {c['saldo']:.2f})."}, 400)
-                if _duplicado(("pagamento", user["id"], cid, valor)):
+                # v21: parte da divisao de conta — partes iguais (ex.: duas
+                # de R$ 33,33) recebidas em seguida sao pagamentos distintos;
+                # o duplo toque na MESMA parte continua deduplicado.
+                divisao_id = str(dados.get("divisao_id") or "")[:40]
+                try:
+                    divisao_parte = int(dados.get("divisao_parte") or 0)
+                except (TypeError, ValueError):
+                    divisao_parte = 0
+                if not 0 <= divisao_parte <= 20:
+                    divisao_parte = 0
+                if _duplicado(("pagamento", user["id"], cid, valor,
+                               divisao_id, divisao_parte)):
                     return self.send_json(
                         {"duplicado": True,
                          "comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
