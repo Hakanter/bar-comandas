@@ -1,21 +1,21 @@
 {
-  "versao": "26.0",
-  "notas": "v26: mensagem de sistema atualizado some sozinha em 4,5s igual ao aviso de senha padrao do admin (ou pelo botao x), dispensa lembrada por atualizacao; aviso de atualizacao pendente com mesas abertas continua fixo.",
+  "versao": "1.27",
+  "notas": "v1.27: renumeracao das versoes (a antiga v26 virou 1.26; proximas 1.28, 1.29...; 2.0 so em atualizacao grande). Sem funcao nova. Quem esta na v26 instala esta uma vez manualmente pelo zip (Forcar mesmo assim); da v1.27 em diante a atualizacao automatica volta ao normal.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "30ae60baf29ddd3567be354554902d8e31d8493b76964ea0878339503ce19ba0"
+      "sha256": "8853899d0400b55d913d9d53058283b03f834c8b51d3dca5713e6ac512ac8b0e"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "0ebb7b81d5bfe3678d35bd87a9084f6223e112aefd06b61f92a01b5383554c3f"
+      "sha256": "9f561fcdc9d25acc2713431e8a294454290e0ba5b4edf81963d6bc1cd9829f6b"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "3fe44ebd5cb791b1a990c64d903b32ca2530d321a9d9c546605bb865f68c331e"
+      "sha256": "5aeb1f9eb62203b0bb8ed173623b8dc76a099feea1fc0485caca4e2ce4fe1050"
     },
     {
       "nome": "iniciar-bar.bat",

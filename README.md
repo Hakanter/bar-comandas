@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v26
+# Sistema de Gestão do Bar — v1.27
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,13 +7,23 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v26) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.27) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
 
-- **v26** — **mensagem de sistema atualizado dispensável**: o aviso
+- **v1.27** — **renumeração das versões** (pedido do Felipe): a
+  antiga v26 passou a ser a **1.26** e as próximas são 1.28, 1.29,
+  ...; só uma atualização grande vira **2.0** (decisão do Felipe).
+  Sem função nova: só a numeração e o comparador de versões por
+  componentes (1.27 < 1.28 < ... < 1.99 < 2.0). **A transição da
+  v26 para a v1.27 é manual uma única vez** (ver "Como atualizar"):
+  o atualizador antigo comparava 1.27 como menor que 26.0 e não
+  aplicava sozinho. Da v1.27 em diante, a atualização automática
+  volta a funcionar normalmente.
+
+- **v1.26** (lançada como v26) — **mensagem de sistema atualizado dispensável**: o aviso
   "✅ Sistema atualizado automaticamente" some sozinho em 4,5
   segundos, igual ao aviso de senha padrão do admin, ou na hora pelo
   botão ×; a dispensa é lembrada por atualização, então ele não volta
@@ -85,6 +95,15 @@ login e em Configurações.
 
 ## Como atualizar
 
+**Transição v26 → v1.27 (uma única vez, manual):** quem está na v26
+não recebe a v1.27 automaticamente. Instale uma vez pelo jeito
+manual por .zip abaixo — ao verificar o pacote ele vai dizer que a
+versão é igual ou mais antiga (é o comparador antigo); toque em
+**Forçar mesmo assim** e confirme as duas vezes. Alternativa:
+descompacte o `bar-comandas-v1.27.zip` por cima da pasta atual.
+Dados, mesas e estoque são preservados nos dois jeitos. Depois
+disso, as próximas versões (1.28, 1.29, ...) chegam sozinhas.
+
 **Jeito automático (a partir da v19, recomendado):** não precisa fazer
 nada. Com a chave **Atualização automática** ligada (padrão, em
 **Configurações**, só admin), o sistema verifica se há versão nova ao
@@ -111,10 +130,10 @@ cada um antes de qualquer troca.
 
 **Jeito manual por .zip (desde a v18, sem descompactar nada):**
 
-1. Baixe o arquivo `.zip` da nova versão (ex.: `bar-comandas-v22.zip`).
+1. Baixe o arquivo `.zip` da nova versão (ex.: `bar-comandas-v1.27.zip`).
 2. Entre como **admin** e abra **Configurações → Atualizar sistema**.
 3. Escolha o arquivo `.zip` e toque em **Verificar pacote** — confira
-   a troca de versão mostrada (ex.: v21 → v22).
+   a troca de versão mostrada (ex.: v1.27 → v1.28).
 4. Toque em **Atualizar agora**, confirme e **aguarde**: o sistema faz
    backup automático, atualiza, reinicia sozinho e a tela recarrega
    já na versão nova. Não feche a tela durante o processo.
@@ -129,7 +148,7 @@ os arquivos de uma versão anterior em Configurações → Atualizar sistema.
 **Jeito manual descompactando (emergência):**
 
 1. Feche o sistema (feche a janela do `iniciar-bar.bat`).
-2. Descompacte o `bar-comandas-v22.zip` **por cima** da pasta atual,
+2. Descompacte o `bar-comandas-v1.27.zip` **por cima** da pasta atual,
    substituindo os arquivos. O zip contém só os 4 arquivos do programa
    (`app.py`, `index.html`, `README.md`, `iniciar-bar.bat`) e **não**
    contém o banco de dados (`bar.db`), então produtos, comandas e
@@ -147,12 +166,13 @@ este manifesto estável:
 
     https://raw.githubusercontent.com/Hakanter/bar-comandas/main/atualizacao.json
 
-Para publicar, por exemplo, a v23:
+Numeração: 1.27, 1.28, 1.29, ...; só uma atualização grande vira
+2.0 (decisão do Felipe). Para publicar, por exemplo, a v1.28:
 
 1. Prepare os 4 arquivos da nova versão (`app.py`, `index.html`,
    `README.md`, `iniciar-bar.bat`) já com a versão nova visível no
-   topo, na tela de login e em Configurações (`VERSAO = "20.0"` no
-   `app.py`, histórico v1–v23 neste README).
+   topo, na tela de login e em Configurações (`VERSAO = "1.28"` no
+   `app.py`, histórico neste README).
 2. Calcule o sha256 de cada arquivo final (no Windows:
    `certutil -hashfile app.py SHA256`; no Linux/macOS:
    `sha256sum app.py index.html README.md iniciar-bar.bat`).
@@ -161,7 +181,7 @@ Para publicar, por exemplo, a v23:
 
 ```json
 {
-  "versao": "20.0",
+  "versao": "1.28",
   "notas": "Resumo curto do que muda nesta versão.",
   "arquivos": [
     {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "<hex do app.py>"},
@@ -184,8 +204,9 @@ Regras que o sistema impõe ao manifesto (não adianta tentar burlar):
 só os 4 nomes de arquivo acima; URLs obrigatoriamente `https` em
 `raw.githubusercontent.com/Hakanter/bar-comandas/`; sha256 conferindo
 arquivo a arquivo; `app.py` compilando e declarando a mesma versão do
-manifesto; README citando a versão maior (ex.: `v23`). Versão igual ou
-mais antiga que a instalada é ignorada.
+manifesto; README citando a versão (ex.: `v1.28`). A comparação é por
+componentes (1.27 < 1.28 < ... < 1.99 < 2.0; legado `26.0` conta como
+1.26). Versão igual ou mais antiga que a instalada é ignorada.
 
 ## Cardápio Zero Grau Cervejaria (v17)
 

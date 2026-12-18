@@ -204,7 +204,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v26 (26.0)</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v1.27</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -219,7 +219,7 @@
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '26.0',
+    barEstado = { aberto: false, sessao: null }, versao = '1.27',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -227,6 +227,16 @@ const fmt = v => (v||0).toLocaleString('pt-BR', { style: 'currency', currency: '
 const num = v => parseFloat(String(v).replace(',', '.')) || 0;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Numeracao nova: 1.27, 1.28, ... (2.0 so em atualizacao grande).
+// Versao legada "26.0" e exibida como 1.26 (historico/backups antigos).
+function exibirVersao(v) {
+  if (!/^\d+(\.\d+)*$/.test(String(v ?? ''))) return String(v || '?');
+  const partes = String(v).split('.').map(Number);
+  if (partes.length === 2 && partes[0] >= 10 && partes[1] === 0) return '1.' + partes[0];
+  if (partes.length === 1) return partes[0] >= 10 ? '1.' + partes[0] : partes[0] + '.0';
+  return partes.join('.');
+}
+const mesmaVersao = (a, b) => exibirVersao(a) === exibirVersao(b);
 async function api(rota, dados) {
   const r = await fetch(rota, dados ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) } : {});
   const d = await r.json().catch(() => ({}));
@@ -532,7 +542,7 @@ function mostrarLogin() {
   eu = null; atualizacaoAviso = null; renderAvisoAtualizacao();
   $('cabecalho').style.display = 'none';
   $('conteudo').style.display = 'none'; $('tela-login').style.display = '';
-  $('versao-login').textContent = 'Versão v' + versao.split('.')[0] + ' (' + versao + ')';
+  $('versao-login').textContent = 'Versão v' + exibirVersao(versao);
 }
 let avisoAtualizacaoTimer = null;
 function chaveAvisoAtualizacao() {
@@ -560,7 +570,7 @@ function renderAvisoAtualizacao() {
       (atualizacaoAviso.tipo !== 'pendente' && avisoAtualizacaoJaVisto())) {
     caixa.style.display = 'none'; caixa.innerHTML = ''; return;
   }
-  const v = 'v' + String(atualizacaoAviso.versao || '').split('.')[0];
+  const v = 'v' + exibirVersao(atualizacaoAviso.versao);
   if (atualizacaoAviso.tipo === 'pendente') {
     // pendente com mesas abertas nao some: so sai quando aplicar
     caixa.innerHTML = `⬆️ Atualização <strong>${esc(v)}</strong> baixada e validada. ` +
@@ -580,7 +590,7 @@ function renderAvisoAtualizacao() {
 function entrarNaApp() {
   $('tela-login').style.display = 'none'; $('cabecalho').style.display = '';
   $('conteudo').style.display = '';
-  $('titulo-bar').textContent = '🍻 ' + (cfg.nome_bar || 'Gestão do Bar') + ' · v' + versao.split('.')[0];
+  $('titulo-bar').textContent = '🍻 ' + (cfg.nome_bar || 'Gestão do Bar') + ' · v' + exibirVersao(versao);
   $('quem').textContent = `${eu.nome} (${eu.perfil === 'admin' ? 'admin' : 'garçom'})`;
   renderAvisoAtualizacao();
   mostrar('mesas');
@@ -721,7 +731,7 @@ async function fecharBar() {
     else { aviso('Bar fechado! Relatório do dia gerado 🌙'); imprimirNoNavegador(d.texto); }
     telaMesas();
     if (d.atualizacao && d.atualizacao.aplicando) {
-      const destino = 'v' + String(d.atualizacao.pendente_versao || '').split('.')[0];
+      const destino = 'v' + exibirVersao(d.atualizacao.pendente_versao);
       atualizacaoAviso = null; renderAvisoAtualizacao();
       setTimeout(() => {
         aviso(`⬆️ Aplicando a atualização ${destino} agora que o bar fechou. ` +
@@ -1272,7 +1282,7 @@ async function importarCardapioZeroGrau() {
   if (!d.ok) return; // erro ja avisado
   if (d.nome_bar) {
     cfg.nome_bar = d.nome_bar;
-    $('titulo-bar').textContent = '🍻 ' + cfg.nome_bar + ' · v' + versao.split('.')[0];
+    $('titulo-bar').textContent = '🍻 ' + cfg.nome_bar + ' · v' + exibirVersao(versao);
   }
   const cats = (d.por_categoria || [])
     .map(c => `${c.categoria}: ${c.itens}`).join(' · ');
@@ -1896,25 +1906,25 @@ async function telaConfig() {
         <div><label>Porta da impressora</label><input id="cfg-porta" inputmode="numeric" value="${esc(cfg.impressora_porta)}"></div>
       </div>
       <button class="btn" onclick="salvarConfig()">Salvar</button>
-      <p class="obs">Sistema do bar — versão v${versao.split('.')[0]} (${versao}).</p>
+      <p class="obs">Sistema do bar — versão v${exibirVersao(versao)}.</p>
       <p class="obs">A impressora precisa ser térmica de rede (ESC/POS). Se o IP estiver
       preenchido e ela não responder, o pedido fica pendente e o garçom é avisado.</p>
     </div></div>
     <div class="card"><h2>Atualização automática</h2><div class="form">
-      <p class="obs">Versão instalada: <strong>v${versao.split('.')[0]}</strong> (${versao}).
+      <p class="obs">Versão instalada: <strong>v${exibirVersao(versao)}</strong>.
       Com a chave ligada, o sistema verifica sozinho se há versão nova
       (ao iniciar e a cada 6 horas), baixa e confere a assinatura dos
       arquivos e <strong>só aplica com o bar fechado ou sem mesas
       abertas</strong> — com mesas abertas, fica pendente e entra
       automaticamente ao fechar o bar. Antes de aplicar ele faz backup
       e preserva mesas, comandas, produtos e estoque.</p>
-      ${auto.pendente_versao ? `<p class="baixo">⬆️ Atualização v${esc(String(auto.pendente_versao).split('.')[0])}
+      ${auto.pendente_versao ? `<p class="baixo">⬆️ Atualização v${esc(exibirVersao(auto.pendente_versao))}
         baixada e validada, aguardando fechar o bar para aplicar.</p>` : ''}
-      ${auto.aplicada_versao === versao && auto.aplicada_em ? `<p>✅ Última atualização
-        automática: v${esc(String(auto.aplicada_versao).split('.')[0])} em ${esc(auto.aplicada_em)}.</p>` : ''}
+      ${auto.aplicada_versao && mesmaVersao(auto.aplicada_versao, versao) && auto.aplicada_em ? `<p>✅ Última atualização
+        automática: v${esc(exibirVersao(auto.aplicada_versao))} em ${esc(auto.aplicada_em)}.</p>` : ''}
       <p class="obs">Última verificação: ${esc(auto.ultima_verificacao || 'ainda não verificou')}${auto.resultado ? ' — ' + esc(auto.resultado) : ''}</p>
       ${auto.erro ? `<p class="baixo">⚠️ ${esc(auto.erro)}</p>` : ''}
-      ${auto.notas && auto.versao_disponivel ? `<p class="obs">Novidades da v${esc(String(auto.versao_disponivel).split('.')[0])}: ${esc(auto.notas)}</p>` : ''}
+      ${auto.notas && auto.versao_disponivel ? `<p class="obs">Novidades da v${esc(exibirVersao(auto.versao_disponivel))}: ${esc(auto.notas)}</p>` : ''}
       <div class="linha"><div class="nome">Atualização automática
         <div class="obs">${auto.ligada ? 'Ligada' : 'Desligada'} — vale para as próximas verificações</div></div>
         <button class="btn pequeno ${auto.ligada ? 'sec' : 'verde'}" onclick="alternarAutoAtualizacao(${auto.ligada ? 'false' : 'true'})">
@@ -1923,7 +1933,7 @@ async function telaConfig() {
       <div id="auto-resultado"></div>
     </div></div>
     <div class="card"><h2>Atualizar sistema</h2><div class="form">
-      <p class="obs">Versão instalada: <strong>v${versao.split('.')[0]}</strong> (${versao}).
+      <p class="obs">Versão instalada: <strong>v${exibirVersao(versao)}</strong>.
       Jeito manual: baixe o arquivo .zip da nova versão, escolha ele abaixo e confirme.
       O sistema faz backup automático antes, troca só os arquivos do programa
       (mesas, comandas, produtos e estoque são preservados) e reinicia sozinho.</p>
@@ -1933,7 +1943,7 @@ async function telaConfig() {
       <div id="upd-resultado"></div>
       ${backupsAtual.length ? `<h3>Backups de atualização</h3>
         ${backupsAtual.map(b => `<div class="linha">
-          <div class="nome">Versão v${esc((b.versao || '?').split('.')[0])}
+          <div class="nome">Versão v${esc(exibirVersao(b.versao))}
             <div class="obs">${esc(b.quando || '')} · ${esc(b.nome)}</div></div>
           <button class="btn pequeno sec" onclick="restaurarBackup('${esc(b.nome)}')">Restaurar</button>
         </div>`).join('')}
@@ -1941,7 +1951,7 @@ async function telaConfig() {
         o banco de dados atual (vendas, mesas, estoque) é mantido.</p>` : ''}
       ${historicoAtual.length ? `<h3>Histórico de atualizações</h3>
         ${historicoAtual.map(h => `<div class="linha"><div class="nome">
-          v${esc((h.de_versao || '?').split('.')[0])} → v${esc((h.para_versao || '?').split('.')[0])}
+          v${esc(exibirVersao(h.de_versao))} → v${esc(exibirVersao(h.para_versao))}
           <div class="obs">${esc(h.quando || '')} · ${esc(h.usuario || '')} · ${esc(h.status || '')}</div>
         </div></div>`).join('')}` : ''}
     </div></div>`;
@@ -1990,7 +2000,7 @@ async function verificarAtualizacao() {
                         pode_atualizar: !!d.pode_atualizar };
   if (!caixa) return;
   caixa.innerHTML = `
-    <p>Pacote válido: <strong>v${esc(d.versao_atual.split('.')[0])} → v${esc(d.versao_pacote.split('.')[0])}</strong>
+    <p>Pacote válido: <strong>v${esc(exibirVersao(d.versao_atual))} → v${esc(exibirVersao(d.versao_pacote))}</strong>
     (${esc(d.arquivos.join(', '))}).</p>
     ${d.aviso ? `<p class="baixo">⚠️ ${esc(d.aviso)}</p>` : ''}
     <button class="btn" onclick="aplicarAtualizacao(${d.pode_atualizar ? 'false' : 'true'})">
@@ -1998,7 +2008,7 @@ async function verificarAtualizacao() {
 }
 async function aplicarAtualizacao(forcar) {
   if (!pacoteAtualizacao) { aviso('Verifique o pacote antes de atualizar.', true); return; }
-  const destino = 'v' + pacoteAtualizacao.versao_pacote.split('.')[0];
+  const destino = 'v' + exibirVersao(pacoteAtualizacao.versao_pacote);
   if (!confirm(`Atualizar o sistema para a ${destino}?\n\n` +
       'Será feito backup automático antes. Mesas abertas e dados são preservados. ' +
       'O sistema reinicia e a tela recarrega sozinha em alguns segundos.')) return;
@@ -2020,7 +2030,7 @@ async function restaurarBackup(nome) {
       'O sistema reinicia em seguida.')) return;
   const d = await api('/api/atualizacao/restaurar', { backup: nome });
   if (!d.ok) return;
-  aviso(`Backup restaurado (v${(d.para_versao || '?').split('.')[0]}). Reiniciando…`);
+  aviso(`Backup restaurado (v${exibirVersao(d.para_versao)}). Reiniciando…`);
   aguardarReinicio(d.para_versao);
 }
 function aguardarReinicio(versaoEsperada) {
@@ -2030,7 +2040,7 @@ function aguardarReinicio(versaoEsperada) {
     try {
       const r = await fetch('/api/eu');
       const d = await r.json().catch(() => ({}));
-      if (d.versao && (!versaoEsperada || d.versao === versaoEsperada)) {
+      if (d.versao && (!versaoEsperada || mesmaVersao(d.versao, versaoEsperada))) {
         clearInterval(timer); location.reload(); return;
       }
     } catch (e) { /* sistema ainda reiniciando */ }
@@ -2046,7 +2056,7 @@ async function salvarConfig() {
     num_mesas: $('cfg-mesas').value, num_mesas_delivery: $('cfg-mesas-delivery').value,
     taxa_servico: $('cfg-taxa').value,
     impressora_ip: $('cfg-ip').value, impressora_porta: $('cfg-porta').value });
-  if (d.config) { cfg = d.config; $('titulo-bar').textContent = '🍻 ' + cfg.nome_bar + ' · v' + versao.split('.')[0]; aviso('Configurações salvas!'); }
+  if (d.config) { cfg = d.config; $('titulo-bar').textContent = '🍻 ' + cfg.nome_bar + ' · v' + exibirVersao(versao); aviso('Configurações salvas!'); }
 }
 iniciar();
 setInterval(() => { if (eu && tela === 'mesas') telaMesas(); }, 15000);

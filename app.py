@@ -38,7 +38,13 @@ from datetime import datetime, date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-VERSAO = "26.0"
+# Numeracao (pedido do Felipe em 18/12/2026): a antiga v26 passou a
+# ser a 1.26 e as proximas sao 1.27, 1.28, ...; so uma atualizacao
+# grande vira 2.0. A transicao 26.0 -> 1.27 e manual uma unica vez
+# (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
+# sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
+# Da 1.27 em diante a atualizacao automatica funciona normalmente.
+VERSAO = "1.27"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -622,6 +628,26 @@ def _versao_tuple(v):
         return (0,)
 
 
+def _versao_chave(v):
+    """Chave de comparacao por componentes, nunca como decimal:
+    1.27 < 1.28 < ... < 1.99 < 2.0 (e 1.9 < 1.27). Normaliza o
+    legado "26.0" para 1.26, para historico/pacote antigo nao
+    parecer mais novo que a 1.27."""
+    t = _versao_tuple(v)
+    if len(t) == 2 and t[0] >= 10 and t[1] == 0:
+        return (1, t[0])
+    if len(t) == 1:
+        return (1, t[0]) if t[0] >= 10 else (t[0], 0)
+    return t
+
+
+def _versao_exibicao(v):
+    """Versao como o Felipe ve: "1.27" -> "1.27", "26.0" -> "1.26"."""
+    if not re.fullmatch(r"\d+(\.\d+){0,3}", str(v or "")):
+        return str(v or "?")
+    return ".".join(str(n) for n in _versao_chave(v))
+
+
 def _validar_pacote(dados):
     """Valida o .zip de atualizacao e devolve {versao, arquivos}.
     Levanta ValueError com mensagem clara se nao for um pacote valido
@@ -676,7 +702,8 @@ def _validar_pacote(dados):
 def _validar_arquivos_sistema(arquivos):
     """Mesmas regras do validador v18, para o .zip e para os arquivos
     baixados pelo manifesto v19: app.py compila, declara VERSAO, e o
-    README cita a mesma versao maior. Devolve a versao do app.py."""
+    README cita a versao (v1.27 ou maior legado). Devolve a versao
+    do app.py."""
     faltando = [a for a in ARQUIVOS_OBRIGATORIOS if a not in arquivos]
     if faltando:
         raise ValueError("O pacote nao parece ser do sistema do bar "
@@ -697,7 +724,8 @@ def _validar_arquivos_sistema(arquivos):
         raise ValueError("O app.py do pacote esta com erro e nao pode ser instalado.")
     if "<html" not in index_txt.lower() or "Sistema de Gestão do Bar" not in readme_txt:
         raise ValueError("O pacote nao parece ser do sistema do bar; atualizacao recusada.")
-    if f"v{versao.split('.')[0]}" not in readme_txt:
+    if (f"v{_versao_exibicao(versao)}" not in readme_txt
+            and f"v{versao.split('.')[0]}" not in readme_txt):
         raise ValueError("A versao do README nao confere com a do sistema; pacote recusado.")
     return versao
 
@@ -709,7 +737,7 @@ def _backup_pre_atualizacao(conn, rotulo=""):
     pasta_backups = os.path.join(BASE_DIR, "backups")
     os.makedirs(pasta_backups, exist_ok=True)
     carimbo = datetime.now().strftime("%Y%m%d-%H%M%S")
-    nome = f"atualizacao-{carimbo}-v{VERSAO}" + (f"-{rotulo}" if rotulo else "")
+    nome = f"atualizacao-{carimbo}-v{_versao_exibicao(VERSAO)}" + (f"-{rotulo}" if rotulo else "")
     destino = os.path.join(pasta_backups, nome)
     sufixo = 2
     while os.path.exists(destino):
@@ -834,8 +862,8 @@ def _url_manifesto():
 
 
 def _comparar_versoes(a, b):
-    """-1/0/1 comparando versoes numericas ("19" == "19.0")."""
-    ta, tb = _versao_tuple(a), _versao_tuple(b)
+    """-1/0/1 por componentes ("26.0" == 1.26 < 1.27 < 1.28)."""
+    ta, tb = _versao_chave(a), _versao_chave(b)
     n = max(len(ta), len(tb))
     ta += (0,) * (n - len(ta))
     tb += (0,) * (n - len(tb))
@@ -894,7 +922,8 @@ def _aviso_atualizacao_admin(conn, user):
     if pendente and _comparar_versoes(pendente, VERSAO) > 0:
         return {"tipo": "pendente", "versao": pendente,
                 "notas": estado["notas"]}
-    if estado["aplicada_versao"] == VERSAO and estado["aplicada_em"]:
+    if (_comparar_versoes(estado["aplicada_versao"], VERSAO) == 0
+            and estado["aplicada_em"]):
         try:
             quando = datetime.strptime(estado["aplicada_em"],
                                        "%Y-%m-%d %H:%M:%S")
@@ -1143,7 +1172,7 @@ def _aplicar_auto(conn, arquivos, versao, notas=""):
         conn, ultima_verificacao=agora(), erro="", pendente_versao="",
         versao_disponivel="", notas=notas, aplicada_versao=versao,
         aplicada_em=agora(),
-        resultado=(f"Atualização v{versao.split('.')[0]} aplicada "
+        resultado=(f"Atualização v{_versao_exibicao(versao)} aplicada "
                    "automaticamente; o sistema reinicia sozinho."))
     return backup_nome
 
@@ -1232,7 +1261,7 @@ def _verificar_auto(origem):
                         reiniciando = _reiniciar_sistema()
                         return _resultado_auto(
                             "aplicada",
-                            f"Atualização v{pendente['versao'].split('.')[0]} "
+                            f"Atualização v{_versao_exibicao(pendente['versao'])} "
                             "que estava pendente foi aplicada; o sistema "
                             "reinicia sozinho.",
                             pendente["versao"], reiniciando, backup)
@@ -1241,12 +1270,12 @@ def _verificar_auto(origem):
                         pendente_versao=pendente["versao"],
                         versao_disponivel=pendente["versao"],
                         notas=pendente["notas"],
-                        resultado=(f"Atualização v{pendente['versao'].split('.')[0]} "
+                        resultado=(f"Atualização v{_versao_exibicao(pendente['versao'])} "
                                    f"pendente ({motivo}); será aplicada "
                                    "automaticamente ao fechar o bar."))
                     return _resultado_auto(
                         "pendente",
-                        f"Atualização v{pendente['versao'].split('.')[0]} "
+                        f"Atualização v{_versao_exibicao(pendente['versao'])} "
                         "pendente: será aplicada automaticamente ao "
                         "fechar o bar.",
                         pendente["versao"])
@@ -1262,11 +1291,11 @@ def _verificar_auto(origem):
         _limpar_pendente()
         if _comparar_versoes(versao, VERSAO) == 0:
             mensagem = (f"Você já está na versão mais recente "
-                        f"(v{VERSAO.split('.')[0]}).")
+                        f"(v{_versao_exibicao(VERSAO)}).")
         else:
-            mensagem = (f"O servidor oferece a v{versao.split('.')[0]}, "
+            mensagem = (f"O servidor oferece a v{_versao_exibicao(versao)}, "
                         f"mais antiga que a instalada "
-                        f"(v{VERSAO.split('.')[0]}); nada a fazer.")
+                        f"(v{_versao_exibicao(VERSAO)}); nada a fazer.")
         with _lock, db() as conn:
             _salvar_auto_estado(
                 conn, ultima_verificacao=agora(), erro="",
@@ -1311,7 +1340,7 @@ def _verificar_auto(origem):
                                      and _comparar_versoes(
                                          pendente["versao"], VERSAO) > 0
                                      else ""),
-                    resultado=(f"Há uma atualização v{versao.split('.')[0]}, "
+                    resultado=(f"Há uma atualização v{_versao_exibicao(versao)}, "
                                "mas ela não passou na validação/download; "
                                "nada foi alterado. Tento de novo no "
                                "próximo ciclo."))
@@ -1322,7 +1351,7 @@ def _verificar_auto(origem):
                 conn, ultima_verificacao=agora(), erro="",
                 versao_disponivel=versao, notas=notas,
                 pendente_versao=versao,
-                resultado=(f"Atualização v{versao.split('.')[0]} baixada, "
+                resultado=(f"Atualização v{_versao_exibicao(versao)} baixada, "
                            "mas a atualização automática foi desligada; "
                            "nada foi aplicado."))
             return _resultado_auto(
@@ -1335,12 +1364,12 @@ def _verificar_auto(origem):
                 conn, ultima_verificacao=agora(), erro="",
                 versao_disponivel=versao, notas=notas,
                 pendente_versao=versao,
-                resultado=(f"Atualização v{versao.split('.')[0]} baixada e "
+                resultado=(f"Atualização v{_versao_exibicao(versao)} baixada e "
                            f"validada; aguardando fechar o bar ({motivo}). "
                            "Será aplicada automaticamente ao fechar."))
             return _resultado_auto(
                 "pendente",
-                f"Atualização v{versao.split('.')[0]} baixada e validada. "
+                f"Atualização v{_versao_exibicao(versao)} baixada e validada. "
                 "Como há mesas abertas, ela será aplicada "
                 "automaticamente ao fechar o bar.",
                 versao)
@@ -1363,7 +1392,7 @@ def _verificar_auto(origem):
     reiniciando = _reiniciar_sistema()
     return _resultado_auto(
         "aplicada",
-        f"Atualização v{versao.split('.')[0]} aplicada; o sistema "
+        f"Atualização v{_versao_exibicao(versao)} aplicada; o sistema "
         "reinicia sozinho e a tela recarrega.",
         versao, reiniciando, backup)
 
@@ -2684,25 +2713,26 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 pacote = _validar_pacote(self._ler_corpo_zip())
                 versao_pacote = pacote["versao"]
-                mais_nova = _versao_tuple(versao_pacote) > _versao_tuple(VERSAO)
+                mais_nova = _comparar_versoes(versao_pacote, VERSAO) > 0
                 if path == "/api/atualizacao/verificar":
                     aviso = ""
                     if not mais_nova:
-                        aviso = (f"Este pacote e da versao v{versao_pacote.split('.')[0]}, "
+                        aviso = (f"Este pacote e da versao v{_versao_exibicao(versao_pacote)}, "
                                  f"igual ou mais antiga que a instalada "
-                                 f"(v{VERSAO.split('.')[0]}). Normalmente nao se atualiza "
+                                 f"(v{_versao_exibicao(VERSAO)}). Normalmente nao se atualiza "
                                  "para tras.")
                     return self.send_json({
-                        "versao_atual": VERSAO, "versao_pacote": versao_pacote,
+                        "versao_atual": _versao_exibicao(VERSAO),
+                        "versao_pacote": _versao_exibicao(versao_pacote),
                         "arquivos": sorted(pacote["arquivos"]),
                         "pode_atualizar": mais_nova, "aviso": aviso})
                 forcar = (parse_qs(urlparse(self.path).query).get("forcar")
                           or [""])[0] == "1"
                 if not mais_nova and not forcar:
                     return self.send_json(
-                        {"erro": f"O pacote e da versao v{versao_pacote.split('.')[0]}, "
+                        {"erro": f"O pacote e da versao v{_versao_exibicao(versao_pacote)}, "
                                  f"igual ou mais antiga que a instalada "
-                                 f"(v{VERSAO.split('.')[0]}), e nao foi aplicado."}, 400)
+                                 f"(v{_versao_exibicao(VERSAO)}), e nao foi aplicado."}, 400)
                 backup_nome, backup_caminho = _backup_pre_atualizacao(conn)
                 try:
                     _aplicar_arquivos(pacote["arquivos"], backup_caminho)
@@ -2712,12 +2742,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(
                         {"erro": "A atualizacao falhou no meio e os arquivos anteriores "
                                  "foram restaurados do backup. O sistema continua na "
-                                 f"versao v{VERSAO.split('.')[0]}."}, 500)
+                                 f"versao v{_versao_exibicao(VERSAO)}."}, 500)
                 _registrar_atualizacao(conn, user["nome"], VERSAO,
                                        versao_pacote, backup_nome, "ok")
                 reiniciando = _reiniciar_sistema()
                 return self.send_json({
-                    "ok": True, "de_versao": VERSAO, "para_versao": versao_pacote,
+                    "ok": True, "de_versao": _versao_exibicao(VERSAO),
+                    "para_versao": _versao_exibicao(versao_pacote),
                     "backup": backup_nome, "reiniciando": reiniciando})
         # v19: "Verificar agora" (admin) baixa da internet; roda fora do
         # lock principal para nao travar mesas/comandas durante a rede.
@@ -3172,7 +3203,8 @@ class Handler(BaseHTTPRequestHandler):
                                        backup_nome, "restaurado")
                 reiniciando = _reiniciar_sistema()
                 return self.send_json({
-                    "ok": True, "de_versao": VERSAO, "para_versao": versao_backup,
+                    "ok": True, "de_versao": _versao_exibicao(VERSAO),
+                    "para_versao": _versao_exibicao(versao_backup),
                     "backup": backup_nome, "reiniciando": reiniciando,
                     "obs": "So os arquivos do programa foram restaurados; "
                            "o banco de dados atual foi mantido."})
