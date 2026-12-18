@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "1.27"
+VERSAO = "1.28"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -452,6 +452,14 @@ def init_db():
                 ("comandas", "conferencia_em", "TEXT"),
                 ("comandas", "conferencia_usuario", "TEXT DEFAULT ''"),
                 ("comandas", "conferencia_hash", "TEXT DEFAULT ''"),
+                # v1.28: pagamento parcial por item (valor pago do item,
+                # com taxa proporcional, em centavos) e divisao de um
+                # item entre pessoas (plano guardado no proprio item)
+                ("itens", "pago_cent", "INTEGER NOT NULL DEFAULT 0"),
+                ("itens", "divisao_pessoas", "INTEGER NOT NULL DEFAULT 0"),
+                ("itens", "divisao_partes_pagas", "INTEGER NOT NULL DEFAULT 0"),
+                ("itens", "divisao_total_cent", "INTEGER NOT NULL DEFAULT 0"),
+                ("pagamentos_parciais", "detalhe", "TEXT DEFAULT ''"),
         ):
             _add_coluna(conn, _tabela, _coluna, _definicao)
         # v18: registro das atualizacoes feitas pelo atualizador
@@ -1457,6 +1465,37 @@ def agora():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+def _centavos(valor):
+    return int(round(float(valor or 0) * 100))
+
+
+def _partes_centavos(total_cent, pessoas):
+    """Divide centavos entre pessoas sem perder nem criar centavo:
+    os que sobram vao para as primeiras partes (10000 em 3 =
+    3334 + 3333 + 3333)."""
+    base, resto = divmod(int(total_cent), int(pessoas))
+    return [base + (1 if i < resto else 0) for i in range(pessoas)]
+
+
+def _alocar_total_itens(itens, total_cent):
+    """Rateia o total da comanda (subtotal + taxa - desconto) entre os
+    itens, proporcional ao valor de cada um, em centavos exatos cuja
+    soma e o total. E o valor 'a pagar' de cada item ja com a taxa de
+    servico proporcional."""
+    bases = [_centavos(i["preco"]) * i["qtd"] for i in itens]
+    subtotal_cent = sum(bases)
+    if not itens or subtotal_cent <= 0 or total_cent <= 0:
+        return [0] * len(itens)
+    brutos = [total_cent * b / subtotal_cent for b in bases]
+    aloc = [int(b) for b in brutos]
+    sobra = total_cent - sum(aloc)
+    ordem = sorted(range(len(itens)),
+                   key=lambda k: (-(brutos[k] - aloc[k]), k))
+    for k in ordem[:sobra]:
+        aloc[k] += 1
+    return aloc
+
+
 def _hash_conferencia(c):
     """Assinatura do conteudo que sai na conferencia (itens, pagamentos,
     taxa, mesa/grupo, dados de entrega). Se algo mudar depois da
@@ -1473,7 +1512,8 @@ def _hash_conferencia(c):
         "desconto": c.get("desconto") or 0,
         "itens": [[i["id"], i.get("produto_id"), i["nome"], i["preco"],
                    i["qtd"], i.get("meia") or 0, i.get("obs") or "",
-                   i.get("produto2_id"), i.get("nome2") or ""]
+                   i.get("produto2_id"), i.get("nome2") or "",
+                   i.get("pago_cent") or 0]
                   for i in c.get("itens") or []],
         "pagamentos": [[pg["id"], pg["valor"]]
                        for pg in c.get("pagamentos") or []],
@@ -1507,6 +1547,18 @@ def comanda_dict(conn, row, taxa=None):
     d["taxa_valor"] = round(subtotal * d["taxa_percent"] / 100.0, 2)
     d["total_calculado"] = max(0.0, round(subtotal + d["taxa_valor"] - d["desconto"], 2))
     d["saldo"] = max(0.0, round(d["total_calculado"] - d["total_pago"], 2))
+    # v1.28: valor a pagar de cada item (com taxa proporcional), quanto
+    # ja foi pago dele e quanto resta — tudo em centavos exatos
+    d["total_cent"] = _centavos(d["total_calculado"])
+    d["saldo_cent"] = _centavos(d["saldo"])
+    for item, aloc in zip(itens, _alocar_total_itens(itens, d["total_cent"])):
+        pago = min(max(int(item.get("pago_cent") or 0), 0), aloc)
+        item["valor_total_cent"] = aloc
+        item["pago_cent"] = pago
+        item["restante_cent"] = aloc - pago
+        item["valor_total"] = aloc / 100.0
+        item["pago_valor"] = pago / 100.0
+        item["restante_valor"] = (aloc - pago) / 100.0
     # v23: ultimo lancamento, para o tempo de mesa na grade
     d["ultimo_item_em"] = max((i["criado_em"] for i in itens), default=None)
     d["pendentes_cozinha"] = sum(
@@ -2092,7 +2144,13 @@ def texto_conferencia(cfg, c):
         linhas.append("-" * L)
         linhas.append("Pagamentos ja feitos:")
         for pg in c["pagamentos"]:
-            linhas.append(_linha_valor("  Pagamento parcial",
+            detalhe = (pg.get("detalhe") or "").strip()
+            rotulo = "  Pagamento parcial"
+            if detalhe:
+                for parte in textwrap.wrap("  " + detalhe, L):
+                    linhas.append(parte)
+                rotulo = "  Pago"
+            linhas.append(_linha_valor(rotulo,
                                        "-" + _reais(pg["valor"]), L))
         linhas.append(_linha_valor("Ja pago", "-" + _reais(c["total_pago"]), L))
     linhas.append("=" * L)
@@ -3487,6 +3545,10 @@ class Handler(BaseHTTPRequestHandler):
                                     (dados.get("comanda_id"),)).fetchone()
                 item = conn.execute("SELECT * FROM itens WHERE id=? AND comanda_id=?",
                                     (dados.get("item_id"), dados.get("comanda_id"))).fetchone()
+                if item and (item["pago_cent"] or 0) > 0:
+                    return self.send_json(
+                        {"erro": "Este item ja tem pagamento registrado e nao "
+                                 "pode ser removido da comanda."}, 400)
                 if item:
                     antes = comanda_dict(conn, row0, taxa_padrao(cfg))
                     novo_sub = antes["subtotal"] - item["preco"] * item["qtd"]
@@ -3655,6 +3717,171 @@ class Handler(BaseHTTPRequestHandler):
                 conn.commit()
                 row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
                 return self.send_json({"comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
+            if path == "/api/comandas/pagamento-itens":
+                # v1.28: pagamento parcial por item. O garcom seleciona
+                # unidades de itens da comanda (ou uma parte da divisao
+                # de um item entre pessoas) e o servidor calcula o valor
+                # em centavos, com a taxa proporcional de cada item.
+                # Registra um pagamento parcial comum (sem forma de
+                # pagamento) e marca quanto de cada item ja foi pago.
+                cid = dados.get("comanda_id")
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                if not row or row["status"] != "aberta":
+                    return self.send_json({"erro": "comanda nao esta aberta"}, 400)
+                selecoes = dados.get("selecoes")
+                if not isinstance(selecoes, list) or not 1 <= len(selecoes) <= 100:
+                    return self.send_json(
+                        {"erro": "Selecione ao menos um item para pagar."}, 400)
+                c = comanda_dict(conn, row, taxa_padrao(cfg))
+                por_id = {i["id"]: i for i in c["itens"]}
+                vistos = set()
+                calculadas = []  # (item, cobrar_cent, plano ou None, rotulo)
+                for sel in selecoes:
+                    if not isinstance(sel, dict):
+                        return self.send_json({"erro": "Selecao invalida."}, 400)
+                    try:
+                        item_id = int(sel.get("item_id"))
+                    except (TypeError, ValueError):
+                        return self.send_json({"erro": "Item invalido."}, 400)
+                    if item_id in vistos:
+                        return self.send_json(
+                            {"erro": "Item repetido na selecao."}, 400)
+                    vistos.add(item_id)
+                    item = por_id.get(item_id)
+                    if item is None:
+                        return self.send_json(
+                            {"erro": "Item nao encontrado nesta comanda."}, 400)
+                    restante = item["restante_cent"]
+                    if restante <= 0:
+                        return self.send_json(
+                            {"erro": f'"{nome_item(item)}" ja esta pago.'}, 400)
+                    aloc = item["valor_total_cent"]
+                    plano = None
+                    dividir = sel.get("dividir")
+                    if dividir is not None:
+                        if not isinstance(dividir, dict):
+                            return self.send_json({"erro": "Divisao invalida."}, 400)
+                        try:
+                            pessoas = int(dividir.get("pessoas"))
+                            partes = int(dividir.get("partes") or 1)
+                            unidades = int(dividir.get("unidades") or 1)
+                        except (TypeError, ValueError):
+                            return self.send_json({"erro": "Divisao invalida."}, 400)
+                        if not 2 <= pessoas <= 20:
+                            return self.send_json(
+                                {"erro": "Divida entre 2 e 20 pessoas."}, 400)
+                        if not 1 <= unidades <= item["qtd"]:
+                            return self.send_json(
+                                {"erro": "Quantidade maior que a do item."}, 400)
+                        plano_pessoas = int(item.get("divisao_pessoas") or 0)
+                        plano_pagas = int(item.get("divisao_partes_pagas") or 0)
+                        if plano_pessoas and plano_pagas < plano_pessoas:
+                            # divisao ja comecada: segue o plano guardado,
+                            # para as partes fecharem o valor dividido
+                            if pessoas != plano_pessoas:
+                                return self.send_json(
+                                    {"erro": f'"{nome_item(item)}" ja esta '
+                                             f"dividido entre {plano_pessoas} "
+                                             "pessoas."}, 400)
+                            if not 1 <= partes <= plano_pessoas - plano_pagas:
+                                return self.send_json(
+                                    {"erro": "Parte maior que o restante "
+                                             "da divisao do item."}, 400)
+                            base = int(item.get("divisao_total_cent") or 0)
+                            lista = _partes_centavos(base, plano_pessoas)
+                            cobrar = sum(lista[plano_pagas:plano_pagas + partes])
+                            plano = (plano_pessoas, plano_pagas + partes, base)
+                            rotulo = (f"{partes}/{plano_pessoas} de "
+                                      f"{nome_item(item)}")
+                        else:
+                            if not 1 <= partes <= pessoas:
+                                return self.send_json(
+                                    {"erro": "Parte maior que a divisao "
+                                             "do item."}, 400)
+                            base = min(restante,
+                                       round(aloc * unidades / item["qtd"]))
+                            lista = _partes_centavos(base, pessoas)
+                            cobrar = sum(lista[:partes])
+                            plano = (pessoas, partes, base)
+                            rotulo = f"{partes}/{pessoas} de {nome_item(item)}"
+                    else:
+                        try:
+                            unidades = int(sel.get("unidades"))
+                        except (TypeError, ValueError):
+                            return self.send_json(
+                                {"erro": "Quantidade invalida."}, 400)
+                        if not 1 <= unidades <= item["qtd"]:
+                            return self.send_json(
+                                {"erro": "Quantidade maior que a do item."}, 400)
+                        # selecionar unidades que completam o restante
+                        # cobra exatamente o restante (ex.: a ultima
+                        # parte de uma porcao dividida)
+                        cobrar = min(restante,
+                                     round(aloc * unidades / item["qtd"]))
+                        rotulo = f"{unidades}x {nome_item(item)}"
+                    cobrar = min(cobrar, restante)
+                    if cobrar <= 0:
+                        return self.send_json(
+                            {"erro": "Valor selecionado invalido."}, 400)
+                    calculadas.append((item, cobrar, plano, rotulo))
+                total_cent = sum(x[1] for x in calculadas)
+                saldo_cent = c["saldo_cent"]
+                if saldo_cent <= 0:
+                    return self.send_json(
+                        {"erro": "Esta comanda ja esta sem saldo."}, 400)
+                cobre_tudo = (sum(x[0]["restante_cent"] for x in calculadas)
+                              >= sum(i["restante_cent"] for i in c["itens"]))
+                # ja houve pagamento avulso (valor/dividir conta): pagar
+                # todos os itens restantes cobra so o saldo, fechando
+                # exatamente; selecao parcial acima do saldo e erro
+                if total_cent > saldo_cent and not cobre_tudo:
+                    return self.send_json(
+                        {"erro": "O valor selecionado e maior que o saldo "
+                                 f"da comanda (R$ {c['saldo']:.2f})."}, 400)
+                cobrar_total = min(total_cent, saldo_cent)
+                quitar_selecionados = cobrar_total >= saldo_cent
+                pagamento_id = str(dados.get("pagamento_id") or "")[:60]
+                if pagamento_id and _duplicado(
+                        ("pagamento-itens", user["id"], cid, pagamento_id)):
+                    return self.send_json(
+                        {"duplicado": True,
+                         "comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
+                detalhe = "Por item: " + "; ".join(x[3] for x in calculadas)
+                conn.execute(
+                    "INSERT INTO pagamentos_parciais(comanda_id,valor,"
+                    "forma_pagamento,usuario,criado_em,detalhe)"
+                    " VALUES(?,?,?,?,?,?)",
+                    (cid, cobrar_total / 100.0, "", nome_user, agora(),
+                     detalhe[:240]))
+                for item, cobrar, plano, _rotulo in calculadas:
+                    novo_pago = (item["valor_total_cent"]
+                                 if quitar_selecionados
+                                 else item["pago_cent"] + cobrar)
+                    if plano is not None:
+                        pessoas, pagas, base = plano
+                        if quitar_selecionados or pagas >= pessoas:
+                            pessoas, pagas, base = 0, 0, 0
+                        conn.execute(
+                            "UPDATE itens SET pago_cent=?, divisao_pessoas=?,"
+                            " divisao_partes_pagas=?, divisao_total_cent=?"
+                            " WHERE id=? AND comanda_id=?",
+                            (novo_pago, pessoas, pagas, base, item["id"], cid))
+                    elif novo_pago >= item["valor_total_cent"]:
+                        conn.execute(
+                            "UPDATE itens SET pago_cent=?, divisao_pessoas=0,"
+                            " divisao_partes_pagas=0, divisao_total_cent=0"
+                            " WHERE id=? AND comanda_id=?",
+                            (novo_pago, item["id"], cid))
+                    else:
+                        conn.execute(
+                            "UPDATE itens SET pago_cent=?"
+                            " WHERE id=? AND comanda_id=?",
+                            (novo_pago, item["id"], cid))
+                conn.commit()
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                return self.send_json({
+                    "comanda": comanda_dict(conn, row, taxa_padrao(cfg)),
+                    "valor_pago": cobrar_total / 100.0})
             if path == "/api/comandas/transferir":
                 cid = dados.get("comanda_id")
                 row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()

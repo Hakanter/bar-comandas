@@ -1,21 +1,21 @@
 {
-  "versao": "1.27",
-  "notas": "v1.27: renumeracao das versoes (a antiga v26 virou 1.26; proximas 1.28, 1.29...; 2.0 so em atualizacao grande). Sem funcao nova. Quem esta na v26 instala esta uma vez manualmente pelo zip (Forcar mesmo assim); da v1.27 em diante a atualizacao automatica volta ao normal.",
+  "versao": "1.28",
+  "notas": "v1.28: pagamento parcial por item. Na secao Pagamento, o botao 'Pagar por item' abre os itens da comanda para selecionar quantas unidades o cliente paga agora (meia+meia como item unico), com botao Dividir por item para dividir uma porcao entre pessoas e pagar so uma parte. Valores com taxa proporcional, centavos exatos; itens/partes pagos ficam marcados.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "8853899d0400b55d913d9d53058283b03f834c8b51d3dca5713e6ac512ac8b0e"
+      "sha256": "ca1cfe2672228a8d4bc56e420adf44603cb5fdd68a0024dd0a60bfbfbbb88795"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "9f561fcdc9d25acc2713431e8a294454290e0ba5b4edf81963d6bc1cd9829f6b"
+      "sha256": "b6fef5b4cd0be0b69f983aff6cb26d5ec41c6d7e9c9064413b8b2feb29b2f03c"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "5aeb1f9eb62203b0bb8ed173623b8dc76a099feea1fc0485caca4e2ce4fe1050"
+      "sha256": "a59b47fdcc5c899b88b3bfc3c473ef8e4540cd26c0082ad952e26b375bcd2c24"
     },
     {
       "nome": "iniciar-bar.bat",

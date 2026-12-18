@@ -109,18 +109,30 @@
   .barra-selecao .btn { margin-top: 10px; }
   /* v12: escolha inteira/meia em janela que sobe de baixo (bottom sheet),
      por cima da lista, sem empurrar o conteudo no celular */
-  #sheet-meia-fundo, #sheet-estoque-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.65);
+  #sheet-meia-fundo, #sheet-estoque-fundo, #sheet-pagar-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.65);
     display: none; align-items: flex-end; justify-content: center; z-index: 50; }
-  #sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto { display: flex; }
-  #sheet-meia, #sheet-estoque { background: #1f1f1f; width: 100%; max-width: 560px;
+  #sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto, #sheet-pagar-fundo.aberto { display: flex; }
+  #sheet-meia, #sheet-estoque, #sheet-pagar { background: #1f1f1f; width: 100%; max-width: 560px;
     border-radius: 20px 20px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
     max-height: 85vh; overflow-y: auto; box-shadow: 0 -6px 30px rgba(0,0,0,.6);
     animation: sheet-sobe .18s ease-out; }
   @keyframes sheet-sobe { from { transform: translateY(48px); opacity: .5; }
     to { transform: translateY(0); opacity: 1; } }
-  #sheet-meia .puxador, #sheet-estoque .puxador { width: 46px; height: 5px; border-radius: 99px;
+  #sheet-meia .puxador, #sheet-estoque .puxador, #sheet-pagar .puxador { width: 46px; height: 5px; border-radius: 99px;
     background: #555; margin: 2px auto 12px; }
-  #sheet-meia h2, #sheet-estoque h2 { margin-bottom: 2px; }
+  #sheet-meia h2, #sheet-estoque h2, #sheet-pagar h2 { margin-bottom: 2px; }
+  /* v1.28: pagar por item */
+  .item-pagar { border: 2px solid #3a3a3a; border-radius: 12px; padding: 11px 12px; margin-top: 10px; }
+  .item-pagar.selecionado { border-color: #e8a020; background: #3a2c07; }
+  .item-pagar.pago { opacity: .55; }
+  .item-pagar .cab { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .item-pagar .cab .nome { flex: 1; font-weight: 700; }
+  .item-pagar .acoes-item { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .item-pagar .acoes-item .btn { width: auto; margin: 0; padding: 11px 14px; }
+  .item-pagar .btn-passo { width: 46px; height: 46px; font-size: 25px; }
+  .item-pagar .qtd-passo { min-width: 34px; font-size: 22px; }
+  .painel-dividir-item { background: #181818; border: 2px solid #e8a020; border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .total-pagar-itens { position: sticky; bottom: 0; background: #1f1f1f; padding: 12px 0 2px; margin-top: 14px; border-top: 2px solid #3a3a3a; }
   .btn-passo { width: 56px; height: 56px; border-radius: 50%; border: 0;
     font-size: 30px; font-weight: 900; line-height: 1; cursor: pointer; flex: none; }
   .btn-passo.mais { background: #e8a020; color: #141414; }
@@ -204,7 +216,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v1.27</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v1.28</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -215,11 +227,14 @@
 <div id="sheet-estoque-fundo" onclick="if (event.target === this) fecharDetalheEstoque()">
   <div id="sheet-estoque" role="dialog" aria-modal="true" aria-label="Detalhe do item de estoque"></div>
 </div>
+<div id="sheet-pagar-fundo" onclick="if (event.target === this) fecharPagarItens()">
+  <div id="sheet-pagar" role="dialog" aria-modal="true" aria-label="Pagar por item"></div>
+</div>
 <div id="impressao"></div>
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '1.27',
+    barEstado = { aberto: false, sessao: null }, versao = '1.28',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -606,7 +621,7 @@ async function entrar() {
 }
 async function sair() { await api('/api/logout', {}); mostrarLogin(); }
 function mostrar(t) {
-  montandoMeia = null; atualizarSheetMeia(); fecharDetalheEstoque();
+  montandoMeia = null; atualizarSheetMeia(); fecharDetalheEstoque(); fecharPagarItens();
   if (t !== 'mesas') modoMesas = null;
   tela = t; montarMenu();
   ({ mesas: telaMesas, estoque: telaEstoque, caixa: telaCaixa,
@@ -925,7 +940,7 @@ function renderComanda() {
         <button class="btn sec" style="margin:0" onclick="salvarCliente()">Salvar dados da entrega</button>
       </div>` : ''}
       ${c.itens.length ? c.itens.map(i => `
-        <div class="linha"><div class="nome">${i.qtd}x ${esc(nomeItem(i))} ${i.enviado_cozinha ? '✓' : (i.vai_cozinha ? '🕐' : '<span class="obs">· não vai p/ cozinha</span>')}
+        <div class="linha"><div class="nome">${i.qtd}x ${esc(nomeItem(i))} ${i.enviado_cozinha ? '✓' : (i.vai_cozinha ? '🕐' : '<span class="obs">· não vai p/ cozinha</span>')}${i.restante_cent === 0 && i.valor_total_cent > 0 ? ' <span class="obs">· ✓ pago</span>' : (i.pago_cent > 0 ? ` <span class="obs">· pago ${fmt(i.pago_valor)} de ${fmt(i.valor_total)}</span>` : '')}
           ${i.obs ? `<div class="obs">${esc(i.obs)}</div>` : ''}</div>
           <div>${fmt(i.preco * i.qtd)}</div>
           <button class="btn pequeno vermelho" onclick="removerItem(${i.id}, ${i.enviado_cozinha})">✕</button></div>`).join('')
@@ -950,13 +965,14 @@ function renderComanda() {
     <div class="card"><h2>Pagamento</h2>
       <div class="resumo">Já pago: ${fmt(c.total_pago)} · <b>Saldo: ${fmt(c.saldo)}</b></div>
       ${c.pagamentos && c.pagamentos.length ? c.pagamentos.map(pg =>
-        `<div class="linha"><div class="nome">Pagamento parcial
+        `<div class="linha"><div class="nome">${pg.detalhe ? esc(pg.detalhe) : 'Pagamento parcial'}
          <div class="obs">${pg.criado_em}${pg.usuario ? ' · ' + esc(pg.usuario) : ''}</div></div>
          <div>${fmt(pg.valor)}</div></div>`).join('') : ''}
       <div class="form" style="margin-top:10px">
         <div><label>Valor do pagamento parcial (R$)</label>
           <input id="pag-valor" inputmode="decimal" placeholder="Ex.: 50"></div>
         <button class="btn sec" onclick="pagamentoParcial()">💵 Registrar pagamento parcial (mesa continua aberta)</button>
+        <button class="btn sec" onclick="abrirPagarItens()"${c.saldo > 0 && c.itens.length ? '' : ' disabled title="Sem saldo ou sem itens"'}>🧾 Pagar por item</button>
       </div>
     </div>
     <div class="card"><h2>Fechamento de mesa</h2>
@@ -1114,6 +1130,225 @@ async function receberParteDivisao(i) {
     comanda = r.comanda;
     aviso(r.duplicado ? `Parte ${i + 1} já estava registrada. Saldo: ${fmt(comanda.saldo)}.`
       : `Parte ${i + 1} de ${fmt(valor)} recebida. Saldo: ${fmt(comanda.saldo)} — mesa continua aberta.`);
+    renderComandaMantendoRolagem();
+  }
+}
+
+/* ---------- v1.28: Pagar por item ----------
+   Folha com os itens da comanda: o garcom seleciona quantas unidades
+   de cada item o cliente paga agora, ou divide um item (ex.: porcao)
+   entre pessoas e paga so uma parte. Valores em centavos, com a taxa
+   de servico proporcional de cada item (o servidor calcula igual e
+   valida; a tela so mostra). Confirmar registra pagamento parcial
+   comum e marca os itens/partes como pagos. Fechar sem confirmar
+   nao altera nada. */
+let pagamentoItens = null; // {comanda_id, selecoes:{item_id:sel}, dividirAberto, rascunhoDivisao:{}}
+let confirmandoPagarItens = false;
+function partesCentavos(totalCent, pessoas) {
+  const base = Math.floor(totalCent / pessoas), resto = totalCent - base * pessoas;
+  return Array.from({ length: pessoas }, (_, i) => base + (i < resto ? 1 : 0));
+}
+function planoDivisaoItem(i) {
+  return (i.divisao_pessoas > 0 && i.divisao_partes_pagas < i.divisao_pessoas)
+    ? { pessoas: i.divisao_pessoas, pagas: i.divisao_partes_pagas,
+        baseCent: i.divisao_total_cent } : null;
+}
+function cobrarSelecaoCent(i, sel) {
+  if (!sel) return 0;
+  if (sel.dividir) {
+    const plano = planoDivisaoItem(i);
+    if (plano) {
+      const lista = partesCentavos(plano.baseCent, plano.pessoas);
+      return Math.min(i.restante_cent,
+        lista.slice(plano.pagas, plano.pagas + sel.dividir.partes)
+             .reduce((a, b) => a + b, 0));
+    }
+    const base = Math.min(i.restante_cent,
+      Math.round(i.valor_total_cent * sel.dividir.unidades / i.qtd));
+    return Math.min(i.restante_cent,
+      partesCentavos(base, sel.dividir.pessoas)
+        .slice(0, sel.dividir.partes).reduce((a, b) => a + b, 0));
+  }
+  return Math.min(i.restante_cent,
+    Math.round(i.valor_total_cent * sel.unidades / i.qtd));
+}
+function abrirPagarItens() {
+  if (!comanda || comanda.saldo <= 0 || !comanda.itens.length) {
+    aviso('Sem saldo ou sem itens para pagar por item.', true); return;
+  }
+  pagamentoItens = { comanda_id: comanda.id, selecoes: {},
+                     dividirAberto: null, rascunhoDivisao: {} };
+  atualizarSheetPagar();
+}
+function fecharPagarItens() {
+  pagamentoItens = null;
+  const fundo = $('sheet-pagar-fundo');
+  if (fundo) fundo.classList.remove('aberto');
+}
+function selecaoPagar(id) {
+  return pagamentoItens ? pagamentoItens.selecoes[id] : null;
+}
+function tocarItemPagar(id) {
+  const i = comanda.itens.find(x => x.id === id);
+  if (!i || i.restante_cent <= 0) return;
+  if (selecaoPagar(id)) delete pagamentoItens.selecoes[id];
+  else pagamentoItens.selecoes[id] = { unidades: 1 };
+  atualizarSheetPagar();
+}
+function mudarUnidadesPagar(id, delta) {
+  const i = comanda.itens.find(x => x.id === id);
+  if (!i || i.restante_cent <= 0) return;
+  const atual = selecaoPagar(id);
+  const n = Math.min(i.qtd, Math.max(0, (atual && !atual.dividir ? atual.unidades : 0) + delta));
+  if (n === 0) delete pagamentoItens.selecoes[id];
+  else pagamentoItens.selecoes[id] = { unidades: n };
+  atualizarSheetPagar();
+}
+function abrirDividirItem(id) {
+  const i = comanda.itens.find(x => x.id === id);
+  if (!i || i.restante_cent <= 0) return;
+  if (pagamentoItens.dividirAberto === id) {
+    pagamentoItens.dividirAberto = null;
+  } else {
+    pagamentoItens.dividirAberto = id;
+    if (!pagamentoItens.rascunhoDivisao[id]) {
+      const plano = planoDivisaoItem(i);
+      const sel = selecaoPagar(id);
+      pagamentoItens.rascunhoDivisao[id] = plano
+        ? { pessoas: plano.pessoas, partes: 1, unidades: 1 }
+        : { pessoas: 2, partes: 1,
+            unidades: sel && !sel.dividir ? sel.unidades : 1 };
+    }
+  }
+  atualizarSheetPagar();
+}
+function mudarRascunhoDivisao(id, campo, delta) {
+  const i = comanda.itens.find(x => x.id === id);
+  const r = pagamentoItens.rascunhoDivisao[id];
+  if (!i || !r) return;
+  const plano = planoDivisaoItem(i);
+  if (campo === 'pessoas' && !plano)
+    r.pessoas = Math.min(20, Math.max(2, r.pessoas + delta));
+  if (campo === 'partes') {
+    const maximo = plano ? plano.pessoas - plano.pagas : r.pessoas;
+    r.partes = Math.min(maximo, Math.max(1, r.partes + delta));
+  }
+  if (campo === 'unidades' && !plano)
+    r.unidades = Math.min(i.qtd, Math.max(1, r.unidades + delta));
+  if (r.partes > r.pessoas) r.partes = r.pessoas;
+  atualizarSheetPagar();
+}
+function confirmarDividirItem(id) {
+  const r = pagamentoItens.rascunhoDivisao[id];
+  if (!r) return;
+  pagamentoItens.selecoes[id] = { dividir: { ...r } };
+  pagamentoItens.dividirAberto = null;
+  atualizarSheetPagar();
+}
+function limparSelecaoPagar(id) {
+  delete pagamentoItens.selecoes[id];
+  atualizarSheetPagar();
+}
+function painelDividirItem(i) {
+  const r = pagamentoItens.rascunhoDivisao[i.id];
+  const plano = planoDivisaoItem(i);
+  const baseCent = plano ? plano.baseCent
+    : Math.min(i.restante_cent, Math.round(i.valor_total_cent * r.unidades / i.qtd));
+  const lista = partesCentavos(baseCent, r.pessoas);
+  const inicio = plano ? plano.pagas : 0;
+  const cobrar = lista.slice(inicio, inicio + r.partes).reduce((a, b) => a + b, 0);
+  const passo = (campo, rotulo, valor, menosOff, maisOff) => `
+    <div class="divisao-pessoas" style="margin:6px 0">
+      <button class="btn-passo menos" onclick="mudarRascunhoDivisao(${i.id},'${campo}',-1)" ${menosOff ? 'disabled' : ''} aria-label="Menos">−</button>
+      <div><div class="qtd-passo">${valor}</div><div class="rotulo-pessoas">${rotulo}</div></div>
+      <button class="btn-passo mais" onclick="mudarRascunhoDivisao(${i.id},'${campo}',1)" ${maisOff ? 'disabled' : ''} aria-label="Mais">+</button>
+    </div>`;
+  return `<div class="painel-dividir-item">
+    <b>👥 Dividir ${esc(nomeItem(i))}</b>
+    <p class="obs">${plano
+      ? `Já dividido entre ${plano.pessoas} pessoas: ${plano.pagas} parte(s) paga(s). Próxima parte: <b>${fmt(lista[plano.pagas] / 100)}</b>.`
+      : `Dividindo ${r.unidades > 1 ? r.unidades + ' unidades' : '1 unidade'} (${fmt(baseCent / 100)}${comanda.taxa_percent ? ', já com a taxa' : ''}) entre as pessoas. Partes: ${lista.map(c => fmt(c / 100)).join(' · ')}.`}</p>
+    ${plano ? '' : passo('unidades', 'unidades a dividir', r.unidades, r.unidades <= 1, r.unidades >= i.qtd)}
+    ${plano ? '' : passo('pessoas', 'pessoas', r.pessoas, r.pessoas <= 2, r.pessoas >= 20)}
+    ${passo('partes', 'partes a pagar agora', r.partes, r.partes <= 1,
+            r.partes >= (plano ? plano.pessoas - plano.pagas : r.pessoas))}
+    <button class="btn verde" onclick="confirmarDividirItem(${i.id})">Selecionar ${r.partes} parte(s) — ${fmt(cobrar / 100)}</button>
+    <button class="btn sec" onclick="abrirDividirItem(${i.id})">Cancelar divisão</button>
+  </div>`;
+}
+function atualizarSheetPagar() {
+  const fundo = $('sheet-pagar-fundo'), sheet = $('sheet-pagar');
+  if (!fundo || !sheet) return;
+  if (!pagamentoItens || !comanda || pagamentoItens.comanda_id !== comanda.id) {
+    fecharPagarItens(); return;
+  }
+  const c = comanda;
+  let totalCent = 0, restanteTudoCent = 0, restanteSelCent = 0;
+  for (const i of c.itens) {
+    restanteTudoCent += i.restante_cent;
+    const sel = selecaoPagar(i.id);
+    if (sel) { totalCent += cobrarSelecaoCent(i, sel); restanteSelCent += i.restante_cent; }
+  }
+  const cobreTudo = restanteSelCent >= restanteTudoCent && totalCent > 0;
+  const cobrarCent = Math.min(totalCent, c.saldo_cent);
+  const acimaSaldo = totalCent > c.saldo_cent && !cobreTudo;
+  sheet.innerHTML = `
+    <div class="puxador"></div>
+    <h2>🧾 Pagar por item</h2>
+    <p class="obs">Selecione o que o cliente vai pagar agora. Os valores
+      ${c.taxa_percent ? `já incluem a taxa de serviço de ${c.taxa_percent}% proporcional de cada item` : 'são os valores dos itens'}.
+      Saldo da mesa: <b>${fmt(c.saldo)}</b>. Fechar sem confirmar não altera nada.</p>
+    ${c.itens.map(i => {
+      const sel = selecaoPagar(i.id);
+      const pago = i.restante_cent <= 0;
+      const plano = planoDivisaoItem(i);
+      const cobrar = cobrarSelecaoCent(i, sel);
+      return `<div class="item-pagar${sel ? ' selecionado' : ''}${pago ? ' pago' : ''}">
+        <div class="cab" onclick="tocarItemPagar(${i.id})">
+          <div class="nome">${i.qtd}x ${esc(nomeItem(i))}
+            <div class="obs">${fmt(i.preco)} cada${c.taxa_percent ? ' + taxa' : ''} · total ${fmt(i.valor_total)}${i.pago_cent > 0 && !pago ? ` · já pago ${fmt(i.pago_valor)} · resta ${fmt(i.restante_valor)}` : ''}${plano ? ` · dividido entre ${plano.pessoas} (${plano.pagas} parte(s) paga(s))` : ''}</div>
+          </div>
+          <div><b>${pago ? '✓ pago' : fmt(i.restante_valor)}</b></div>
+        </div>
+        ${pago ? '' : `<div class="acoes-item">
+          <button class="btn-passo menos" onclick="mudarUnidadesPagar(${i.id},-1)" ${sel && !sel.dividir ? '' : 'disabled'} aria-label="Menos uma unidade">−</button>
+          <div class="qtd-passo">${sel && !sel.dividir ? sel.unidades : 0}</div>
+          <button class="btn-passo mais" onclick="mudarUnidadesPagar(${i.id},1)" ${sel && !sel.dividir && sel.unidades >= i.qtd ? 'disabled' : ''} aria-label="Mais uma unidade">+</button>
+          <span class="obs">unidade(s)</span>
+          <button class="btn sec" onclick="abrirDividirItem(${i.id})">👥 Dividir</button>
+          ${sel ? `<button class="btn sec" onclick="limparSelecaoPagar(${i.id})">Limpar</button>
+                   <b>Selecionado: ${fmt(cobrar / 100)}</b>` : ''}
+        </div>
+        ${pagamentoItens.dividirAberto === i.id ? painelDividirItem(i) : ''}`}
+      </div>`;
+    }).join('')}
+    <div class="total-pagar-itens">
+      <div class="total" style="margin-top:0">Total selecionado: ${fmt(cobrarCent / 100)}</div>
+      ${acimaSaldo ? `<p class="obs" style="color:#ff8a7a">O valor selecionado passa do saldo da mesa (${fmt(c.saldo)}), porque já houve pagamento avulso. Selecione menos itens.</p>` : ''}
+      ${cobreTudo && totalCent > c.saldo_cent ? `<p class="obs">Como já houve pagamento avulso, pagar todos os itens restantes cobra só o saldo de ${fmt(c.saldo)}.</p>` : ''}
+      <button class="btn verde" onclick="confirmarPagarItens()" ${totalCent > 0 && !acimaSaldo ? '' : 'disabled'}>💵 Receber ${fmt(cobrarCent / 100)} (mesa continua aberta)</button>
+      <button class="btn sec" onclick="fecharPagarItens()">Cancelar</button>
+    </div>`;
+  fundo.classList.add('aberto');
+}
+async function confirmarPagarItens() {
+  if (!pagamentoItens || confirmandoPagarItens) return;
+  const selecoes = Object.entries(pagamentoItens.selecoes).map(([id, sel]) =>
+    sel.dividir ? { item_id: Number(id), dividir: sel.dividir }
+                : { item_id: Number(id), unidades: sel.unidades });
+  if (!selecoes.length) return;
+  confirmandoPagarItens = true;
+  let d;
+  try {
+    d = await api('/api/comandas/pagamento-itens', {
+      comanda_id: pagamentoItens.comanda_id, selecoes,
+      pagamento_id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10) });
+  } finally { confirmandoPagarItens = false; }
+  if (d.comanda) {
+    comanda = d.comanda;
+    fecharPagarItens();
+    aviso(d.duplicado ? 'Esse pagamento já estava registrado.'
+      : `Pagamento por item de ${fmt(d.valor_pago)} registrado. Saldo: ${fmt(comanda.saldo)} — mesa continua aberta.`);
     renderComandaMantendoRolagem();
   }
 }

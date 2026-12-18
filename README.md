@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.27
+# Sistema de Gestão do Bar — v1.28
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,27 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.27) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.28) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.28** — **pagamento parcial por item**: na seção Pagamento, o
+  botão **"🧾 Pagar por item"** abre uma folha com todos os itens da
+  comanda; o garçom seleciona quantas unidades de cada item o cliente
+  paga agora (meia+meia conta como um item só) e confirma — registra
+  pagamento parcial comum, sem perguntar forma de pagamento, e marca
+  os itens como pagos para não cobrar de novo. O botão **"👥 Dividir"**
+  de cada item divide o valor (ex.: uma porção) entre 2 a 20 pessoas
+  em centavos exatos e permite pagar só uma parte agora, com o
+  restante do item em aberto para os outros pagarem depois (o plano
+  da divisão fica guardado no item). Os valores já incluem a taxa de
+  serviço proporcional de cada item, então pagando tudo por item o
+  saldo fecha exatamente. Vale para salão e delivery; a conferência
+  continua refletindo total/pago/saldo e o pagamento por item a
+  desatualiza como qualquer parcial. O **Dividir conta** por pessoas
+  no fechamento continua existindo.
 
 - **v1.27** — **renumeração das versões** (pedido do Felipe): a
   antiga v26 passou a ser a **1.26** e as próximas são 1.28, 1.29,
