@@ -1,21 +1,21 @@
 {
-  "versao": "1.31",
-  "notas": "v1.31: tela de Relatorios dimensionada para o celular. Filtro De/Ate lado a lado ocupando a largura disponivel e botao Buscar em largura total abaixo no celular (no computador continua numa linha so), sem rolagem horizontal; linhas de resumo/garcom/produtos com valor alinhado sem cortar nomes longos. Mesmo encolhimento nos campos lado a lado das outras telas.",
+  "versao": "1.32",
+  "notas": "v1.32: Cadastro de Produtos legivel no celular. Lista por categoria expansivel na ordem do cardapio com busca por nome, linha enxuta com nome/meia/preco e selo so de atencao (inativo/acabou hoje), detalhe em folha ao tocar com Editar, Acabou hoje/Voltou, ativar/desativar e excluir. Importar cardapio e categorias na mesma tela, sem rolagem horizontal.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "dcea941dea2c21f125bc69b754f355a001a79023f55e2af3510c4d6b51b937b9"
+      "sha256": "a4bb453c80b21bbcb1564c08eb5b502707724dc1714d74d2f4e4690ae999e7fb"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "180185883caddd27c13c01ba9e356c3c657059a1ed291bf7878e0c3eae404776"
+      "sha256": "10bef70b9a2a99485b00af99a6728b35bbc811a7533629dcb5f9297ec0354c2c"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "9a9da82f4a2ad14733781748ac990cbc96c36b29d9ec9b58df8467aa93ca7ac6"
+      "sha256": "2ca0155855fab698f7edd1c453e2d4f0f55d5d7ca334fbc5c889a331a1ed74f7"
     },
     {
       "nome": "iniciar-bar.bat",

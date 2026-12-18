@@ -64,7 +64,7 @@
     background: none; border: 0; border-bottom: 1px solid #2c2c2c; color: #fff;
     text-align: left; cursor: pointer; padding: 12px 2px; font-size: 16px; }
   .estoque-linha:active { background: #262626; }
-  .estoque-linha .nome { flex: 1; font-weight: 600; }
+  .estoque-linha .nome { flex: 1; min-width: 0; overflow-wrap: break-word; font-weight: 600; }
   .atalhos-estoque { display: flex; gap: 7px; overflow-x: auto; margin: 10px 0 2px; }
   .atalhos-estoque button { background: #333; color: #fff; border: 0; padding: 9px 14px;
     border-radius: 99px; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
@@ -72,7 +72,7 @@
   .estoque-categoria { display: flex; align-items: center; gap: 9px; width: 100%;
     background: #262626; border: 0; border-radius: 11px; color: #fff; text-align: left;
     cursor: pointer; padding: 13px 12px; margin-top: 10px; font-size: 16px; font-weight: 800; }
-  .estoque-categoria .nome { flex: 1; }
+  .estoque-categoria .nome { flex: 1; min-width: 0; overflow-wrap: break-word; }
   .estoque-categoria .seta { color: #e8a020; font-size: 15px; }
   .detalhe-estoque-saldo { font-size: 34px; font-weight: 900; text-align: center; margin: 6px 0 2px; }
   .historico-produto { background: #181818; border-radius: 11px; padding: 6px 12px; margin: 4px 0 10px; }
@@ -97,6 +97,7 @@
   .produto.esgotado b { color: #777; }
   .opcao-metade:disabled { opacity: .45; cursor: not-allowed; }
   .situacao.esgotado { background: #3a1414; color: #ff7b6b; }
+  .situacao.inativo { background: #333; color: #bbb; }
   .produto .selo-qtd { position: absolute; top: -11px; right: -5px; background: #c0392b;
     color: #fff; border: 2px solid #fff; border-radius: 99px; padding: 2px 11px;
     font-size: 19px; font-weight: 900; line-height: 1.25; z-index: 2; }
@@ -111,13 +112,13 @@
   .barra-selecao .btn { margin-top: 10px; }
   /* v12: escolha inteira/meia em janela que sobe de baixo (bottom sheet),
      por cima da lista, sem empurrar o conteudo no celular */
-  #sheet-meia-fundo, #sheet-estoque-fundo, #sheet-pagar-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.65);
+  #sheet-meia-fundo, #sheet-estoque-fundo, #sheet-pagar-fundo, #sheet-produto-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.65);
     display: none; align-items: flex-end; justify-content: center; z-index: 50;
     overscroll-behavior: none; }
   /* v1.29: folha aberta trava a rolagem da pagina atras (Safari iOS) */
   body.folha-aberta { overflow: hidden; }
-  #sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto, #sheet-pagar-fundo.aberto { display: flex; }
-  #sheet-meia, #sheet-estoque, #sheet-pagar { background: #1f1f1f; width: 100%; max-width: 560px;
+  #sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto, #sheet-pagar-fundo.aberto, #sheet-produto-fundo.aberto { display: flex; }
+  #sheet-meia, #sheet-estoque, #sheet-pagar, #sheet-produto { background: #1f1f1f; width: 100%; max-width: 560px;
     border-radius: 20px 20px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
     max-height: 85vh; max-height: 85dvh; overflow-y: auto;
     -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
@@ -125,9 +126,9 @@
     animation: sheet-sobe .18s ease-out; }
   @keyframes sheet-sobe { from { transform: translateY(48px); opacity: .5; }
     to { transform: translateY(0); opacity: 1; } }
-  #sheet-meia .puxador, #sheet-estoque .puxador, #sheet-pagar .puxador { width: 46px; height: 5px; border-radius: 99px;
+  #sheet-meia .puxador, #sheet-estoque .puxador, #sheet-pagar .puxador, #sheet-produto .puxador { width: 46px; height: 5px; border-radius: 99px;
     background: #555; margin: 2px auto 12px; }
-  #sheet-meia h2, #sheet-estoque h2, #sheet-pagar h2 { margin-bottom: 2px; }
+  #sheet-meia h2, #sheet-estoque h2, #sheet-pagar h2, #sheet-produto h2 { margin-bottom: 2px; }
   /* v1.28: pagar por item */
   .item-pagar { border: 2px solid #3a3a3a; border-radius: 12px; padding: 11px 12px; margin-top: 10px; }
   .item-pagar.selecionado { border-color: #e8a020; background: #3a2c07; }
@@ -244,7 +245,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v1.31</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v1.32</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -258,11 +259,14 @@
 <div id="sheet-pagar-fundo" onclick="if (event.target === this) fecharPagarItens()">
   <div id="sheet-pagar" role="dialog" aria-modal="true" aria-label="Pagar por item"></div>
 </div>
+<div id="sheet-produto-fundo" onclick="if (event.target === this) fecharDetalheProduto()">
+  <div id="sheet-produto" role="dialog" aria-modal="true" aria-label="Detalhe do produto do cardápio"></div>
+</div>
 <div id="impressao"></div>
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '1.31',
+    barEstado = { aberto: false, sessao: null }, versao = '1.32',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -276,7 +280,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
    pagina atras rolava junto no celular (cartoes "pulando"/sobrepostos). */
 function travarFundoFolha() { document.body.classList.add('folha-aberta'); }
 function destravarFundoFolha() {
-  if (!document.querySelector('#sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto, #sheet-pagar-fundo.aberto'))
+  if (!document.querySelector('#sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto, #sheet-pagar-fundo.aberto, #sheet-produto-fundo.aberto'))
     document.body.classList.remove('folha-aberta');
 }
 function redesenharFolha(el, html, seletorRolagem) {
@@ -1505,7 +1509,7 @@ async function telaProdutos() {
     <div class="card"><h2>${editando ? 'Editar produto' : 'Cadastrar produto'}</h2><div class="form">
       <p class="obs">Aqui é o <b>cadastro do cardápio</b>: nome, preço, categoria,
         meia porção e ativo/inativo. Saldo, custo e estoque mínimo ficam na tela
-        <b>Estoque</b>. O botão <b>🚫 Acabou hoje</b> na lista marca o item como
+        <b>Estoque</b>. Tocando num produto da lista, o botão <b>🚫 Acabou hoje</b> marca o item como
         esgotado do dia (garçom não lança; volta sozinho ao fechar o bar).</p>
       <input id="p-nome" placeholder="Nome do produto" value="${editando ? esc(editando.nome) : ''}">
       <div class="dupla"><input id="p-preco" placeholder="Preço venda" inputmode="decimal"
@@ -1527,14 +1531,124 @@ async function telaProdutos() {
       ${editando ? '<button class="btn sec" onclick="cancelarEdicaoProduto()">Cancelar edição</button>' : ''}
       </div></div>
     <div class="card"><h2>Produtos do cardápio</h2>
-      ${produtos.map(p => `<div class="linha" style="flex-wrap:wrap"><div class="nome">${esc(p.nome)}${p.esgotado_hoje ? ' <span class="situacao esgotado">🚫 acabou hoje</span>' : ''}
-        <div class="obs">${esc(p.categoria)}${p.ativo ? '' : ' · inativo'}${p.permite_meia ? ' · meia porção permitida' : ''}</div></div>
-        <div>${fmt(p.preco)}</div>
-        <button class="btn pequeno ${p.esgotado_hoje ? 'verde' : 'sec'}" onclick="alternarEsgotadoHoje(${p.id}, ${p.esgotado_hoje ? 0 : 1}, 'produtos')">${p.esgotado_hoje ? '✅ Voltou' : '🚫 Acabou hoje'}</button>
-        <button class="btn pequeno sec" onclick="editarProduto(${p.id})">Editar</button>
-        <button class="btn pequeno vermelho" onclick="excluirProduto(${p.id})">✕</button></div>`).join('')}
+      <p class="obs">Toque numa categoria para abrir os itens e num produto
+        para editar, marcar acabou hoje, ativar/desativar ou excluir.</p>
+      <input id="prod-busca" style="margin-top:10px" placeholder="🔎 Buscar por nome..."
+             value="${esc(buscaProdutos)}"
+             oninput="buscaProdutos = this.value; categoriasProdutosAbertas = {}; renderProdutosLista()">
+      <div id="produtos-lista"></div>
     </div>
     ${htmlCategorias()}`);
+  renderProdutosLista();
+  if (detalheProdutoId) renderDetalheProduto();
+}
+/* v1.32: lista de produtos limpa no celular (mesmo padrao do Estoque
+   v24) — secoes por categoria expansives e detalhe em folha ao tocar,
+   em vez de preco e botoes espremendo o nome na linha. */
+let buscaProdutos = '';
+let categoriasProdutosAbertas = {};  // categoria -> aberta? (undefined = automatico)
+let secoesProdutosAtual = [];
+let detalheProdutoId = null;
+function selosProduto(p) {
+  return (p.ativo ? '' : ' <span class="situacao inativo">inativo</span>')
+    + (p.esgotado_hoje ? ' <span class="situacao esgotado">🚫 acabou hoje</span>' : '');
+}
+function categoriaProdutoAberta(categoria) {
+  if (categoria in categoriasProdutosAbertas)
+    return categoriasProdutosAbertas[categoria];
+  return !!buscaProdutos.trim();  // busca abre as secoes com resultado
+}
+function alternarCategoriaProduto(indice) {
+  const categoria = secoesProdutosAtual[indice];
+  if (categoria === undefined) return;
+  categoriasProdutosAbertas[categoria] = !categoriaProdutoAberta(categoria);
+  renderProdutosLista();
+}
+function renderProdutosLista() {
+  const el = $('produtos-lista');
+  if (!el) return;
+  const busca = buscaProdutos.trim().toLowerCase();
+  const lista = busca
+    ? produtos.filter(p => p.nome.toLowerCase().includes(busca)) : produtos;
+  if (!lista.length) {
+    el.innerHTML = '<p style="padding:12px 0">Nenhum produto encontrado.</p>';
+    return;
+  }
+  const ordemCats = categorias.map(c => c.nome);
+  const secoes = [];
+  for (const prod of lista) {
+    let secao = secoes.find(x => x.categoria === prod.categoria);
+    if (!secao) { secao = { categoria: prod.categoria, itens: [] }; secoes.push(secao); }
+    secao.itens.push(prod);
+  }
+  secoes.sort((a, b) => {
+    const ia = ordemCats.indexOf(a.categoria), ib = ordemCats.indexOf(b.categoria);
+    return ((ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib))
+      || a.categoria.localeCompare(b.categoria);
+  });
+  secoesProdutosAtual = secoes.map(x => x.categoria);
+  el.innerHTML = secoes.map((secao, indice) => {
+    const aberta = categoriaProdutoAberta(secao.categoria);
+    const atencao = secao.itens.filter(p => !p.ativo || p.esgotado_hoje).length;
+    const cabecalho = `
+    <button class="estoque-categoria" onclick="alternarCategoriaProduto(${indice})">
+      <span class="seta">${aberta ? '▾' : '▸'}</span>
+      <span class="nome">${esc(secao.categoria)}
+        <span class="obs">${secao.itens.length} ${secao.itens.length === 1 ? 'item' : 'itens'}</span></span>
+      ${atencao ? `<span class="situacao baixo">⚠️ ${atencao} em atenção</span>` : ''}
+    </button>`;
+    if (!aberta) return cabecalho;
+    return cabecalho + secao.itens.map(p => `
+    <button class="estoque-linha" onclick="abrirDetalheProduto(${p.id})">
+      <span class="nome">${esc(p.nome)}${selosProduto(p)}${p.permite_meia ? '<span class="obs" style="display:block">meia porção permitida</span>' : ''}</span>
+      <span class="estoque-saldo">${fmt(p.preco)}</span>
+    </button>`).join('');
+  }).join('');
+}
+function abrirDetalheProduto(id) {
+  detalheProdutoId = id;
+  renderDetalheProduto();
+}
+function fecharDetalheProduto() {
+  detalheProdutoId = null;
+  const fundo = $('sheet-produto-fundo');
+  if (fundo) fundo.classList.remove('aberto');
+  destravarFundoFolha();
+}
+function renderDetalheProduto() {
+  const fundo = $('sheet-produto-fundo'), sheet = $('sheet-produto');
+  const p = produtos.find(x => x.id === detalheProdutoId);
+  if (!fundo || !sheet || !p) { fecharDetalheProduto(); return; }
+  redesenharFolha(sheet, `
+    <div class="puxador"></div>
+    <h2>${esc(p.nome)}${selosProduto(p)}</h2>
+    <p class="obs" style="text-align:center">${esc(p.categoria)}${p.permite_meia ? ' · meia porção permitida' : ''}</p>
+    <div class="detalhe-estoque-saldo">${fmt(p.preco)}</div>
+    <p class="obs" style="text-align:center;margin-bottom:12px">preço de venda</p>
+    <div class="form">
+      <button class="btn" style="margin:0" onclick="editarProduto(${p.id})">Editar produto</button>
+      <div class="dupla">
+        <button class="btn ${p.esgotado_hoje ? 'verde' : 'sec'}" style="margin:0"
+          onclick="alternarEsgotadoHoje(${p.id}, ${p.esgotado_hoje ? 0 : 1}, 'produto')">${p.esgotado_hoje ? '✅ Voltou' : '🚫 Acabou hoje'}</button>
+        <button class="btn sec" style="margin:0" onclick="alternarAtivoProduto(${p.id})">${p.ativo ? 'Desativar' : 'Ativar'}</button>
+      </div>
+      <button class="btn vermelho" style="margin:0" onclick="excluirProduto(${p.id})">Excluir produto</button>
+      <button class="btn sec" style="margin:0" onclick="fecharDetalheProduto()">Fechar</button>
+    </div>`);
+  fundo.classList.add('aberto');
+  travarFundoFolha();
+}
+async function alternarAtivoProduto(id) {
+  const p = produtos.find(x => x.id === id);
+  if (!p) return;
+  const d = await api('/api/produtos/editar', { id, nome: p.nome,
+    preco: p.preco, categoria: p.categoria,
+    permite_meia: !!p.permite_meia, ativo: !p.ativo });
+  if (d.ok) {
+    aviso(p.ativo ? `"${p.nome}" desativado: some do lançar do garçom.`
+                  : `"${p.nome}" ativado de novo.`);
+    telaProdutos();  // recarrega lista e detalhe com o estado novo
+  }
 }
 function htmlCategorias() {
   return `<div class="card"><h2>Categorias de produtos</h2>
@@ -1547,8 +1661,8 @@ function htmlCategorias() {
         <button class="btn" style="margin:0" onclick="salvarCategoria()">Cadastrar categoria</button>
         <p class="obs">Só os itens de categorias marcadas "Enviar para a cozinha" entram no pedido da cozinha. Ex.: bebidas normalmente não precisam ir.</p>
       </div>
-      ${categorias.length ? categorias.map(c => `<div class="linha">
-        <div class="nome">${esc(c.nome)}
+      ${categorias.length ? categorias.map(c => `<div class="linha" style="flex-wrap:wrap">
+        <div class="nome" style="flex:1 1 100%">${esc(c.nome)}
           <div class="obs">${c.qtd_produtos} produto(s)${c.qtd_produtos ? ' · em uso, não pode excluir' : ''} ·
             ${c.enviar_cozinha ? '🍳 envia para a cozinha' : '🚫 não envia para a cozinha'}</div></div>
         <button class="btn pequeno sec" onclick="alternarCozinhaCategoria(${c.id}, ${c.enviar_cozinha ? 0 : 1})">${c.enviar_cozinha ? 'Não enviar p/ cozinha' : 'Enviar p/ cozinha'}</button>
@@ -1632,6 +1746,7 @@ async function salvarProduto() {
   }
 }
 function editarProduto(id) {
+  fecharDetalheProduto();
   editandoProduto = id; telaProdutos();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1648,6 +1763,7 @@ async function alternarEsgotadoHoje(id, esgotado, origem) {
 async function excluirProduto(id) {
   if (!confirm('Excluir este produto?')) return;
   if (editandoProduto === id) editandoProduto = null;
+  if (detalheProdutoId === id) fecharDetalheProduto();
   await api('/api/produtos/excluir', { id }); telaProdutos();
 }
 /* ---------- Estoque ---------- */

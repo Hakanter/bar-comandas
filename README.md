@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.31
+# Sistema de Gestão do Bar — v1.32
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,24 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.31) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.32) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.32** — **Cadastro de Produtos legível no celular**: a lista
+  "Produtos do cardápio" espremia o nome do produto numa coluna
+  estreita, quebrando palavra por palavra, porque preço e botões
+  ocupavam a linha. Agora segue o padrão limpo do Estoque: seções
+  por categoria expansíveis na ordem do cardápio (cabeçalho com
+  quantidade de itens e selo de atenção para inativo/acabou hoje),
+  busca por nome abrindo as seções com resultado, linha enxuta com
+  nome, meia porção e preço, e detalhe em folha ao tocar no produto
+  com Editar, Acabou hoje/Voltou, ativar/desativar e excluir.
+  Importar cardápio e cadastro de categorias continuam na mesma
+  tela; na lista de categorias os botões quebram para a linha de
+  baixo sem espremer o nome. Sem mudança de função nem de valores.
 
 - **v1.31** — **tela de Relatórios dimensionada para o celular**:
   os campos De/Até e o botão Buscar estouravam a largura e
