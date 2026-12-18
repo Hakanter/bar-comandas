@@ -203,7 +203,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v24 (24.0)</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v25 (25.0)</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -218,7 +218,7 @@
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '24.0',
+    barEstado = { aberto: false, sessao: null }, versao = '25.0',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -1341,6 +1341,78 @@ let detalheEstoqueId = null;
 let historicoDetalheAberto = false;
 let categoriasEstoqueAbertas = {};  // categoria -> aberta? (undefined = automatico)
 let secoesEstoqueAtual = [];
+/* v25: movimentacoes agrupadas por dia em secoes expansives (mesmo
+   padrao visual das categorias); dia mais recente aberto, anteriores
+   recolhidos. Vale p/ recentes e p/ historico do produto. */
+let diasMovAbertos = {};  // 'contexto|AAAA-MM-DD' -> aberta? (undefined = automatico)
+let historicoProdutoDados = null;
+const DIAS_SEMANA = ['domingo', 'segunda-feira', 'terça-feira',
+  'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+function agruparMovPorDia(movs) {
+  const dias = [];
+  for (const m of movs || []) {
+    const dia = /^\d{4}-\d{2}-\d{2}/.test(m.criado_em || '')
+      ? m.criado_em.slice(0, 10) : '';
+    let grupo = dias.find(x => x.dia === dia);
+    if (!grupo) { grupo = { dia, itens: [] }; dias.push(grupo); }
+    grupo.itens.push(m);
+  }
+  return dias;
+}
+function rotuloDiaMov(dia, hoje) {
+  if (!dia) return 'Sem data';
+  const [ano, mes, d] = dia.split('-').map(Number);
+  const data = `${String(d).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${ano}`;
+  if (dia === hoje) return `Hoje · ${data}`;
+  const ontem = new Date(hoje + 'T12:00:00');
+  ontem.setDate(ontem.getDate() - 1);
+  const ontemIso = `${ontem.getFullYear()}-${String(ontem.getMonth() + 1).padStart(2, '0')}-${String(ontem.getDate()).padStart(2, '0')}`;
+  if (dia === ontemIso) return `Ontem · ${data}`;
+  const semana = DIAS_SEMANA[new Date(dia + 'T12:00:00').getDay()];
+  return `${semana[0].toUpperCase() + semana.slice(1)} · ${data}`;
+}
+function resumoDiaMov(itens) {
+  const partes = [];
+  for (const [tipo, singular, plural] of
+       [['entrada', 'entrada', 'entradas'],
+        ['saida_venda', 'saída', 'saídas'],
+        ['ajuste', 'ajuste', 'ajustes']]) {
+    const n = itens.filter(m => m.tipo === tipo).length;
+    if (n) partes.push(`${n} ${n === 1 ? singular : plural}`);
+  }
+  return partes.join(' · ');
+}
+function diaMovAberto(contexto, dia, indice) {
+  const chave = contexto + '|' + dia;
+  if (chave in diasMovAbertos) return diasMovAbertos[chave];
+  return indice === 0;  // dia mais recente comeca expandido
+}
+function alternarDiaMov(contexto, dia) {
+  const grupos = agruparMovPorDia(contexto === 'produto'
+    ? (historicoProdutoDados || {}).movimentacoes
+    : (estoqueDados || {}).movimentacoes);
+  const indice = grupos.findIndex(g => g.dia === dia);
+  diasMovAbertos[contexto + '|' + dia] = !diaMovAberto(contexto, dia, indice);
+  if (contexto === 'produto') renderHistoricoProduto();
+  else { const el = $('estoque-movs'); if (el) el.innerHTML = htmlMovPorDia(
+    estoqueDados.movimentacoes, 'recentes', estoqueDados.hoje, true); }
+}
+function htmlMovPorDia(movs, contexto, hoje, comNome) {
+  return agruparMovPorDia(movs).map((grupo, indice) => {
+    const aberta = diaMovAberto(contexto, grupo.dia, indice);
+    const n = grupo.itens.length;
+    const cabecalho = `
+    <button class="estoque-categoria" onclick="alternarDiaMov('${contexto}','${grupo.dia}')">
+      <span class="seta">${aberta ? '▾' : '▸'}</span>
+      <span class="nome">${rotuloDiaMov(grupo.dia, hoje)}
+        <span class="obs" style="display:block">${n} ${n === 1 ? 'movimentação' : 'movimentações'}${resumoDiaMov(grupo.itens) ? ' · ' + resumoDiaMov(grupo.itens) : ''}</span></span>
+    </button>`;
+    if (!aberta) return cabecalho;
+    return cabecalho + grupo.itens.map(m => `<div class="linha">
+      <div class="nome">${comNome ? esc(m.nome) : (TIPO_MOV[m.tipo] || m.tipo)}<div class="obs">${comNome ? (TIPO_MOV[m.tipo] || m.tipo) + ' · ' : ''}${(m.criado_em || '').slice(11, 16)}${m.usuario ? ' · ' + esc(m.usuario) : ''}${m.obs ? ' · ' + esc(m.obs) : ''}</div></div>
+      <div>${m.qtd > 0 ? '+' : ''}${m.qtd} → ${m.saldo_apos}</div></div>`).join('');
+  }).join('');
+}
 async function telaEstoque() {
   estoqueDados = await api('/api/estoque');
   if (!estoqueDados || !Array.isArray(estoqueDados.produtos)) {
@@ -1386,11 +1458,9 @@ async function telaEstoque() {
       <div id="estoque-lista"></div>
     </div>
     <div class="card"><h2>Movimentações recentes</h2>
-      ${estoqueDados.movimentacoes.length ? estoqueDados.movimentacoes.map(m => `<div class="linha">
-        <div class="nome">${esc(m.nome)}<div class="obs">${TIPO_MOV[m.tipo] || m.tipo} · ${m.criado_em}
-        ${m.usuario ? ' · ' + esc(m.usuario) : ''}${m.obs ? ' · ' + esc(m.obs) : ''}</div></div>
-        <div>${m.qtd > 0 ? '+' : ''}${m.qtd} → ${m.saldo_apos}</div></div>`).join('')
-        : '<p>Nenhuma movimentação ainda.</p>'}
+      <div id="estoque-movs">${estoqueDados.movimentacoes.length
+        ? htmlMovPorDia(estoqueDados.movimentacoes, 'recentes', estoqueDados.hoje, true)
+        : '<p>Nenhuma movimentação ainda.</p>'}</div>
     </div>`;
   renderEstoqueLista();
   if (detalheEstoqueId) renderDetalheEstoque();
@@ -1554,13 +1624,17 @@ function historicoEstoque() {
 }
 async function carregarHistoricoEstoque(id) {
   const d = await api('/api/estoque/movimentacoes?produto_id=' + id);
+  if (!historicoDetalheAberto || detalheEstoqueId !== id) return;
+  historicoProdutoDados = d;
+  renderHistoricoProduto();
+}
+function renderHistoricoProduto() {
   const el = $('est-hist');
-  if (!el || !historicoDetalheAberto || detalheEstoqueId !== id) return;
+  const d = historicoProdutoDados;
+  if (!el || !d) return;
   el.innerHTML = '<div class="historico-produto">' +
-    (d.movimentacoes && d.movimentacoes.length ? d.movimentacoes.map(m => `<div class="linha">
-      <div class="nome">${TIPO_MOV[m.tipo] || m.tipo}
-        <div class="obs">${m.criado_em}${m.usuario ? ' · ' + esc(m.usuario) : ''}${m.obs ? ' · ' + esc(m.obs) : ''}</div></div>
-      <div>${m.qtd > 0 ? '+' : ''}${m.qtd} → ${m.saldo_apos}</div></div>`).join('')
+    (d.movimentacoes && d.movimentacoes.length
+      ? htmlMovPorDia(d.movimentacoes, 'produto', d.hoje, false)
       : '<p class="obs" style="padding:8px 0">Sem movimentações deste produto ainda.</p>') +
     '</div>';
 }

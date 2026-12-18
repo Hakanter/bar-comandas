@@ -1,21 +1,21 @@
 {
-  "versao": "24.0",
-  "notas": "v24: tela de Estoque limpa — lista enxuta por categoria em secoes expansíveis na ordem do cardapio (cabecalho com qtd de itens e contagem de atencao), selo so de atencao, detalhe do produto em folha ao tocar, atalhos Todos/Baixo/Zerado/Acabou hoje e Filtrar.",
+  "versao": "25.0",
+  "notas": "v25: movimentacoes do Estoque agrupadas por data em secoes expansíveis (Hoje/Ontem/dia da semana, qtd e resumo entradas/saidas/ajustes do dia; dia mais recente aberto, anteriores recolhidos), tambem no historico do produto; recentes ampliadas para 300.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "7190214744e60c5422c2e694ca077cd2eaad9fc70abb94418b33ac63d71c8dc2"
+      "sha256": "9d3198f190645660b88d157157faf7d13989e178bfe8051a1562e656017e524f"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "a7b55f8e18b7d1e42f4780c311ffc037bdd75462fd70732ee21ab227a36bc9fa"
+      "sha256": "5954c9b075a34f83a17412f7dbbad59bc8e5028cb06537c8fcb02f32c6d60be6"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "3b2bdbb91ad7347b503c08f81f26914b9485fcfde5898e19d9914e766c538ae8"
+      "sha256": "3619de860d6e8fa6eb7ff2110f2f0a6af9001fe66b7d0f940fb2b796a83505da"
     },
     {
       "nome": "iniciar-bar.bat",

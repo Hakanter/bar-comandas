@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v24
+# Sistema de Gestão do Bar — v25
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,12 +7,21 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v24) e substitui todas as anteriores.**
+**Esta é a versão atual (v25) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
 
+- **v25** — **movimentações do Estoque por data**: a seção
+  "Movimentações recentes" (e o histórico no detalhe do produto) é
+  agrupada por dia em seções expansíveis, no mesmo padrão das
+  categorias — cabeçalho "Hoje · 18/12/2026", "Ontem · 17/12/2026"
+  ou dia da semana, com quantidade de movimentações e resumo do dia
+  (entradas/saídas/ajustes); o dia mais recente começa expandido e
+  os anteriores recolhidos, e cada linha mostra só a hora, sem
+  repetir a data. Recentes ampliadas para as últimas 300
+  movimentações, cobrindo vários dias.
 - **v24** — **tela de Estoque limpa**: lista enxuta, um produto por
   linha (nome, categoria, saldo grande à direita), selo só quando
   precisa de atenção (baixo/zerado/acabou hoje, sem o "✅ ok" de
@@ -372,7 +381,7 @@ toque em **Abrir o bar** para começar o dia.
   produto** abre o detalhe em folha com saldo, **entrada/ajuste**,
   histórico de movimentações, botão **acabou hoje/voltou** e edição de
   **custo/mínimo/controla estoque**; fechar volta para a lista no
-  mesmo ponto. Movimentações recentes seguem no fim da tela. Preço e
+  mesmo ponto. Movimentações recentes (últimas 300) seguem no fim da tela, agrupadas por data em seções expansíveis (v25): dia mais recente aberto, anteriores recolhidos, cabeçalho com quantidade e resumo de entradas/saídas/ajustes do dia. Preço e
   categoria não são editados aqui: são de **Cadastros → Cadastro de
   Produtos**. Alerta de estoque também aparece como ícone no menu.
   **Ao fechar/pagar uma comanda, os produtos vendidos dão baixa

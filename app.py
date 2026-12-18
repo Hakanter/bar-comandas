@@ -38,7 +38,7 @@ from datetime import datetime, date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-VERSAO = "24.0"
+VERSAO = "25.0"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -2515,11 +2515,14 @@ class Handler(BaseHTTPRequestHandler):
                     r["estoque_baixo"] = r["situacao"] in ("baixo", "zerado", "negativo")
                     r["valor_estoque"] = valor_estoque_item(r)
                     r["vendidos_30d"] = round(vendidos.get(r["id"], 0) or 0, 3)
+                # v25: 300 recentes p/ cobrir varios dias agrupados
+                # por data na tela, sem pesar a resposta
                 movs = [dict(r) for r in conn.execute(
-                    "SELECT * FROM estoque_mov ORDER BY id DESC LIMIT 100")]
+                    "SELECT * FROM estoque_mov ORDER BY id DESC LIMIT 300")]
                 resumo = resumo_estoque(rows)
                 return self.send_json({
                     "produtos": rows, "movimentacoes": movs,
+                    "hoje": date.today().isoformat(),
                     "alertas": resumo["alertas"], "resumo": resumo,
                     "categorias": categorias_list(conn)})
             if path == "/api/estoque/movimentacoes":
@@ -2532,6 +2535,7 @@ class Handler(BaseHTTPRequestHandler):
                     "SELECT * FROM estoque_mov WHERE produto_id=?"
                     " ORDER BY id DESC LIMIT 100", (pid,))]
                 return self.send_json({"produto": dict(prod),
+                                       "hoje": date.today().isoformat(),
                                        "movimentacoes": movs})
             if path == "/api/usuarios":
                 rows = [dict(r) for r in conn.execute(
