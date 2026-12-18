@@ -1,21 +1,21 @@
 {
-  "versao": "1.28",
-  "notas": "v1.28: pagamento parcial por item. Na secao Pagamento, o botao 'Pagar por item' abre os itens da comanda para selecionar quantas unidades o cliente paga agora (meia+meia como item unico), com botao Dividir por item para dividir uma porcao entre pessoas e pagar so uma parte. Valores com taxa proporcional, centavos exatos; itens/partes pagos ficam marcados.",
+  "versao": "1.29",
+  "notas": "v1.29: correcao visual da folha 'Pagar por item'. No celular, selecionar item e rolar fazia os cartoes pularem/parecerem duplicados: cada toque redesenhava a folha e resetava a rolagem, e a pagina atras rolava junto. Agora cabecalho e rodape fixos (total e Receber sempre visiveis), so a lista rola, rolagem preservada a cada toque e fundo travado com a folha aberta (mesmo padrao nas folhas de meia+meia e estoque). Sem mudanca de funcao nem de valores.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "ca1cfe2672228a8d4bc56e420adf44603cb5fdd68a0024dd0a60bfbfbbb88795"
+      "sha256": "92628bef7719415559a212ade843eaf1088bb4e2b227a3bc62f66f17e3d0a2b0"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "b6fef5b4cd0be0b69f983aff6cb26d5ec41c6d7e9c9064413b8b2feb29b2f03c"
+      "sha256": "358b5d2f37f3f958e7446e25de64820b77e12dc2cde4fd95d0b8b01b18b0e894"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "a59b47fdcc5c899b88b3bfc3c473ef8e4540cd26c0082ad952e26b375bcd2c24"
+      "sha256": "2e74aa01b74ae9578676f7d35a247c3a29264795a992347000af318076d0834d"
     },
     {
       "nome": "iniciar-bar.bat",

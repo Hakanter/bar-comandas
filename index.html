@@ -110,11 +110,16 @@
   /* v12: escolha inteira/meia em janela que sobe de baixo (bottom sheet),
      por cima da lista, sem empurrar o conteudo no celular */
   #sheet-meia-fundo, #sheet-estoque-fundo, #sheet-pagar-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.65);
-    display: none; align-items: flex-end; justify-content: center; z-index: 50; }
+    display: none; align-items: flex-end; justify-content: center; z-index: 50;
+    overscroll-behavior: none; }
+  /* v1.29: folha aberta trava a rolagem da pagina atras (Safari iOS) */
+  body.folha-aberta { overflow: hidden; }
   #sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto, #sheet-pagar-fundo.aberto { display: flex; }
   #sheet-meia, #sheet-estoque, #sheet-pagar { background: #1f1f1f; width: 100%; max-width: 560px;
     border-radius: 20px 20px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
-    max-height: 85vh; overflow-y: auto; box-shadow: 0 -6px 30px rgba(0,0,0,.6);
+    max-height: 85vh; max-height: 85dvh; overflow-y: auto;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    box-shadow: 0 -6px 30px rgba(0,0,0,.6);
     animation: sheet-sobe .18s ease-out; }
   @keyframes sheet-sobe { from { transform: translateY(48px); opacity: .5; }
     to { transform: translateY(0); opacity: 1; } }
@@ -132,7 +137,17 @@
   .item-pagar .btn-passo { width: 46px; height: 46px; font-size: 25px; }
   .item-pagar .qtd-passo { min-width: 34px; font-size: 22px; }
   .painel-dividir-item { background: #181818; border: 2px solid #e8a020; border-radius: 12px; padding: 12px; margin-top: 10px; }
-  .total-pagar-itens { position: sticky; bottom: 0; background: #1f1f1f; padding: 12px 0 2px; margin-top: 14px; border-top: 2px solid #3a3a3a; }
+  /* v1.29: folha Pagar por item com cabecalho e rodape fixos; so a
+     lista de itens rola (total/Receber sempre visiveis, sem sobrepor) */
+  #sheet-pagar { display: flex; flex-direction: column; overflow: hidden;
+    padding-bottom: 0; }
+  .pagar-cabecalho { flex: none; }
+  .pagar-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    padding-bottom: 12px; }
+  .total-pagar-itens { flex: none; background: #1f1f1f;
+    padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+    border-top: 2px solid #3a3a3a; }
   .btn-passo { width: 56px; height: 56px; border-radius: 50%; border: 0;
     font-size: 30px; font-weight: 900; line-height: 1; cursor: pointer; flex: none; }
   .btn-passo.mais { background: #e8a020; color: #141414; }
@@ -216,7 +231,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v1.28</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v1.29</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -234,7 +249,7 @@
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '1.28',
+    barEstado = { aberto: false, sessao: null }, versao = '1.29',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -242,6 +257,22 @@ const fmt = v => (v||0).toLocaleString('pt-BR', { style: 'currency', currency: '
 const num = v => parseFloat(String(v).replace(',', '.')) || 0;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* v1.29: padrao comum das folhas (meia+meia, estoque, pagar por item):
+   fundo travado enquanto aberta e rolagem interna preservada ao
+   redesenhar — sem isso, cada toque resetava a rolagem da folha e a
+   pagina atras rolava junto no celular (cartoes "pulando"/sobrepostos). */
+function travarFundoFolha() { document.body.classList.add('folha-aberta'); }
+function destravarFundoFolha() {
+  if (!document.querySelector('#sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto, #sheet-pagar-fundo.aberto'))
+    document.body.classList.remove('folha-aberta');
+}
+function redesenharFolha(el, html, seletorRolagem) {
+  const rol = seletorRolagem ? el.querySelector(seletorRolagem) : el;
+  const topo = rol ? rol.scrollTop : 0;
+  el.innerHTML = html;
+  const novo = seletorRolagem ? el.querySelector(seletorRolagem) : el;
+  if (novo) novo.scrollTop = topo;
+}
 // Numeracao nova: 1.27, 1.28, ... (2.0 so em atualizacao grande).
 // Versao legada "26.0" e exibida como 1.26 (historico/backups antigos).
 function exibirVersao(v) {
@@ -327,13 +358,13 @@ function atualizarSheetMeia() {
   const p = montandoMeia ? produtoPorId(montandoMeia) : null;
   if (!p || !p.permite_meia) {
     fundo.classList.remove('aberto');
-    document.body.style.overflow = '';
+    destravarFundoFolha();
     return;
   }
   // v16: a outra metade nao mostra o mesmo produto/sabor — quem quer
   // o mesmo sabor pede a inteira na secao da categoria (ex.: PORCOES)
   const metades = produtos.filter(x => x.permite_meia && x.id !== p.id);
-  $('sheet-meia').innerHTML = `
+  redesenharFolha($('sheet-meia'), `
     <div class="puxador"></div>
     <h2>Meia ${esc(p.nome)} + …</h2>
     <p class="obs">Escolha a <b>outra metade</b> para completar a porção inteira.
@@ -348,9 +379,9 @@ function atualizarSheetMeia() {
         para completar esta combinação. Cadastre outro produto com
         "Permitido meia porção" ou peça a porção inteira na seção da
         categoria.</p>`}
-    <button class="btn sec" onclick="fecharSheetMeia()">Cancelar</button>`;
+    <button class="btn sec" onclick="fecharSheetMeia()">Cancelar</button>`);
   fundo.classList.add('aberto');
-  document.body.style.overflow = 'hidden';
+  travarFundoFolha();
 }
 function fecharSheetMeia() {
   montandoMeia = null;
@@ -1184,6 +1215,7 @@ function fecharPagarItens() {
   pagamentoItens = null;
   const fundo = $('sheet-pagar-fundo');
   if (fundo) fundo.classList.remove('aberto');
+  destravarFundoFolha();
 }
 function selecaoPagar(id) {
   return pagamentoItens ? pagamentoItens.selecoes[id] : null;
@@ -1292,12 +1324,15 @@ function atualizarSheetPagar() {
   const cobreTudo = restanteSelCent >= restanteTudoCent && totalCent > 0;
   const cobrarCent = Math.min(totalCent, c.saldo_cent);
   const acimaSaldo = totalCent > c.saldo_cent && !cobreTudo;
-  sheet.innerHTML = `
-    <div class="puxador"></div>
-    <h2>🧾 Pagar por item</h2>
-    <p class="obs">Selecione o que o cliente vai pagar agora. Os valores
-      ${c.taxa_percent ? `já incluem a taxa de serviço de ${c.taxa_percent}% proporcional de cada item` : 'são os valores dos itens'}.
-      Saldo da mesa: <b>${fmt(c.saldo)}</b>. Fechar sem confirmar não altera nada.</p>
+  redesenharFolha(sheet, `
+    <div class="pagar-cabecalho">
+      <div class="puxador"></div>
+      <h2>🧾 Pagar por item</h2>
+      <p class="obs">Selecione o que o cliente vai pagar agora. Os valores
+        ${c.taxa_percent ? `já incluem a taxa de serviço de ${c.taxa_percent}% proporcional de cada item` : 'são os valores dos itens'}.
+        Saldo da mesa: <b>${fmt(c.saldo)}</b>. Fechar sem confirmar não altera nada.</p>
+    </div>
+    <div class="pagar-lista">
     ${c.itens.map(i => {
       const sel = selecaoPagar(i.id);
       const pago = i.restante_cent <= 0;
@@ -1316,20 +1351,22 @@ function atualizarSheetPagar() {
           <button class="btn-passo mais" onclick="mudarUnidadesPagar(${i.id},1)" ${sel && !sel.dividir && sel.unidades >= i.qtd ? 'disabled' : ''} aria-label="Mais uma unidade">+</button>
           <span class="obs">unidade(s)</span>
           <button class="btn sec" onclick="abrirDividirItem(${i.id})">👥 Dividir</button>
-          ${sel ? `<button class="btn sec" onclick="limparSelecaoPagar(${i.id})">Limpar</button>
-                   <b>Selecionado: ${fmt(cobrar / 100)}</b>` : ''}
+          <button class="btn sec" onclick="limparSelecaoPagar(${i.id})" ${sel ? '' : 'disabled'}>Limpar</button>
+          <b>Selecionado: ${fmt(cobrar / 100)}</b>
         </div>
         ${pagamentoItens.dividirAberto === i.id ? painelDividirItem(i) : ''}`}
       </div>`;
     }).join('')}
+    </div>
     <div class="total-pagar-itens">
       <div class="total" style="margin-top:0">Total selecionado: ${fmt(cobrarCent / 100)}</div>
       ${acimaSaldo ? `<p class="obs" style="color:#ff8a7a">O valor selecionado passa do saldo da mesa (${fmt(c.saldo)}), porque já houve pagamento avulso. Selecione menos itens.</p>` : ''}
       ${cobreTudo && totalCent > c.saldo_cent ? `<p class="obs">Como já houve pagamento avulso, pagar todos os itens restantes cobra só o saldo de ${fmt(c.saldo)}.</p>` : ''}
       <button class="btn verde" onclick="confirmarPagarItens()" ${totalCent > 0 && !acimaSaldo ? '' : 'disabled'}>💵 Receber ${fmt(cobrarCent / 100)} (mesa continua aberta)</button>
       <button class="btn sec" onclick="fecharPagarItens()">Cancelar</button>
-    </div>`;
+    </div>`, '.pagar-lista');
   fundo.classList.add('aberto');
+  travarFundoFolha();
 }
 async function confirmarPagarItens() {
   if (!pagamentoItens || confirmandoPagarItens) return;
@@ -1834,12 +1871,13 @@ function fecharDetalheEstoque() {
   historicoDetalheAberto = false;
   const fundo = $('sheet-estoque-fundo');
   if (fundo) fundo.classList.remove('aberto');
+  destravarFundoFolha();
 }
 function renderDetalheEstoque() {
   const fundo = $('sheet-estoque-fundo'), sheet = $('sheet-estoque');
   const p = estoqueDados && estoqueDados.produtos.find(x => x.id === detalheEstoqueId);
   if (!fundo || !sheet || !p) { fecharDetalheEstoque(); return; }
-  sheet.innerHTML = `
+  redesenharFolha(sheet, `
     <div class="puxador"></div>
     <h2>${esc(p.nome)}${SELO_ESTOQUE[p.situacao] ? ` <span class="situacao ${p.situacao}">${SELO_ESTOQUE[p.situacao]}</span>` : ''}${p.esgotado_hoje ? ' <span class="situacao esgotado">🚫 acabou hoje</span>' : ''}</h2>
     <p class="obs" style="text-align:center">${esc(p.categoria)}${p.controla_estoque ? ` · mínimo ${p.estoque_minimo}` : ' · não controla estoque'}
@@ -1868,8 +1906,9 @@ function renderDetalheEstoque() {
       </select>
       <button class="btn sec" style="margin:0" onclick="salvarEstoqueItem(${p.id})">Salvar custo/mínimo</button>
       <button class="btn" style="margin:0" onclick="fecharDetalheEstoque()">Fechar</button>
-    </div>`;
+    </div>`);
   fundo.classList.add('aberto');
+  travarFundoFolha();
   if (historicoDetalheAberto) carregarHistoricoEstoque(p.id);
 }
 async function movEstoqueRapido(id, tipo) {

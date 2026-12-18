@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.28
+# Sistema de Gestão do Bar — v1.29
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,22 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.28) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.29) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.29** — **correção visual da folha "Pagar por item"**: no
+  celular, selecionar um item e rolar fazia os cartões pularem e
+  parecerem duplicados/sobrepostos. Causa: cada toque redesenhava a
+  folha inteira e resetava a rolagem interna, e a página atrás
+  rolava junto (a folha não travava o fundo). Agora a folha tem
+  cabeçalho e rodapé fixos (total e botão Receber sempre visíveis),
+  só a lista de itens rola, a posição da rolagem é preservada a cada
+  toque e o fundo fica travado enquanto a folha está aberta — mesmo
+  padrão aplicado às folhas de meia+meia e do detalhe do Estoque.
+  Sem mudança de função nem de valores.
 
 - **v1.28** — **pagamento parcial por item**: na seção Pagamento, o
   botão **"🧾 Pagar por item"** abre uma folha com todos os itens da
