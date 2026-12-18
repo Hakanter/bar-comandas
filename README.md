@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.29
+# Sistema de Gestão do Bar — v1.30
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,18 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.29) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.30) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.30** — **botão "Dividir conta" na seção Pagamento**: saiu da
+  seção Fechamento de mesa e ficou junto de Registrar pagamento
+  parcial e Pagar por item, onde o garçom já está na hora de
+  receber. O painel é o mesmo (2 a 20 pessoas sobre o saldo,
+  centavos exatos, receber parte a parte); o Fechamento ficou só
+  com conferência, fechar conta e cancelar comanda.
 
 - **v1.29** — **correção visual da folha "Pagar por item"**: no
   celular, selecionar um item e rolar fazia os cartões pularem e
@@ -38,7 +45,7 @@ login e em Configurações.
   saldo fecha exatamente. Vale para salão e delivery; a conferência
   continua refletindo total/pago/saldo e o pagamento por item a
   desatualiza como qualquer parcial. O **Dividir conta** por pessoas
-  no fechamento continua existindo.
+  continua existindo (desde a v1.30, também na seção Pagamento).
 
 - **v1.27** — **renumeração das versões** (pedido do Felipe): a
   antiga v26 passou a ser a **1.26** e as próximas são 1.28, 1.29,

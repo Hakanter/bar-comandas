@@ -174,7 +174,7 @@
   .acoes-comanda { display: grid; gap: 10px; }
   .acoes-comanda .btn { margin-top: 0; padding: 15px 18px; }
   .acoes-comanda .destrutiva { margin-top: 14px; padding-top: 14px; border-top: 1px solid #3a3a3a; }
-  /* v21: painel Dividir conta no fechamento */
+  /* v21: painel Dividir conta (v1.30: botao e painel na secao Pagamento) */
   .painel-divisao { background: #181818; border: 2px solid #e8a020; border-radius: 13px; padding: 14px; }
   .painel-divisao h3 { margin-top: 0; }
   .divisao-pessoas { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 10px 0; }
@@ -231,7 +231,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v1.29</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v1.30</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -249,7 +249,7 @@
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '1.29',
+    barEstado = { aberto: false, sessao: null }, versao = '1.30',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -1004,6 +1004,8 @@ function renderComanda() {
           <input id="pag-valor" inputmode="decimal" placeholder="Ex.: 50"></div>
         <button class="btn sec" onclick="pagamentoParcial()">💵 Registrar pagamento parcial (mesa continua aberta)</button>
         <button class="btn sec" onclick="abrirPagarItens()"${c.saldo > 0 && c.itens.length ? '' : ' disabled title="Sem saldo ou sem itens"'}>🧾 Pagar por item</button>
+        <button class="btn sec" onclick="abrirDivisao()"${c.saldo > 0 ? '' : ' disabled title="Sem saldo para dividir"'}>👥 Dividir conta${c.saldo > 0 ? ' — saldo de ' + fmt(c.saldo) : ' — sem saldo'}</button>
+        ${painelDivisao(c)}
       </div>
     </div>
     <div class="card"><h2>Fechamento de mesa</h2>
@@ -1015,8 +1017,6 @@ function renderComanda() {
           : '🧾 Conferência ainda não impressa: imprima a conferência antes de fechar a mesa.')}</p>
       <div class="acoes-comanda">
         <button class="btn sec" onclick="imprimirConferencia()">🧾 Imprimir conferência (pré-conta do cliente)</button>
-        <button class="btn sec" onclick="abrirDivisao()"${c.saldo > 0 ? '' : ' disabled title="Sem saldo para dividir"'}>👥 Dividir conta${c.saldo > 0 ? ' — saldo de ' + fmt(c.saldo) : ' — sem saldo'}</button>
-        ${painelDivisao(c)}
         <button class="btn" onclick="fecharConta()">Fechar conta — cobrar saldo de ${fmt(c.saldo)}</button>
         <div class="destrutiva">
           <button class="btn vermelho" onclick="cancelarComanda()">Cancelar comanda</button>

@@ -1,21 +1,21 @@
 {
-  "versao": "1.29",
-  "notas": "v1.29: correcao visual da folha 'Pagar por item'. No celular, selecionar item e rolar fazia os cartoes pularem/parecerem duplicados: cada toque redesenhava a folha e resetava a rolagem, e a pagina atras rolava junto. Agora cabecalho e rodape fixos (total e Receber sempre visiveis), so a lista rola, rolagem preservada a cada toque e fundo travado com a folha aberta (mesmo padrao nas folhas de meia+meia e estoque). Sem mudanca de funcao nem de valores.",
+  "versao": "1.30",
+  "notas": "v1.30: botao 'Dividir conta' movido da secao Fechamento de mesa para a secao Pagamento, junto de Registrar pagamento parcial e Pagar por item. Painel igual (2 a 20 pessoas sobre o saldo, centavos exatos, receber parte a parte); Fechamento fica so com conferencia, fechar conta e cancelar comanda.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "92628bef7719415559a212ade843eaf1088bb4e2b227a3bc62f66f17e3d0a2b0"
+      "sha256": "c678f7c496e12e17bd2cc0d7e73e440de050fa8525e62e350b6114462e0834f5"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "358b5d2f37f3f958e7446e25de64820b77e12dc2cde4fd95d0b8b01b18b0e894"
+      "sha256": "0c1f2a4776ff086637c1c26e2bee24461e14620d5c142d2a211f8bf188654036"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "2e74aa01b74ae9578676f7d35a247c3a29264795a992347000af318076d0834d"
+      "sha256": "1ec28c02f7374ef4021a6ad042d56d3b8f6c7f66cd1e113968baed0d69eb350c"
     },
     {
       "nome": "iniciar-bar.bat",
