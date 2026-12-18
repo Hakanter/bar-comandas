@@ -1,33 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Sistema de gestao de bar — mesas, delivery, comandas, estoque, caixa e relatorios (v20).
-Roda localmente, sem dependencias alem do Python 3 (biblioteca padrao).
+Sistema de gestao de bar — mesas, delivery, comandas, estoque, caixa e
+relatorios. Roda localmente, sem dependencias alem do Python 3 (biblioteca
+padrao):  python3 app.py   ->   http://localhost:8080
+Nos celulares (mesma rede Wi-Fi): http://IP-DO-COMPUTADOR:8080
 
-Uso:
-    python3 app.py
-Depois acesse:  http://localhost:8080
-Nos celulares (mesma rede Wi-Fi):  http://IP-DO-COMPUTADOR:8080
+Login padrao na primeira execucao: usuario "admin", senha "admin123"
+(troque em Cadastros > Cadastro de Usuarios). Garcons so acessam
+Mesas/Comandas. Configuracoes ficam na tela Configuracoes (salvas no
+banco); variaveis de ambiente valem como valor inicial: PORT, MESAS,
+TAXA_SERVICO, IMPRESSORA_IP, IMPRESSORA_PORTA.
 
-Login padrao na primeira execucao:  usuario "admin", senha "admin123"
-(troque em Cadastros > Cadastro de Usuarios). Garcons sao criados pelo admin e so acessam
-Mesas/Comandas.
-
-Configuracoes (taxa de servico, numero de mesas, IP da impressora) ficam
-na tela Configuracoes e sao salvas no banco. Variaveis de ambiente
-continuam valendo como valor inicial: PORT, MESAS, TAXA_SERVICO,
-IMPRESSORA_IP, IMPRESSORA_PORTA.
-
-v19: auto-atualizacao via GitHub (manifesto atualizacao.json no
-repositorio publico Hakanter/bar-comandas; ver Configuracoes).
-BAR_ATUALIZACAO_URL sobrescreve o endereco do manifesto apenas para
-teste/suporte. O atualizador manual por .zip da v18 continua valendo.
-
-v20: menu reorganizado — nova tela Cadastros (admin) com Cadastro de
-Produtos (com categorias e importar cardapio), Cadastro de Compras,
-Cadastro de Fornecedores e Cadastro de Usuarios; Produtos,
-Fornecedores e Usuarios saem do menu principal e Configuracoes fica
-exclusiva para configuracoes do sistema.
+Atualizacao: automatica via manifesto atualizacao.json no repositorio
+publico Hakanter/bar-comandas (ver Configuracoes), ou manual pelo .zip
+da nova versao. BAR_ATUALIZACAO_URL sobrescreve o manifesto (teste).
 """
 import hashlib
 import hmac
@@ -51,7 +38,7 @@ from datetime import datetime, date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-VERSAO = "21.0"
+VERSAO = "22.0"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -187,10 +174,7 @@ def importar_cardapio_zero_grau(conn):
     # personalizado para outro valor nao e sobrescrito
     nome_atual = (config(conn).get("nome_bar") or "").strip()
     if nome_atual in ("", "Meu Bar", "Gestão do Bar", "Gestao do Bar"):
-        conn.execute(
-            "INSERT INTO config(chave,valor) VALUES('nome_bar',?)"
-            " ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor",
-            (NOME_BAR_ZERO_GRAU,))
+        _set_config(conn, "nome_bar", NOME_BAR_ZERO_GRAU)
         resumo["nome_bar"] = NOME_BAR_ZERO_GRAU
         resumo["nome_bar_status"] = "definido"
     elif nome_atual == NOME_BAR_ZERO_GRAU:
@@ -439,33 +423,29 @@ def init_db():
             relatorio_texto TEXT DEFAULT ''
         );
         """)
-        # --- migracao v1 -> v2 ---
-        _add_coluna(conn, "produtos", "estoque", "REAL NOT NULL DEFAULT 0")
-        _add_coluna(conn, "produtos", "estoque_minimo", "REAL NOT NULL DEFAULT 0")
-        _add_coluna(conn, "produtos", "controla_estoque", "INTEGER NOT NULL DEFAULT 1")
-        _add_coluna(conn, "produtos", "custo", "REAL NOT NULL DEFAULT 0")
-        # meia porcao: produtos existentes entram como "nao permite" (0)
-        _add_coluna(conn, "produtos", "permite_meia", "INTEGER NOT NULL DEFAULT 0")
-        # v17: ordem de exibicao (cardapio Zero Grau na ordem da foto);
-        # itens/categorias antigos ou manuais ficam no fim (999)
-        _add_coluna(conn, "produtos", "ordem", "INTEGER NOT NULL DEFAULT 999")
-        _add_coluna(conn, "categorias", "ordem", "INTEGER NOT NULL DEFAULT 999")
-        _add_coluna(conn, "itens", "meia", "INTEGER NOT NULL DEFAULT 0")
-        # v15: combinacao meia+meia num item so: segunda metade do item
-        # (produto_id/nome = primeira metade; produto2_id/nome2 = segunda)
-        _add_coluna(conn, "itens", "produto2_id", "INTEGER")
-        _add_coluna(conn, "itens", "nome2", "TEXT DEFAULT ''")
-        _add_coluna(conn, "comandas", "usuario_id", "INTEGER")
-        # v4 delivery: comandas antigas sao do salao
-        _add_coluna(conn, "comandas", "tipo", "TEXT NOT NULL DEFAULT 'salao'")
-        _add_coluna(conn, "comandas", "cliente_nome", "TEXT DEFAULT ''")
-        _add_coluna(conn, "comandas", "cliente_telefone", "TEXT DEFAULT ''")
-        _add_coluna(conn, "comandas", "entrega_obs", "TEXT DEFAULT ''")
-        # v7: registro da impressao da conferencia (pre-conta). A mesa so
-        # fecha com a conferencia impressa e atualizada (hash do conteudo).
-        _add_coluna(conn, "comandas", "conferencia_em", "TEXT")
-        _add_coluna(conn, "comandas", "conferencia_usuario", "TEXT DEFAULT ''")
-        _add_coluna(conn, "comandas", "conferencia_hash", "TEXT DEFAULT ''")
+        # colunas acrescentadas ao longo das versoes (migracao sem
+        # apagar dados; banco antigo ganha as que faltam)
+        for _tabela, _coluna, _definicao in (
+                ("produtos", "estoque", "REAL NOT NULL DEFAULT 0"),
+                ("produtos", "estoque_minimo", "REAL NOT NULL DEFAULT 0"),
+                ("produtos", "controla_estoque", "INTEGER NOT NULL DEFAULT 1"),
+                ("produtos", "custo", "REAL NOT NULL DEFAULT 0"),
+                ("produtos", "permite_meia", "INTEGER NOT NULL DEFAULT 0"),
+                ("produtos", "ordem", "INTEGER NOT NULL DEFAULT 999"),
+                ("categorias", "ordem", "INTEGER NOT NULL DEFAULT 999"),
+                ("itens", "meia", "INTEGER NOT NULL DEFAULT 0"),
+                ("itens", "produto2_id", "INTEGER"),
+                ("itens", "nome2", "TEXT DEFAULT ''"),
+                ("comandas", "usuario_id", "INTEGER"),
+                ("comandas", "tipo", "TEXT NOT NULL DEFAULT 'salao'"),
+                ("comandas", "cliente_nome", "TEXT DEFAULT ''"),
+                ("comandas", "cliente_telefone", "TEXT DEFAULT ''"),
+                ("comandas", "entrega_obs", "TEXT DEFAULT ''"),
+                ("comandas", "conferencia_em", "TEXT"),
+                ("comandas", "conferencia_usuario", "TEXT DEFAULT ''"),
+                ("comandas", "conferencia_hash", "TEXT DEFAULT ''"),
+        ):
+            _add_coluna(conn, _tabela, _coluna, _definicao)
         # v18: registro das atualizacoes feitas pelo atualizador
         conn.execute(
             "CREATE TABLE IF NOT EXISTS atualizacoes("
@@ -526,6 +506,13 @@ def init_db():
         conn.commit()
 
 
+def _set_config(conn, chave, valor):
+    conn.execute(
+        "INSERT INTO config(chave,valor) VALUES(?,?)"
+        " ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor",
+        (chave, valor))
+
+
 def config(conn):
     cfg = dict(CONFIG_PADRAO)
     for r in conn.execute("SELECT chave, valor FROM config"):
@@ -552,6 +539,12 @@ _ORDEM_PRODUTOS_SQL = (
     " ORDER BY COALESCE(c.ordem,999), p.categoria COLLATE NOCASE,"
     " p.ordem, p.nome COLLATE NOCASE, p.id")
 _ORDEM_PRODUTOS = _JOIN_CATEGORIA + _ORDEM_PRODUTOS_SQL
+# item + categoria das duas metades (meia+meia), p/ saber se vai p/ cozinha
+_JOIN_ITENS_COZINHA = (
+    " LEFT JOIN produtos p ON p.id=i.produto_id"
+    " LEFT JOIN categorias c ON c.nome=p.categoria COLLATE NOCASE"
+    " LEFT JOIN produtos p2 ON p2.id=i.produto2_id"
+    " LEFT JOIN categorias c2 ON c2.nome=p2.categoria COLLATE NOCASE")
 
 
 def categoria_canonica(conn, nome):
@@ -583,6 +576,10 @@ def rotulo_mesa(mesa, tipo="salao"):
     return f"D{mesa}" if tipo == "delivery" else str(mesa)
 
 
+def _nome_bar(cfg):
+    return (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar"
+
+
 def taxa_padrao(cfg):
     try:
         return max(0.0, float(str(cfg.get("taxa_servico") or 10).replace(",", ".")))
@@ -605,13 +602,10 @@ def backup_diario():
         print(f"Aviso: nao consegui fazer o backup diario ({e})")
 
 
-# ------------------------------------------------------------------
-# v18: atualizador dentro do sistema (Configuracoes, so admin).
-# O admin escolhe o .zip da nova versao; o sistema valida o pacote,
-# faz backup (arquivos + bar.db) em backups/, troca so os arquivos
-# do programa (nunca o bar.db nem a pasta backups/) e reinicia.
-# Se algo falhar no meio, restaura os arquivos do backup.
-# ------------------------------------------------------------------
+# Atualizador manual (Configuracoes, so admin): valida o .zip da nova
+# versao, faz backup (arquivos + bar.db) em backups/, troca so os
+# arquivos do programa (nunca bar.db/backups/) e reinicia; se falhar
+# no meio, restaura os arquivos do backup.
 ARQUIVOS_SISTEMA = ("app.py", "index.html", "README.md", "iniciar-bar.bat")
 ARQUIVOS_OBRIGATORIOS = ("app.py", "index.html", "README.md")
 LIMITE_ZIP = 10 * 1024 * 1024          # tamanho do .zip enviado
@@ -817,17 +811,10 @@ def _reiniciar_sistema():
     return True
 
 
-# ------------------------------------------------------------------
-# v19: auto-atualizacao via GitHub (arquivos individuais + manifesto).
-# O sistema baixa atualizacao.json do repositorio publico, valida
-# estrutura, dominio e sha256 de cada arquivo, e so aplica com o bar
-# FECHADO ou sem mesas/comandas abertas; com mesas abertas, baixa e
-# valida, guarda como pendente e aplica ao fechar o bar (ou na
-# proxima inicializacao sem mesas abertas). Qualquer falha: nada e
-# trocado, o erro fica registrado para o admin em Configuracoes e a
-# proxima verificacao tenta de novo. Nunca trava o bar: a rede roda
-# fora do lock principal e em thread de fundo.
-# ------------------------------------------------------------------
+# Auto-atualizacao via GitHub: baixa o manifesto, valida estrutura,
+# dominio e sha256, e so aplica com o bar fechado ou sem mesas abertas
+# (com mesas abertas guarda pendente e aplica ao fechar). Falha de rede
+# nunca trava o bar: registra o erro p/ o admin e tenta de novo depois.
 URL_MANIFESTO_PADRAO = ("https://raw.githubusercontent.com/"
                        "Hakanter/bar-comandas/main/atualizacao.json")
 PREFIXO_ARQUIVOS_PERMITIDO = ("https://raw.githubusercontent.com/"
@@ -883,10 +870,8 @@ def _salvar_auto_estado(conn, **mudancas):
     for chave, valor in mudancas.items():
         if chave in estado:
             estado[chave] = str(valor or "")
-    conn.execute(
-        "INSERT INTO config(chave,valor) VALUES('auto_atualizacao_estado',?)"
-        " ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor",
-        (json.dumps(estado, ensure_ascii=False),))
+    _set_config(conn, "auto_atualizacao_estado",
+                json.dumps(estado, ensure_ascii=False))
     conn.commit()
     return estado
 
@@ -1475,11 +1460,8 @@ def comanda_dict(conn, row, taxa=None):
         " OR (i.produto2_id IS NOT NULL AND COALESCE(c2.enviar_cozinha, 1)=1)"
         " THEN 1 ELSE 0 END AS vai_cozinha"
         " FROM itens i"
-        " LEFT JOIN produtos p ON p.id=i.produto_id"
-        " LEFT JOIN categorias c ON c.nome=p.categoria COLLATE NOCASE"
-        " LEFT JOIN produtos p2 ON p2.id=i.produto2_id"
-        " LEFT JOIN categorias c2 ON c2.nome=p2.categoria COLLATE NOCASE"
-        " WHERE i.comanda_id=? ORDER BY i.id", (row["id"],))]
+        + _JOIN_ITENS_COZINHA
+        + " WHERE i.comanda_id=? ORDER BY i.id", (row["id"],))]
     pagamentos = [dict(r) for r in conn.execute(
         "SELECT * FROM pagamentos_parciais WHERE comanda_id=? ORDER BY id", (row["id"],))]
     subtotal = sum(i["preco"] * i["qtd"] for i in itens)
@@ -1693,7 +1675,7 @@ def texto_relatorio_estoque(cfg, rel):
     """Relatorio de estoque em texto de bobina (32 colunas)."""
     L = 32
     linhas = ["=" * L]
-    nome_bar = (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar"
+    nome_bar = _nome_bar(cfg)
     for parte in textwrap.wrap(nome_bar, L):
         linhas.append(parte.center(L))
     linhas.append("RELATORIO DE ESTOQUE".center(L))
@@ -1863,7 +1845,7 @@ def texto_cozinha(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente
     referencia do layout impresso na termica."""
     L = 32
     quando = quando or datetime.now()
-    nome_bar = (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar"
+    nome_bar = _nome_bar(cfg)
     linhas = ["=" * L]
     for parte in textwrap.wrap(nome_bar, L):
         linhas.append(parte.center(L))
@@ -1904,7 +1886,7 @@ def bytes_cozinha(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente
     altura dupla."""
     L = 32
     quando = quando or datetime.now()
-    nome_bar = (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar"
+    nome_bar = _nome_bar(cfg)
     rotulo = _rotulo_mesa_cozinha(mesa, delivery)
     CENTER, LEFT = b"\x1ba\x01", b"\x1ba\x00"
     BOLD_ON, BOLD_OFF = b"\x1bE\x01", b"\x1bE\x00"
@@ -2004,7 +1986,7 @@ def enviar_itens_cozinha(conn, cfg, row, itens):
         # a tela nao precisa remontar e nao perde a identificacao
         "itens": [dict(i, nome_cozinha=nome_item_cozinha(i)) for i in itens],
         "texto": texto,
-        "nome_bar": (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar",
+        "nome_bar": _nome_bar(cfg),
         "rotulo_mesa": _rotulo_mesa_cozinha(rotulo, delivery),
         "data_hora": datetime.now().strftime("%d/%m %H:%M")}
 
@@ -2025,7 +2007,7 @@ def texto_conferencia(cfg, c):
     """Pre-conta para o cliente conferir, em texto de bobina (32 colunas)."""
     L = 32
     linhas = ["=" * L]
-    nome_bar = (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar"
+    nome_bar = _nome_bar(cfg)
     for parte in textwrap.wrap(nome_bar, L):
         linhas.append(parte.center(L))
     linhas.append("CONFERENCIA".center(L))
@@ -2215,7 +2197,7 @@ def texto_relatorio_dia(cfg, rel):
     """Relatorio do dia em texto de bobina (32 colunas)."""
     L = 32
     linhas = ["=" * L]
-    nome_bar = (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar"
+    nome_bar = _nome_bar(cfg)
     for parte in textwrap.wrap(nome_bar, L):
         linhas.append(parte.center(L))
     linhas.append("RELATORIO DO DIA".center(L))
@@ -2463,10 +2445,10 @@ class Handler(BaseHTTPRequestHandler):
                         abertas[r["mesa"]] = comanda_dict(conn, r, taxa_padrao(cfg))
                     juntada_com = {}
                     for r in conn.execute(
-                            "SELECT j.mesa, c.mesa AS principal, c.id AS cid"
+                            "SELECT j.mesa, c.mesa AS principal"
                             " FROM mesas_juntadas j JOIN comandas c ON c.id=j.comanda_id"
                             " WHERE c.status='aberta' AND j.tipo=?", (tipo,)):
-                        juntada_com[r["mesa"]] = (r["principal"], r["cid"])
+                        juntada_com[r["mesa"]] = r["principal"]
                     lista = []
                     for m in range(1, total + 1):
                         base = {"mesa": m, "tipo": tipo,
@@ -2475,7 +2457,7 @@ class Handler(BaseHTTPRequestHandler):
                             lista.append({**base, "ocupada": True, "principal": True,
                                           "juntada_com": None, "comanda": abertas[m]})
                         elif m in juntada_com:
-                            principal, cid = juntada_com[m]
+                            principal = juntada_com[m]
                             lista.append({**base, "ocupada": True, "principal": False,
                                           "juntada_com": rotulo_mesa(principal, tipo),
                                           "comanda": abertas.get(principal)})
@@ -3107,11 +3089,8 @@ class Handler(BaseHTTPRequestHandler):
             # ---- v19: chave da auto-atualizacao (admin) ----
             if path == "/api/atualizacao/automatica":
                 ligada = bool(dados.get("ligada"))
-                conn.execute(
-                    "INSERT INTO config(chave,valor)"
-                    " VALUES('atualizacao_automatica',?)"
-                    " ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor",
-                    ("1" if ligada else "0",))
+                _set_config(conn, "atualizacao_automatica",
+                            "1" if ligada else "0")
                 conn.commit()
                 if ligada:
                     # ligar ja dispara uma verificacao em segundo plano
@@ -3188,10 +3167,7 @@ class Handler(BaseHTTPRequestHandler):
                                 c.isalnum() or c in ".-" for c in valor):
                             return self.send_json(
                                 {"erro": "IP da impressora invalido"}, 400)
-                        conn.execute(
-                            "INSERT INTO config(chave,valor) VALUES(?,?)"
-                            " ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor",
-                            (chave, valor))
+                        _set_config(conn, chave, valor)
                 conn.commit()
                 return self.send_json({"config": config(conn)})
 
@@ -3411,11 +3387,8 @@ class Handler(BaseHTTPRequestHandler):
                     "     AND COALESCE(c2.enviar_cozinha, 1)=1)"
                     " THEN 1 ELSE 0 END AS vai_cozinha"
                     " FROM itens i"
-                    " LEFT JOIN produtos p ON p.id=i.produto_id"
-                    " LEFT JOIN categorias c ON c.nome=p.categoria COLLATE NOCASE"
-                    " LEFT JOIN produtos p2 ON p2.id=i.produto2_id"
-                    " LEFT JOIN categorias c2 ON c2.nome=p2.categoria COLLATE NOCASE"
-                    " WHERE i.id IN (%s) ORDER BY i.id"
+                    + _JOIN_ITENS_COZINHA
+                    + " WHERE i.id IN (%s) ORDER BY i.id"
                     % ",".join("?" * len(novos_ids)), novos_ids)]
                 para_cozinha = [i for i in novos if i["vai_cozinha"]]
                 if para_cozinha:
@@ -3433,54 +3406,6 @@ class Handler(BaseHTTPRequestHandler):
                         "valor": round(sum(i["preco"] * i["qtd"]
                                            for i in novos), 2)},
                     "cozinha": cozinha})
-            if path == "/api/comandas/item":
-                if not bar_sessao_atual(conn):
-                    return self.send_json(
-                        {"erro": "Bar fechado. Nao da para lancar itens; "
-                                 "peca ao administrador para abrir o bar."}, 400)
-                cid = dados.get("comanda_id")
-                if not conn.execute("SELECT 1 FROM comandas WHERE id=? AND status='aberta'",
-                                    (cid,)).fetchone():
-                    return self.send_json(
-                        {"erro": "Esta comanda já foi fechada ou cancelada. "
-                                 "Volte às mesas e abra a mesa de novo se precisar."}, 400)
-                prod = conn.execute("SELECT * FROM produtos WHERE id=?",
-                                    (dados.get("produto_id"),)).fetchone()
-                if not prod:
-                    return self.send_json({"erro": "produto nao encontrado"}, 404)
-                prod2 = None
-                if dados.get("produto2_id") is not None:
-                    prod2 = conn.execute("SELECT * FROM produtos WHERE id=?",
-                                         (dados.get("produto2_id"),)).fetchone()
-                    if not prod2:
-                        return self.send_json(
-                            {"erro": "produto nao encontrado"}, 404)
-                meia = 1 if (dados.get("meia") or prod2) else 0
-                if meia and not prod2:
-                    return self.send_json(
-                        {"erro": "Meia porção precisa da outra metade: "
-                                 "monte meia + meia para completar uma "
-                                 "porção inteira."}, 400)
-                if meia and not (prod["permite_meia"] and prod2["permite_meia"]):
-                    return self.send_json(
-                        {"erro": "Este produto não permite meia porção."}, 400)
-                preco = (round(round(prod["preco"] / 2, 2)
-                               + round(prod2["preco"] / 2, 2), 2)
-                         if meia else prod["preco"])
-                try:
-                    qtd_item = max(1, min(999, int(dados.get("qtd") or 1)))
-                except (TypeError, ValueError):
-                    return self.send_json({"erro": "quantidade invalida"}, 400)
-                conn.execute(
-                    "INSERT INTO itens(comanda_id,produto_id,nome,preco,qtd,obs,meia,"
-                    "produto2_id,nome2,criado_em) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                    (cid, prod["id"], prod["nome"], preco, qtd_item,
-                     _txt(dados.get("obs"), 200), meia,
-                     prod2["id"] if prod2 else None,
-                     prod2["nome"] if prod2 else "", agora()))
-                conn.commit()
-                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
-                return self.send_json({"comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
             if path == "/api/comandas/item/remover":
                 if not conn.execute("SELECT 1 FROM comandas WHERE id=? AND status='aberta'",
                                     (dados.get("comanda_id"),)).fetchone():
@@ -3513,11 +3438,8 @@ class Handler(BaseHTTPRequestHandler):
                 # (configuracao atual da categoria do produto)
                 pendentes = [dict(r) for r in conn.execute(
                     "SELECT i.* FROM itens i"
-                    " LEFT JOIN produtos p ON p.id=i.produto_id"
-                    " LEFT JOIN categorias c ON c.nome=p.categoria COLLATE NOCASE"
-                    " LEFT JOIN produtos p2 ON p2.id=i.produto2_id"
-                    " LEFT JOIN categorias c2 ON c2.nome=p2.categoria COLLATE NOCASE"
-                    " WHERE i.comanda_id=? AND i.enviado_cozinha=0"
+                    + _JOIN_ITENS_COZINHA
+                    + " WHERE i.comanda_id=? AND i.enviado_cozinha=0"
                     " AND (COALESCE(c.enviar_cozinha, 1)=1"
                     "      OR (i.produto2_id IS NOT NULL"
                     "          AND COALESCE(c2.enviar_cozinha, 1)=1))"

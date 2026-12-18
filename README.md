@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v21
+# Sistema de Gestão do Bar — v22
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,280 +7,48 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v21) e substitui todas as anteriores.**
+**Esta é a versão atual (v22) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
 
-- **v21** — **botão "Dividir conta" no fechamento de mesa** (pedido do
-  Felipe): na seção **Fechamento de mesa**, ao lado de imprimir a
-  conferência e fechar a conta. Abre um painel para escolher o número
-  de pessoas (**− / +**, de 2 a 20) e mostra o valor de cada parte
-  sobre o **saldo restante** (total com taxa, já descontados os
-  pagamentos parciais), em **centavos exatos** — ex.: R$ 100,00 em 3
-  pessoas = R$ 33,34 + R$ 33,33 + R$ 33,33, e a soma fecha o saldo.
-  Cada parte tem botão **"Receber R$ …"**, que registra o pagamento
-  como **pagamento parcial** comum (sem perguntar forma de pagamento —
-  continua no relatório da maquininha) e marca a parte como paga, até
-  o saldo zerar; o número de pessoas trava depois do primeiro
-  recebimento. Fechar o painel sem receber nada não altera a comanda.
-  A divisão é só ajuda de cálculo/registro: **não cria mesas nem
-  comandas separadas**, vale para salão e delivery e o garçom pode
-  usar. A trava de só fechar com a **conferência impressa e
-  atualizada** continua valendo — receber partes depois de imprimir
-  desatualiza a conferência e pede reimprimir antes de fechar, como
-  qualquer pagamento parcial. Sem taxa de entrega e sem comissão de
-  garçom.
-
-- **v20** — **tela Cadastros e menu reorganizado** (pedido do Felipe):
-  saem do menu principal as telas **Produtos**, **Fornecedores** e
-  **Usuários**; entra a tela **Cadastros** (só admin) com quatro
-  botões — **Cadastro de Produtos**, **Cadastro de Compras**,
-  **Cadastro de Fornecedores** e **Cadastro de Usuários**. Ao tocar
-  num botão, a tela se ajusta para aquele cadastro, com listar,
-  cadastrar, editar e excluir/desativar como já era em cada área
-  (importar cardápio Zero Grau continua em Cadastro de Produtos;
-  compra continua dando entrada no estoque; usuários com papéis
-  admin/garçom e regras de senha da v14). O cadastro de
-  **categorias de produtos** saiu de **Configurações** e foi para
-  dentro de **Cadastro de Produtos** (com a definição de envio para
-  a cozinha); **Configurações** fica exclusiva para configurações
-  do sistema (nome do bar, mesas, taxa padrão, impressora,
-  atualização manual/automática e backups). Menu resultante:
-  **Mesas, Estoque, Caixa, Relatórios, Cadastros, Configurações**;
-  garçom continua só com mesas/comandas. Nenhum dado ou função foi
-  apagado — só mudou o lugar. Segurança, cardápio, meia + meia,
-  auto-atualização e a correção do Estoque mantidos. Sem taxa de
-  entrega e sem comissão de garçom.
-
-- **v19** — **auto-atualização via GitHub**: o sistema verifica sozinho
-  se há versão nova (ao iniciar e a cada 6 horas, sem travar o bar),
-  baixa os arquivos do repositório público
-  `github.com/Hakanter/bar-comandas`, confere a assinatura (sha256) de
-  cada arquivo e **só aplica com o bar fechado ou sem mesas/comandas
-  abertas** — com mesas abertas, a atualização fica **pendente** (aviso
-  na tela do admin) e entra automaticamente **ao fechar o bar** ou na
-  próxima inicialização sem mesas abertas. Antes de aplicar faz o mesmo
-  backup automático da v18, troca só os arquivos do programa (o
-  `bar.db` nunca é substituído), registra no histórico como usuário
-  "automático" e reinicia sozinho. Em **Configurações → Atualização
-  automática** (só admin) ficam a versão instalada, a última
-  verificação e o resultado, o botão **Verificar agora** e a chave
-  **liga/desliga** (ligada por padrão). Sem internet ou com o servidor
-  fora do ar, nada acontece: o erro fica registrado para o admin e o
-  sistema tenta de novo no próximo ciclo — garçom não vê aviso de rede
-  nem acessa essas configurações. O atualizador manual por `.zip` da
-  v18, a segurança da v14 e o cardápio da v17 continuam valendo. Sem
-  taxa de entrega e sem comissão de garçom (não são cobradas).
-  Correção junto: a aba **Estoque** não abria (clicar não fazia nada) e
-  o **relatório de estoque do fechamento do bar** quebrava, por uma
-  consulta montada na ordem errada desde a v17; os dois voltaram a
-  funcionar, e se o estoque não carregar a tela mostra o erro com botão
-  de tentar de novo, em vez de ficar muda. **Produtos e Estoque foram
-  separados** (estavam iguais): **Produtos** é só o cadastro do
-  cardápio (nome, preço, categoria, meia porção, ativar/desativar,
-  importar cardápio — sem saldo nem movimentação, e editar preço nunca
-  zera custo/estoque); **Estoque** é só quantidade (saldo, mínimo,
-  custo, valor em estoque, entrada/ajuste rápidos, alertas e histórico
-  de movimentações — sem editar preço/categoria).
-
-- **v18** — **atualizador dentro do sistema**: em **Configurações**
-  (só admin), card **Atualizar sistema** — escolha o arquivo `.zip`
-  da nova versão, toque em **Verificar pacote** (o sistema confere se
-  é um pacote válido e mostra "v18 → v19", por exemplo), confirme em
-  **Atualizar agora** e aguarde: ele faz **backup automático** dos
-  arquivos e do banco em `backups/`, troca só os arquivos do programa
-  (**mesas abertas, comandas, produtos e estoque são preservados** —
-  o `bar.db` nunca é substituído), **reinicia sozinho** e a tela
-  recarrega já na versão nova. Pacote inválido, com arquivo estranho
-  ou caminho malicioso é recusado; versão igual ou mais antiga só
-  entra com confirmação extra de forçar. Se a atualização falhar no
-  meio, os arquivos anteriores são restaurados do backup. Em
-  Configurações também ficam o **histórico de atualizações** (quem,
-  quando, de qual versão para qual) e os **backups** com botão
-  **Restaurar** (volta só os arquivos do programa; o banco atual é
-  mantido). Segurança da v14 e cardápio da v17 mantidos.
-
-- **v17** — **cardápio Zero Grau Cervejaria cadastrado**: botão
-  **Importar cardápio Zero Grau** em **Cadastros → Cadastro de Produtos** (só admin) que
-  cadastra os **49 itens** do cardápio nas **6 categorias separadas
-  exatamente como na foto, na mesma ordem**: **Porções** (15 itens —
-  única categoria que envia para a cozinha; todas permitem meia
-  porção, com a meia valendo metade do inteiro), **Bebidas** (15),
-  **Long Neck 330ml** (7), **Cerveja 600ml** (6), **Cerveja Lata**
-  (3) e **Outros** (3). Cervejas levam o tamanho no nome (ex.:
-  "Heineken Long Neck 330ml", "Heineken 600ml", "Original Lata")
-  para não confundir na comanda. A importação é segura para o banco
-  já em uso: **rodar de novo não duplica** — item com o mesmo nome
-  tem preço/categoria/meia/ordem atualizados, preservando estoque,
-  custo e estoque mínimo, e produtos criados manualmente não são
-  apagados nem alterados. Ao importar, se o nome do bar ainda
-  estiver o padrão ("Meu Bar"), ele passa a ser **Zero Grau
-  Cervejaria**; nome já personalizado para outro valor não é
-  sobrescrito (o resumo avisa). Em **instalação nova** (banco
-  vazio), o sistema já nasce com o cardápio cadastrado. Categorias
-  e itens passam a ser exibidos na ordem do cardápio (lançamento,
-  Produtos, Estoque e lista de categorias); categorias/produtos
-  antigos ou manuais ficam depois. Segurança da v14 e meia + meia
-  da v15/v16 mantidas.
-
-- **v16** — **só as meias porções separadas**: na tela **Lançar item**,
-  a porção inteira voltou para a seção da categoria (ex.: **PORÇÕES**),
-  junto com as outras porções, com toque direto como antes. Só as
-  meias ficam separadas, numa seção chamada **Meia porção** logo abaixo
-  da categoria, mantendo a montagem meia + meia da v15 (escolher as
-  duas metades, preço somado das meias, item único na comanda e na
-  cozinha, baixa de 0,5 de cada metade). Saíram os títulos "Porções
-  inteiras" e "Meia + meia (montar porção)". Na escolha da segunda
-  metade, o mesmo sabor não aparece de novo (meia + meia do mesmo
-  produto não é oferecida — quem quer o mesmo sabor pede a inteira);
-  se só houver um produto com meia porção cadastrado, a janelinha
-  avisa que é preciso outro produto com meia para montar.
-
-- **v15** — **porções inteiras e meias em menus separados (meia + meia)**:
-  na tela **Lançar item**, produtos que permitem meia porção aparecem em
-  duas seções: **Porções inteiras** (toque soma a inteira direto, como
-  antes) e **Meia + meia (montar porção)**. Meia porção não lança mais
-  sozinha: o garçom toca na primeira metade e escolhe a outra metade
-  numa janelinha (ex.: meia batata + meia carne) para completar uma
-  porção inteira — pode ser do mesmo sabor. O preço da combinação é a
-  soma das duas meias e aparece antes de confirmar; cancelar volta sem
-  lançar. Dá para montar várias combinações (cartão laranja com contador,
-  lista das combinações selecionadas e botão para desfazer/remover). Na
-  comanda e na conferência a combinação é um item só ("Meia Batata
-  Simples + Meia Carne"); na cozinha sai "1x MEIA BATATA SIMPLES + MEIA
-  CARNE"; o estoque baixa 0,5 de cada metade ao fechar a mesa e os
-  relatórios contam 0,5 para cada produto. Comandas antigas com meia
-  simples (v9–v14) continuam exibindo e fechando normalmente. As
-  correções de segurança da v14 foram mantidas.
-
-- **v14** — **segurança (auditoria de login e do app)**: trava contra
-  tentativa repetida de senha (5 erros seguidos bloqueiam o login por
-  1 minuto; insistindo, 5 minutos), aviso na tela enquanto a senha do
-  admin for a padrão (`admin123`), senha nova com pelo menos 6
-  caracteres, sessão que expira no servidor em 30 dias e fica guardada
-  só como código embaralhado no banco, garçom sem ver custo/estoque dos
-  produtos nem o IP da impressora, valores negativos ou absurdos
-  recusados (preço, estoque, taxa, pagamento), requisição gigante ou
-  inválida recusada sem derrubar o sistema, duplo clique não duplica
-  lançamento nem pagamento parcial e proteções extras no navegador
-  (anti-CSRF e cabeçalhos de segurança). Nada muda no uso do dia a dia:
-  garçons no celular e admin no computador como antes, e os dados são
-  preservados ao atualizar por cima.
-
-- **v13** — **botão de pendentes indisponível sem pendentes**: na tela da
-  comanda, o botão **Enviar pendentes para a cozinha** fica **cinza e
-  sem clique** quando não há nenhum item pendente de envio para a
-  cozinha (ele continua visível, só indisponível). Quando há pendente
-  — por exemplo, se a impressora falhou no envio automático ao
-  confirmar o lançamento (v11) — o botão volta a ficar verde e
-  clicável, com a quantidade (ex.: "Enviar pendentes para a cozinha
-  (3)"). O estado acompanha a comanda: após confirmar lançamento,
-  após reenvio manual, ao remover item pendente e ao abrir/trocar de
-  mesa.
-
-- **v12** — **meia porção em janela que sobe de baixo**: ao tocar num
-  item que permite meia porção, em vez da escolha grande dentro da lista
-  (que no celular empurrava tudo e confundia), abre uma janelinha fixa na
-  parte de baixo da tela, por cima da lista, sem perder a rolagem. Nela
-  ficam duas linhas — **Inteira** e **Meia porção**, com preço — cada uma
-  com botões **−** e **+** grandes e a quantidade no meio, o subtotal do
-  item e o botão **Pronto**. Tocar fora da janela também fecha, mantendo
-  a seleção; abrir de novo mostra as quantidades já escolhidas. Ao
-  fechar, o cartão continua laranja com o selo de quantidade e o texto
-  "Nx inteira + Mx meia" (zerar volta ao normal). Item sem meia porção
-  continua somando direto ao toque, e confirmar continua lançando e
-  enviando para a cozinha na mesma ação (v11).
-
-- **v11** — **confirmar já lança e envia para a cozinha**: na barra da
-  seleção, o botão virou **Confirmar e enviar para a cozinha** quando há
-  item de cozinha selecionado (a barra mostra quantos vão). Um toque
-  lança os itens na comanda e já imprime/envia para a cozinha os de
-  categorias marcadas "Enviar para a cozinha" (meia porção identificada,
-  mesmo modelo de impressão); bebidas e demais categorias que não enviam
-  só lançam. Se a impressora não responder, os itens continuam lançados
-  e ficam **pendentes**, com aviso na tela — o botão **Enviar pendentes
-  para a cozinha** (com a quantidade) continua na comanda para reenvio
-  manual/correções, sem duplicar o que já foi enviado.
-
-- **v10** — **Pagamento e Fechamento abaixo do lançamento de itens**:
-  na tela da comanda, a ordem passou a ser lista de itens da mesa,
-  **Lançar item** (com a seleção colorida e contagem da v9) e, abaixo
-  dele, **Pagamento** (pagamento parcial, mesa continua aberta) e
-  **Fechamento de mesa** (imprimir conferência, fechar conta e
-  cancelar comanda). Só mudou a ordem das seções: a trava da
-  conferência impressa/atualizada para fechar, o fechamento sem
-  perguntar taxa/desconto/forma de pagamento e sem imprimir ao fechar
-  e todo o resto continuam iguais.
-
-- **v9** — **quantidade selecionada direto no item, ao lançar**: na tela
-  "Lançar item" da comanda, cada toque no cartão soma 1 à seleção, o
-  cartão **muda de cor** (fundo laranja com borda branca) e mostra um
-  **selo grande com a quantidade** (ex.: "3x") e o subtotal do item,
-  para o garçom enxergar de relance o que já escolheu. O botão **−** no
-  cartão diminui (zerar volta à cor normal e some o selo). No fim da
-  tela fica a barra da seleção (itens e valor, ainda não lançados) com
-  **Confirmar lançamento** e **Limpar seleção**. Meia porção continua:
-  ao tocar num item que permite meia, escolhe inteira/meia e cada uma
-  conta na seleção. O contador é só da seleção em andamento; itens já
-  lançados continuam na lista da comanda, acima.
-
-- **v8** — **relatório de estoque ao fechar o bar** e **tela de Estoque
-  melhorada**. Ao fechar o bar, junto do relatório do dia sai o
-  relatório de estoque do período (tela + impressão, guardado no
-  histórico de fechamentos em Relatórios, com opção de imprimir só o
-  estoque): por produto controlado, saldo inicial (abertura do bar),
-  entradas, saídas por venda, ajustes e saldo final, com destaque para
-  item baixo/zerado/negativo, itens sem movimentação resumidos e valor
-  em estoque pelo custo quando há custo cadastrado. A tela de Estoque
-  ganhou resumo no topo (itens, alertas e valor em estoque), busca por
-  nome, filtro por categoria e por situação (baixo/zerado/negativo),
-  ordenação por nome, menor saldo ou mais vendidos (30 dias), selo de
-  situação em cada item, entrada/ajuste rápidos na própria lista e
-  histórico de movimentações por produto. Estoque continua só para o
-  admin. Sem taxa de entrega e sem comissão de garçom (não são
-  cobradas).
-
-- **v7** — **confirmação antes de fechar a mesa, com conferência
-  obrigatória**: a mesa só fecha se a **conferência (pré-conta) foi
-  impressa** pelo botão de conferência e está atualizada — se lançar
-  item, remover item ou registrar pagamento parcial depois da impressão,
-  a conferência fica desatualizada e é preciso imprimir de novo. Ao
-  tocar em **Fechar conta** sem conferência atualizada, o sistema avisa
-  "Imprima a conferência antes de fechar a mesa" e oferece imprimir na
-  hora; com a conferência em dia, pede confirmação ("Fechar a Mesa X?
-  Saldo a cobrar: R$ Y") antes de fechar. O bloqueio também é feito no
-  servidor, então tela antiga ou outro aparelho não fecha sem
-  conferência. A tela da comanda mostra se a conferência já foi
-  impressa ou está pendente/desatualizada.
-- **v6** — ajuste de tamanhos na impressão da cozinha: "Cozinha" sai no
-  **mesmo tamanho do nome do bar**, e "*** DELIVERY ***", "DELIVERY D1"
-  (e "MESA X" do salão, para manter consistência) saem no **mesmo tamanho
-  de "*** PARA ENTREGA ***"**, em negrito e em uma linha só — na
-  impressora térmica e na tela de impressão do navegador. Os itens
-  continuam grandes.
-- **v5** — ajuste na impressão da cozinha de delivery: o informativo
-  "*** PARA ENTREGA ***" sai com letras menores, em **uma linha só**
-  (antes quebrava em duas), tanto na impressora térmica quanto na
-  tela de impressão do navegador.
-- **v4** — **mesas de delivery** (D1, D2...) em seção própria na tela de
-  mesas, em cor diferente (azul livre, laranja ocupada), com dados do
-  cliente/endereço na comanda; todo pedido dessas mesas sai na cozinha
-  com o informativo **"*** DELIVERY — PARA ENTREGA ***"** e
-  "DELIVERY D1"; relatórios e relatório do dia separam salão × delivery.
-  Quantidade de mesas de delivery em Configurações (padrão 10).
-- **v3** — botão de **abrir e fechar o bar** (admin, na tela de mesas):
-  com o bar fechado não abre mesa nem lança item; ao fechar, gera o
-  **relatório do dia** para conferência (tela + impressão), guardado no
-  histórico em Relatórios.
-- **v2** — gestão completa: login admin/garçom, estoque com baixa
-  automática, caixa, relatórios, fornecedores/compras, categorias em
-  Configurações (com enviar/não enviar para a cozinha), pagamento
-  parcial, transferir/juntar mesas na grade, conferência impressa,
-  meia porção e pedido da cozinha em modelo de bobina.
-- **v1** — mesas e comandas pelo celular, cadastro de produtos e
-  impressão do pedido na cozinha.
+- **v22** — limpeza interna, sem mudar comportamento: removidos código
+  morto (rota antiga de lançar item, estilos de tela que não existe
+  mais), duplicações unificadas e comentários/histórico enxutos, para
+  o programa ficar mais leve. Segurança, migrações e todas as funções
+  mantidas.
+- **v21** — botão **"Dividir conta"** no fechamento de mesa: 2 a 20
+  pessoas sobre o saldo restante, centavos exatos, botão "Receber" por
+  parte (pagamento parcial, sem forma de pagamento). Salão e delivery.
+- **v20** — tela **Cadastros** (Produtos com categorias, Compras,
+  Fornecedores, Usuários); Configurações exclusiva do sistema.
+- **v19** — **auto-atualização via GitHub** (verifica ao iniciar e a
+  cada 6h, sha256, só aplica fora de operação, backup e reinício
+  sozinhos); correção da aba Estoque; Produtos × Estoque separados.
+- **v18** — atualizador manual por `.zip` em Configurações, com
+  backup, histórico e restauração.
+- **v17** — cardápio **Zero Grau Cervejaria** (49 itens, 6 categorias
+  na ordem da foto); importação idempotente em Cadastros → Produtos.
+- **v16** — inteiras junto às demais em Porções; só as meias separadas
+  em "Meia porção"; mesmo sabor não aparece na segunda metade.
+- **v15** — meia só como **meia + meia** (duas metades, item único,
+  estoque 0,5 + 0,5; meia sozinha barrada no servidor).
+- **v14** — segurança: trava de login, senha nova 6+ sem senhas
+  conhecidas, sessão 30 dias com token em hash, validações, dedupe.
+- **v13** — botão de pendentes da cozinha desabilitado sem pendentes.
+- **v12** — escolha de meia porção em janela que sobe de baixo.
+- **v11** — confirmar lançamento já envia os itens para a cozinha.
+- **v10** — Pagamento e Fechamento abaixo do lançamento de itens.
+- **v9** — seleção de itens com quantidade grande no cartão.
+- **v8** — relatório de estoque ao fechar o bar; tela Estoque melhorada.
+- **v7** — só fecha mesa com conferência impressa e atualizada.
+- **v6/v5** — tamanhos da impressão da cozinha/delivery ajustados.
+- **v4** — mesas de delivery D1, D2... em seção própria.
+- **v3** — abrir/fechar o bar com relatório do dia.
+- **v2** — gestão completa: login, estoque, caixa, relatórios,
+  fornecedores/compras, categorias, parcial, transferir/juntar.
+- **v1** — mesas e comandas pelo celular e impressão na cozinha.
 
 ## Como atualizar
 
@@ -310,10 +78,10 @@ cada um antes de qualquer troca.
 
 **Jeito manual por .zip (desde a v18, sem descompactar nada):**
 
-1. Baixe o arquivo `.zip` da nova versão (ex.: `bar-comandas-v21.zip`).
+1. Baixe o arquivo `.zip` da nova versão (ex.: `bar-comandas-v22.zip`).
 2. Entre como **admin** e abra **Configurações → Atualizar sistema**.
 3. Escolha o arquivo `.zip` e toque em **Verificar pacote** — confira
-   a troca de versão mostrada (ex.: v20 → v21).
+   a troca de versão mostrada (ex.: v21 → v22).
 4. Toque em **Atualizar agora**, confirme e **aguarde**: o sistema faz
    backup automático, atualiza, reinicia sozinho e a tela recarrega
    já na versão nova. Não feche a tela durante o processo.
@@ -328,7 +96,7 @@ os arquivos de uma versão anterior em Configurações → Atualizar sistema.
 **Jeito manual descompactando (emergência):**
 
 1. Feche o sistema (feche a janela do `iniciar-bar.bat`).
-2. Descompacte o `bar-comandas-v21.zip` **por cima** da pasta atual,
+2. Descompacte o `bar-comandas-v22.zip` **por cima** da pasta atual,
    substituindo os arquivos. O zip contém só os 4 arquivos do programa
    (`app.py`, `index.html`, `README.md`, `iniciar-bar.bat`) e **não**
    contém o banco de dados (`bar.db`), então produtos, comandas e
@@ -346,12 +114,12 @@ este manifesto estável:
 
     https://raw.githubusercontent.com/Hakanter/bar-comandas/main/atualizacao.json
 
-Para publicar, por exemplo, a v21:
+Para publicar, por exemplo, a v22:
 
 1. Prepare os 4 arquivos da nova versão (`app.py`, `index.html`,
    `README.md`, `iniciar-bar.bat`) já com a versão nova visível no
    topo, na tela de login e em Configurações (`VERSAO = "20.0"` no
-   `app.py`, histórico v1–v21 neste README).
+   `app.py`, histórico v1–v22 neste README).
 2. Calcule o sha256 de cada arquivo final (no Windows:
    `certutil -hashfile app.py SHA256`; no Linux/macOS:
    `sha256sum app.py index.html README.md iniciar-bar.bat`).
@@ -383,7 +151,7 @@ Regras que o sistema impõe ao manifesto (não adianta tentar burlar):
 só os 4 nomes de arquivo acima; URLs obrigatoriamente `https` em
 `raw.githubusercontent.com/Hakanter/bar-comandas/`; sha256 conferindo
 arquivo a arquivo; `app.py` compilando e declarando a mesma versão do
-manifesto; README citando a versão maior (ex.: `v21`). Versão igual ou
+manifesto; README citando a versão maior (ex.: `v22`). Versão igual ou
 mais antiga que a instalada é ignorada.
 
 ## Cardápio Zero Grau Cervejaria (v17)

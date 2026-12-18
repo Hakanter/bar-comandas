@@ -99,11 +99,6 @@
   #sheet-meia .puxador { width: 46px; height: 5px; border-radius: 99px;
     background: #555; margin: 2px auto 12px; }
   #sheet-meia h2 { margin-bottom: 2px; }
-  .linha-meia { display: flex; align-items: center; justify-content: space-between;
-    gap: 12px; padding: 13px 0; border-bottom: 1px solid #2c2c2c; }
-  .linha-meia .rotulo-meia { font-size: 17px; font-weight: 700; }
-  .linha-meia .rotulo-meia b { display: block; color: #e8a020; font-size: 15px; margin-top: 2px; }
-  .passo-meia { display: flex; align-items: center; gap: 10px; }
   .btn-passo { width: 56px; height: 56px; border-radius: 50%; border: 0;
     font-size: 30px; font-weight: 900; line-height: 1; cursor: pointer; flex: none; }
   .btn-passo.mais { background: #e8a020; color: #141414; }
@@ -122,8 +117,6 @@
     border: 2px solid #e8a020; border-radius: 11px; padding: 10px 12px; margin-top: 9px;
     font-weight: 700; }
   .combo-sel .nome { flex: 1; }
-  .subtotal-sheet { display: flex; justify-content: space-between; align-items: center;
-    font-size: 17px; font-weight: 800; padding: 14px 0 2px; }
   input, select { background: #2a2a2a; color: #fff; border: 1px solid #3a3a3a; border-radius: 9px; padding: 11px; font-size: 16px; width: 100%; }
   label { font-size: 13px; color: #bbb; display: block; margin-bottom: 4px; }
   .form { display: grid; gap: 9px; }
@@ -189,7 +182,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v19 (19.0)</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v22 (22.0)</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -201,7 +194,7 @@
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '19.0',
+    barEstado = { aberto: false, sessao: null }, versao = '22.0',
     atualizacaoAviso = null,
     relatorioDia = null;
 const fmt = v => (v||0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
