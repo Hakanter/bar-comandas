@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Sistema de gestao de bar — mesas, delivery, comandas, estoque, caixa e relatorios (v19).
+Sistema de gestao de bar — mesas, delivery, comandas, estoque, caixa e relatorios (v20).
 Roda localmente, sem dependencias alem do Python 3 (biblioteca padrao).
 
 Uso:
@@ -10,7 +10,7 @@ Depois acesse:  http://localhost:8080
 Nos celulares (mesma rede Wi-Fi):  http://IP-DO-COMPUTADOR:8080
 
 Login padrao na primeira execucao:  usuario "admin", senha "admin123"
-(troque na tela Usuarios). Garcons sao criados pelo admin e so acessam
+(troque em Cadastros > Cadastro de Usuarios). Garcons sao criados pelo admin e so acessam
 Mesas/Comandas.
 
 Configuracoes (taxa de servico, numero de mesas, IP da impressora) ficam
@@ -22,6 +22,12 @@ v19: auto-atualizacao via GitHub (manifesto atualizacao.json no
 repositorio publico Hakanter/bar-comandas; ver Configuracoes).
 BAR_ATUALIZACAO_URL sobrescreve o endereco do manifesto apenas para
 teste/suporte. O atualizador manual por .zip da v18 continua valendo.
+
+v20: menu reorganizado — nova tela Cadastros (admin) com Cadastro de
+Produtos (com categorias e importar cardapio), Cadastro de Compras,
+Cadastro de Fornecedores e Cadastro de Usuarios; Produtos,
+Fornecedores e Usuarios saem do menu principal e Configuracoes fica
+exclusiva para configuracoes do sistema.
 """
 import hashlib
 import hmac
@@ -45,7 +51,7 @@ from datetime import datetime, date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-VERSAO = "19.0"
+VERSAO = "20.0"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -510,7 +516,7 @@ def init_db():
             conn.execute(
                 "INSERT INTO usuarios(nome,login,senha_hash,perfil,criado_em) VALUES(?,?,?,?,?)",
                 ("Administrador", "admin", hash_senha("admin123"), "admin", agora()))
-            print("Usuario admin criado: login 'admin', senha 'admin123' (troque na tela Usuarios).")
+            print("Usuario admin criado: login 'admin', senha 'admin123' (troque em Cadastros > Cadastro de Usuarios).")
         # v14: sessoes antigas guardavam o token puro; passa a guardar
         # so o hash (token puro tem 43 caracteres, hash sha256 tem 64)
         for r in conn.execute("SELECT token FROM sessoes").fetchall():

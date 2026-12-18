@@ -14,6 +14,9 @@
   nav { display: flex; gap: 7px; overflow-x: auto; padding-top: 10px; }
   nav button { background: #333; color: #fff; border: 0; padding: 9px 13px; border-radius: 9px; font-size: 14px; cursor: pointer; white-space: nowrap; }
   nav button.ativo { background: #e8a020; color: #141414; font-weight: 700; }
+  .cadastro-botoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .cadastro-botoes button { background: #333; color: #fff; border: 0; padding: 13px 10px; border-radius: 10px; font-size: 15px; cursor: pointer; }
+  .cadastro-botoes button.ativo { background: #e8a020; color: #141414; font-weight: 700; }
   nav .badge { background: #c0392b; color: #fff; border-radius: 99px; padding: 0 7px; font-size: 12px; }
   main { padding: 14px; max-width: 920px; margin: 0 auto; }
   .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
@@ -476,9 +479,9 @@ function imprimirCozinhaNoNavegador(d) {
   setTimeout(() => { $('impressao').innerHTML = ''; }, 1000);
 }
 const TELAS = [
-  ['mesas', 'Mesas', false], ['produtos', 'Produtos', true], ['estoque', 'Estoque', true],
+  ['mesas', 'Mesas', false], ['estoque', 'Estoque', true],
   ['caixa', 'Caixa', true], ['relatorios', 'Relatórios', true],
-  ['fornecedores', 'Fornecedores', true], ['usuarios', 'Usuários', true], ['config', 'Configurações', true],
+  ['cadastros', 'Cadastros', true], ['config', 'Configurações', true],
 ];
 function montarMenu() {
   $('menu').innerHTML = TELAS.filter(t => !t[2] || eu.perfil === 'admin').map(t =>
@@ -522,7 +525,7 @@ function entrarNaApp() {
   $('quem').textContent = `${eu.nome} (${eu.perfil === 'admin' ? 'admin' : 'garçom'})`;
   renderAvisoAtualizacao();
   mostrar('mesas');
-  if (avisoSenhaPadrao) aviso('⚠️ A senha do admin ainda é a padrão (admin123). Troque em Usuários o quanto antes.', true);
+  if (avisoSenhaPadrao) aviso('⚠️ A senha do admin ainda é a padrão (admin123). Troque em Cadastros → Cadastro de Usuários o quanto antes.', true);
   if (eu.perfil === 'admin') api('/api/estoque').then(d => { alertasEstoque = d.alertas || 0; montarMenu(); });
 }
 async function entrar() {
@@ -537,9 +540,9 @@ function mostrar(t) {
   montandoMeia = null; atualizarSheetMeia();
   if (t !== 'mesas') modoMesas = null;
   tela = t; montarMenu();
-  ({ mesas: telaMesas, produtos: telaProdutos, estoque: telaEstoque, caixa: telaCaixa,
-     relatorios: telaRelatorios, fornecedores: telaFornecedores,
-     usuarios: telaUsuarios, config: telaConfig }[t] || telaMesas)();
+  ({ mesas: telaMesas, estoque: telaEstoque, caixa: telaCaixa,
+     relatorios: telaRelatorios, cadastros: telaCadastros,
+     config: telaConfig }[t] || telaMesas)();
 }
 /* ---------- Mesas e comandas ---------- */
 async function telaMesas() {
@@ -960,14 +963,39 @@ async function cancelarComanda() {
   const d = await api('/api/comandas/cancelar', { comanda_id: comanda.id });
   if (d.ok) mostrar('mesas');
 }
-/* ---------- Produtos (categorias são gerenciadas em Configurações) ---------- */
+/* ---------- Cadastros (Produtos, Compras, Fornecedores, Usuários) ---------- */
+let cadastroAtual = 'produtos';
+const CADASTROS = [
+  ['produtos', 'Cadastro de Produtos', telaProdutos],
+  ['compras', 'Cadastro de Compras', telaCompras],
+  ['fornecedores', 'Cadastro de Fornecedores', telaFornecedores],
+  ['usuarios', 'Cadastro de Usuários', telaUsuarios],
+];
+function telaCadastros() {
+  $('conteudo').innerHTML = `
+    <div class="card"><h2>🗂️ Cadastros</h2>
+      <div class="cadastro-botoes">
+        ${CADASTROS.map(c => `<button class="${cadastroAtual === c[0] ? 'ativo' : ''}"
+          onclick="abrirCadastro('${c[0]}')">${c[1]}</button>`).join('')}
+      </div>
+    </div>
+    <div id="cadastro-conteudo"><p class="obs">Carregando…</p></div>`;
+  (CADASTROS.find(c => c[0] === cadastroAtual) || CADASTROS[0])[2]();
+}
+function abrirCadastro(c) { cadastroAtual = c; telaCadastros(); }
+function renderCadastro(html) {
+  const el = $('cadastro-conteudo');
+  if (tela === 'cadastros' && el) el.innerHTML = html;
+  else $('conteudo').innerHTML = html;
+}
+/* ---------- Cadastro de Produtos (com categorias) ---------- */
 async function telaProdutos() {
   const d = await api('/api/produtos');
   produtos = d.produtos || []; categorias = d.categorias || [];
   const editando = produtos.find(p => p.id === editandoProduto) || null;
   if (editandoProduto && !editando) editandoProduto = null;
   const semCategoria = !categorias.length;
-  $('conteudo').innerHTML = `
+  renderCadastro(`
     <div class="card"><h2>🍻 Cardápio Zero Grau Cervejaria</h2>
       <p class="obs">Cadastra os <b>49 itens</b> do cardápio nas 6 categorias
         separadas como na foto — <b>Porções</b> (15, vão para a cozinha e
@@ -987,7 +1015,7 @@ async function telaProdutos() {
       <div class="dupla"><input id="p-preco" placeholder="Preço venda" inputmode="decimal"
           value="${editando ? editando.preco : ''}">
         <select id="p-categoria" ${semCategoria ? 'disabled' : ''}>
-          ${semCategoria ? '<option value="">Cadastre uma categoria em Configurações</option>'
+          ${semCategoria ? '<option value="">Cadastre uma categoria abaixo</option>'
             : categorias.map(c => `<option value="${esc(c.nome)}"
                 ${editando && editando.categoria.toLowerCase() === c.nome.toLowerCase() ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
         </select></div>
@@ -997,7 +1025,7 @@ async function telaProdutos() {
           : '<p class="obs">Produto novo nasce ativo, com saldo zero; a contagem inicial é lançada na tela Estoque.</p>'}
       <select id="p-meia"><option value="0" ${!editando || !editando.permite_meia ? 'selected' : ''}>Não permite meia porção</option>
         <option value="1" ${editando && editando.permite_meia ? 'selected' : ''}>Permitido meia porção</option></select>
-      ${semCategoria ? '<p class="baixo">Nenhuma categoria cadastrada. Cadastre as categorias na tela Configurações para poder cadastrar produtos.</p>' : ''}
+      ${semCategoria ? '<p class="baixo">Nenhuma categoria cadastrada. Cadastre as categorias no card Categorias de produtos, logo abaixo.</p>' : ''}
       <button class="btn" ${semCategoria ? 'disabled style="opacity:.5"' : ''} onclick="salvarProduto()">
         ${editando ? 'Salvar edição' : 'Cadastrar'}</button>
       ${editando ? '<button class="btn sec" onclick="cancelarEdicaoProduto()">Cancelar edição</button>' : ''}
@@ -1008,6 +1036,28 @@ async function telaProdutos() {
         <div>${fmt(p.preco)}</div>
         <button class="btn pequeno sec" onclick="editarProduto(${p.id})">Editar</button>
         <button class="btn pequeno vermelho" onclick="excluirProduto(${p.id})">✕</button></div>`).join('')}
+    </div>
+    ${htmlCategorias()}`);
+}
+function htmlCategorias() {
+  return `<div class="card"><h2>Categorias de produtos</h2>
+      <div class="form">
+        <div class="dupla"><input id="cat-nome" placeholder="Nova categoria (ex.: Bebidas)">
+          <select id="cat-cozinha">
+            <option value="1" selected>Enviar para a cozinha</option>
+            <option value="0">Não enviar para a cozinha</option>
+          </select></div>
+        <button class="btn" style="margin:0" onclick="salvarCategoria()">Cadastrar categoria</button>
+        <p class="obs">Só os itens de categorias marcadas "Enviar para a cozinha" entram no pedido da cozinha. Ex.: bebidas normalmente não precisam ir.</p>
+      </div>
+      ${categorias.length ? categorias.map(c => `<div class="linha">
+        <div class="nome">${esc(c.nome)}
+          <div class="obs">${c.qtd_produtos} produto(s)${c.qtd_produtos ? ' · em uso, não pode excluir' : ''} ·
+            ${c.enviar_cozinha ? '🍳 envia para a cozinha' : '🚫 não envia para a cozinha'}</div></div>
+        <button class="btn pequeno sec" onclick="alternarCozinhaCategoria(${c.id}, ${c.enviar_cozinha ? 0 : 1})">${c.enviar_cozinha ? 'Não enviar p/ cozinha' : 'Enviar p/ cozinha'}</button>
+        <button class="btn pequeno sec" onclick="renomearCategoria(${c.id})">Renomear</button>
+        <button class="btn pequeno vermelho" onclick="excluirCategoria(${c.id})">✕</button></div>`).join('')
+        : '<p>Nenhuma categoria cadastrada. Cadastre uma categoria acima para ela aparecer na lista suspensa do cadastro de produtos.</p>'}
     </div>`;
 }
 async function importarCardapioZeroGrau() {
@@ -1039,14 +1089,14 @@ async function salvarCategoria() {
   if (!nome) { alert('Informe o nome da categoria.'); return; }
   const enviar = $('cat-cozinha') ? $('cat-cozinha').value === '1' : true;
   const d = await api('/api/categorias', { nome, enviar_cozinha: enviar });
-  if (d.id) { aviso('Categoria cadastrada!'); telaConfig(); }
+  if (d.id) { aviso('Categoria cadastrada!'); telaProdutos(); }
 }
 async function alternarCozinhaCategoria(id, enviar) {
   const d = await api('/api/categorias/cozinha', { id, enviar_cozinha: !!enviar });
   if (d.ok) {
     aviso(enviar ? `"${d.nome}" agora envia para a cozinha.`
                  : `"${d.nome}" não envia mais para a cozinha.`);
-    telaConfig();
+    telaProdutos();
   }
 }
 async function renomearCategoria(id) {
@@ -1054,7 +1104,7 @@ async function renomearCategoria(id) {
   const nome = prompt('Novo nome da categoria (os produtos dela acompanham):', c.nome);
   if (nome === null || !nome.trim()) return;
   const d = await api('/api/categorias/editar', { id, nome: nome.trim() });
-  if (d.ok) { aviso('Categoria renomeada!'); telaConfig(); }
+  if (d.ok) { aviso('Categoria renomeada!'); telaProdutos(); }
 }
 async function excluirCategoria(id) {
   const c = categorias.find(x => x.id === id);
@@ -1065,11 +1115,11 @@ async function excluirCategoria(id) {
   }
   if (!confirm(`Excluir a categoria "${c.nome}"?`)) return;
   const d = await api('/api/categorias/excluir', { id });
-  if (d.ok) { aviso('Categoria excluída.'); telaConfig(); }
+  if (d.ok) { aviso('Categoria excluída.'); telaProdutos(); }
 }
 async function salvarProduto() {
   if (!$('p-nome').value.trim()) { alert('Informe o nome.'); return; }
-  if (!$('p-categoria').value) { alert('Cadastre uma categoria na tela Configurações primeiro.'); return; }
+  if (!$('p-categoria').value) { alert('Cadastre uma categoria no card Categorias de produtos, nesta tela, primeiro.'); return; }
   // so cadastro do cardapio; custo/saldo/minimo sao da tela Estoque
   const dados = { nome: $('p-nome').value, preco: num($('p-preco').value),
     categoria: $('p-categoria').value,
@@ -1118,7 +1168,7 @@ async function telaEstoque() {
     <div class="card"><h2>📦 Estoque ${estoqueDados.alertas ? `<span class="baixo">· ${estoqueDados.alertas} em alerta</span>` : ''}</h2>
       <p class="obs" style="margin-bottom:10px">Aqui é a <b>quantidade</b>: saldo, estoque mínimo,
         custo, valor em estoque, entrada/ajuste e movimentações. Nome, preço e categoria
-        são editados na tela <b>Produtos</b>.</p>
+        são editados em <b>Cadastros → Cadastro de Produtos</b>.</p>
       <div class="resumo-grid">
         <div class="resumo-item"><b>${r.total_itens ?? 0}</b><span>itens (${r.controlados ?? 0} controlados)</span></div>
         <div class="resumo-item"><b class="${r.alertas ? 'baixo' : ''}">${r.alertas ?? 0}</b><span>em alerta (baixo/zerado/neg.)</span></div>
@@ -1361,13 +1411,13 @@ function verFechamentoBar(id) {
       ? `<button class="btn sec" onclick="imprimirNoNavegador(window._fechamentosBar.find(x => x.id === ${id}).relatorio_estoque_texto)">🖨️ Imprimir só o estoque</button>`
       : '');
 }
-/* ---------- Fornecedores e compras ---------- */
+/* ---------- Cadastro de Compras e de Fornecedores ---------- */
 let fornecedores = [];
-async function telaFornecedores() {
+async function telaCompras() {
   const d = await api('/api/fornecedores');
-  fornecedores = d.fornecedores;
+  fornecedores = d.fornecedores || [];
   produtos = (await api('/api/produtos')).produtos.filter(p => p.ativo);
-  $('conteudo').innerHTML = `
+  renderCadastro(`
     <div class="card"><h2>Registrar compra (dá entrada no estoque)</h2><div class="form">
       <select id="c-fornecedor"><option value="">Fornecedor (opcional)</option>
         ${fornecedores.filter(f => f.ativo).map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('')}</select>
@@ -1375,6 +1425,23 @@ async function telaFornecedores() {
       <div class="dupla"><input id="c-qtd" placeholder="Quantidade" inputmode="decimal">
         <input id="c-custo" placeholder="Custo por unidade" inputmode="decimal"></div>
       <button class="btn verde" onclick="registrarCompra()">Registrar compra</button></div></div>
+    <div class="card"><h2>Compras recentes</h2>
+      ${(d.compras || []).length ? d.compras.map(c => `<div class="linha">
+        <div class="nome">${c.qtd}x ${esc(c.nome)}<div class="obs">${c.criado_em}
+        ${c.fornecedor ? ' · ' + esc(c.fornecedor) : ''} · ${esc(c.usuario)}</div></div>
+        <div>${fmt(c.total)}</div></div>`).join('') : '<p>Nenhuma compra registrada.</p>'}
+    </div>`);
+}
+async function registrarCompra() {
+  const d = await api('/api/compras', { fornecedor_id: $('c-fornecedor').value || null,
+    produto_id: Number($('c-produto').value), qtd: num($('c-qtd').value),
+    custo_unit: num($('c-custo').value) });
+  if (d.id) { aviso('Compra registrada e estoque atualizado!'); telaCompras(); }
+}
+async function telaFornecedores() {
+  const d = await api('/api/fornecedores');
+  fornecedores = d.fornecedores || [];
+  renderCadastro(`
     <div class="card"><h2>Cadastrar fornecedor</h2><div class="form">
       <input id="f-nome" placeholder="Nome do fornecedor">
       <div class="dupla"><input id="f-telefone" placeholder="Telefone">
@@ -1383,19 +1450,7 @@ async function telaFornecedores() {
       ${fornecedores.map(f => `<div class="linha"><div class="nome">${esc(f.nome)}
         <div class="obs">${esc(f.telefone)}${f.obs ? ' · ' + esc(f.obs) : ''}${f.ativo ? '' : ' · inativo'}</div></div>
         <button class="btn pequeno sec" onclick="editarFornecedor(${f.id})">Editar</button></div>`).join('')}
-    </div>
-    <div class="card"><h2>Compras recentes</h2>
-      ${d.compras.length ? d.compras.map(c => `<div class="linha">
-        <div class="nome">${c.qtd}x ${esc(c.nome)}<div class="obs">${c.criado_em}
-        ${c.fornecedor ? ' · ' + esc(c.fornecedor) : ''} · ${esc(c.usuario)}</div></div>
-        <div>${fmt(c.total)}</div></div>`).join('') : '<p>Nenhuma compra registrada.</p>'}
-    </div>`;
-}
-async function registrarCompra() {
-  const d = await api('/api/compras', { fornecedor_id: $('c-fornecedor').value || null,
-    produto_id: Number($('c-produto').value), qtd: num($('c-qtd').value),
-    custo_unit: num($('c-custo').value) });
-  if (d.id) { aviso('Compra registrada e estoque atualizado!'); telaFornecedores(); }
+    </div>`);
 }
 async function salvarFornecedor() {
   if (!$('f-nome').value.trim()) { alert('Informe o nome.'); return; }
@@ -1412,11 +1467,11 @@ async function editarFornecedor(id) {
   await api('/api/fornecedores', { id, nome, telefone, obs, ativo });
   telaFornecedores();
 }
-/* ---------- Usuários ---------- */
+/* ---------- Cadastro de Usuários ---------- */
 let usuarios = [];
 async function telaUsuarios() {
   usuarios = (await api('/api/usuarios')).usuarios;
-  $('conteudo').innerHTML = `
+  renderCadastro(`
     <div class="card"><h2>Cadastrar usuário</h2><div class="form">
       <input id="u-nome" placeholder="Nome (ex.: João)">
       <div class="dupla"><input id="u-login" placeholder="Login (ex.: joao)">
@@ -1428,7 +1483,7 @@ async function telaUsuarios() {
       ${usuarios.map(u => `<div class="linha"><div class="nome">${esc(u.nome)}
         <div class="obs">login ${esc(u.login)} · ${u.perfil === 'admin' ? 'administrador' : 'garçom'}${u.ativo ? '' : ' · desativado'}</div></div>
         <button class="btn pequeno sec" onclick="editarUsuario(${u.id})">Editar</button></div>`).join('')}
-    </div>`;
+    </div>`);
 }
 async function salvarUsuario() {
   const d = await api('/api/usuarios', { nome: $('u-nome').value, login: $('u-login').value,
@@ -1449,31 +1504,11 @@ async function editarUsuario(id) {
 let pacoteAtualizacao = null; // { arquivo, versao_pacote, pode_atualizar }
 async function telaConfig() {
   cfg = (await api('/api/config')).config;
-  categorias = (await api('/api/categorias')).categorias || [];
   const atual = await api('/api/atualizacao');
   const historicoAtual = atual.historico || [];
   const backupsAtual = atual.backups || [];
   const auto = atual.automatica || {};
   $('conteudo').innerHTML = `
-    <div class="card"><h2>Categorias de produtos</h2>
-      <div class="form">
-        <div class="dupla"><input id="cat-nome" placeholder="Nova categoria (ex.: Bebidas)">
-          <select id="cat-cozinha">
-            <option value="1" selected>Enviar para a cozinha</option>
-            <option value="0">Não enviar para a cozinha</option>
-          </select></div>
-        <button class="btn" style="margin:0" onclick="salvarCategoria()">Cadastrar categoria</button>
-        <p class="obs">Só os itens de categorias marcadas "Enviar para a cozinha" entram no pedido da cozinha. Ex.: bebidas normalmente não precisam ir.</p>
-      </div>
-      ${categorias.length ? categorias.map(c => `<div class="linha">
-        <div class="nome">${esc(c.nome)}
-          <div class="obs">${c.qtd_produtos} produto(s)${c.qtd_produtos ? ' · em uso, não pode excluir' : ''} ·
-            ${c.enviar_cozinha ? '🍳 envia para a cozinha' : '🚫 não envia para a cozinha'}</div></div>
-        <button class="btn pequeno sec" onclick="alternarCozinhaCategoria(${c.id}, ${c.enviar_cozinha ? 0 : 1})">${c.enviar_cozinha ? 'Não enviar p/ cozinha' : 'Enviar p/ cozinha'}</button>
-        <button class="btn pequeno sec" onclick="renomearCategoria(${c.id})">Renomear</button>
-        <button class="btn pequeno vermelho" onclick="excluirCategoria(${c.id})">✕</button></div>`).join('')
-        : '<p>Nenhuma categoria cadastrada. Cadastre uma categoria acima para ela aparecer na lista suspensa da tela Produtos.</p>'}
-    </div>
     <div class="card"><h2>Configurações</h2><div class="form">
       <div><label>Nome do bar</label><input id="cfg-nome" value="${esc(cfg.nome_bar)}"></div>
       <div class="dupla">

@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v19
+# Sistema de Gestão do Bar — v20
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,32 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v19) e substitui todas as anteriores.**
+**Esta é a versão atual (v20) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v20** — **tela Cadastros e menu reorganizado** (pedido do Felipe):
+  saem do menu principal as telas **Produtos**, **Fornecedores** e
+  **Usuários**; entra a tela **Cadastros** (só admin) com quatro
+  botões — **Cadastro de Produtos**, **Cadastro de Compras**,
+  **Cadastro de Fornecedores** e **Cadastro de Usuários**. Ao tocar
+  num botão, a tela se ajusta para aquele cadastro, com listar,
+  cadastrar, editar e excluir/desativar como já era em cada área
+  (importar cardápio Zero Grau continua em Cadastro de Produtos;
+  compra continua dando entrada no estoque; usuários com papéis
+  admin/garçom e regras de senha da v14). O cadastro de
+  **categorias de produtos** saiu de **Configurações** e foi para
+  dentro de **Cadastro de Produtos** (com a definição de envio para
+  a cozinha); **Configurações** fica exclusiva para configurações
+  do sistema (nome do bar, mesas, taxa padrão, impressora,
+  atualização manual/automática e backups). Menu resultante:
+  **Mesas, Estoque, Caixa, Relatórios, Cadastros, Configurações**;
+  garçom continua só com mesas/comandas. Nenhum dado ou função foi
+  apagado — só mudou o lugar. Segurança, cardápio, meia + meia,
+  auto-atualização e a correção do Estoque mantidos. Sem taxa de
+  entrega e sem comissão de garçom.
 
 - **v19** — **auto-atualização via GitHub**: o sistema verifica sozinho
   se há versão nova (ao iniciar e a cada 6 horas, sem travar o bar),
@@ -62,7 +83,7 @@ login e em Configurações.
   mantido). Segurança da v14 e cardápio da v17 mantidos.
 
 - **v17** — **cardápio Zero Grau Cervejaria cadastrado**: botão
-  **Importar cardápio Zero Grau** na tela **Produtos** (só admin) que
+  **Importar cardápio Zero Grau** em **Cadastros → Cadastro de Produtos** (só admin) que
   cadastra os **49 itens** do cardápio nas **6 categorias separadas
   exatamente como na foto, na mesma ordem**: **Porções** (15 itens —
   única categoria que envia para a cozinha; todas permitem meia
@@ -284,10 +305,10 @@ a atualização troca só os arquivos do programa, nunca o banco
 (`bar.db`). Os backups ficam na pasta `backups/` e dá para restaurar
 os arquivos de uma versão anterior em Configurações → Atualizar sistema.
 
-**Jeito manual descompactando (só para instalar a v19 ou em emergência):**
+**Jeito manual descompactando (emergência):**
 
 1. Feche o sistema (feche a janela do `iniciar-bar.bat`).
-2. Descompacte o `bar-comandas-v19.zip` **por cima** da pasta atual,
+2. Descompacte o `bar-comandas-v20.zip` **por cima** da pasta atual,
    substituindo os arquivos. O zip contém só os 4 arquivos do programa
    (`app.py`, `index.html`, `README.md`, `iniciar-bar.bat`) e **não**
    contém o banco de dados (`bar.db`), então produtos, comandas e
@@ -406,7 +427,7 @@ Na primeira execução é criado o administrador padrão:
     Usuário: admin
     Senha:   admin123
 
-**Troque essa senha** na tela **Usuários** logo no primeiro acesso, e crie
+**Troque essa senha** em **Cadastros → Cadastro de Usuários** logo no primeiro acesso, e crie
 um usuário para cada garçom.
 
 - **Administrador**: acesso a todas as telas.
@@ -491,7 +512,7 @@ toque em **Abrir o bar** para começar o dia.
   **marcadas como juntas na grade** (mesa principal com o saldo único e a
   outra como "juntada com a mesa X", em roxo) até fechar/cancelar, quando
   todas ficam livres. Clicar numa mesa juntada abre a comanda principal.
-- **Produtos** (admin): cadastro do cardápio — no topo, o botão
+- **Cadastros → Cadastro de Produtos** (admin): cadastro do cardápio — no topo, o botão
   **Importar cardápio Zero Grau** (v17, ver seção acima); cadastro com
   nome, preço de venda, categoria, opção **"Permitido meia porção"** e
   ativar/desativar ao editar. Saldo, custo e estoque mínimo **não**
@@ -505,8 +526,8 @@ toque em **Abrir o bar** para começar o dia.
   destacado no pedido da cozinha (ex.: "1x MEIA BATATA SIMPLES + MEIA
   CARNE") e com baixa de **0,5 unidade de cada metade** no estoque ao
   fechar a mesa. Produtos sem a opção lançam direto, como antes. A **categoria é escolhida numa lista suspensa** com as
-  categorias cadastradas na tela **Configurações** (card **Categorias de
-  produtos**) — ali dá para cadastrar, renomear (os produtos da categoria
+  categorias cadastradas no card **Categorias de produtos**, nesta
+  mesma tela — ali dá para cadastrar, renomear (os produtos da categoria
   acompanham) e excluir categorias, e marcar cada categoria como
   **"Enviar para a cozinha"** ou **"Não enviar para a cozinha"**: só os
   itens de categorias que enviam entram no pedido da cozinha (ex.:
@@ -524,7 +545,7 @@ toque em **Abrir o bar** para começar o dia.
   (campo Qtd + botão), edição de **custo/mínimo/controla estoque** por
   item (botão Salvar custo/mínimo) e histórico de movimentações por
   produto, além das movimentações recentes. Preço e categoria não são
-  editados aqui: são da tela **Produtos**. Alerta de estoque também aparece como ícone no menu. **Ao
+  editados aqui: são de **Cadastros → Cadastro de Produtos**. Alerta de estoque também aparece como ícone no menu. **Ao
   fechar/pagar uma comanda, os produtos vendidos dão baixa automática
   no estoque.**
 - **Caixa** (admin): abertura com fundo de troco, sangria, suprimento e
@@ -533,11 +554,16 @@ toque em **Abrir o bar** para começar o dia.
   por forma de pagamento é pelo relatório da maquininha.
 - **Relatórios** (admin): vendas por período (total recebido), por
   garçom, produtos mais vendidos, ticket médio e comandas fechadas.
-- **Fornecedores** (admin): cadastro de fornecedores e registro de
-  compras, que dão entrada automática no estoque e atualizam o custo.
-- **Usuários** (admin): criar/editar/desativar garçons e admins, trocar
-  senhas.
-- **Configurações** (admin): cadastro de categorias de produtos, nome do
+- **Cadastros** (admin): tela única com quatro botões —
+  **Cadastro de Produtos** (cardápio, categorias e importar cardápio
+  Zero Grau), **Cadastro de Compras** (registro de compras, que dão
+  entrada automática no estoque e atualizam o custo),
+  **Cadastro de Fornecedores** (cadastrar/editar/ativar fornecedores)
+  e **Cadastro de Usuários** (criar/editar/desativar garçons e admins,
+  trocar senhas). Cada botão ajusta a tela para aquele cadastro, com
+  manutenção dos itens já cadastrados.
+- **Configurações** (admin): exclusiva para configurações do sistema —
+  nome do
   bar, número de mesas do salão e de delivery, taxa de serviço padrão e IP/porta da impressora
   da cozinha (salvos no banco, sem precisar de variável de ambiente);
   card **Atualização automática** (v19: versão instalada, última
