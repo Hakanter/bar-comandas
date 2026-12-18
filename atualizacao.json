@@ -1,21 +1,21 @@
 {
-  "versao": "23.0",
-  "notas": "v23: tempo de mesa na grade (aberta ha / sem pedido ha, destaque a partir de 30 min) e botao Acabou hoje (item esgotado do dia, garcom nao lanca, volta ao fechar o bar).",
+  "versao": "24.0",
+  "notas": "v24: tela de Estoque limpa — lista enxuta por categoria em secoes expansíveis na ordem do cardapio (cabecalho com qtd de itens e contagem de atencao), selo so de atencao, detalhe do produto em folha ao tocar, atalhos Todos/Baixo/Zerado/Acabou hoje e Filtrar.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "c0d684ea898319de316138bd865b2d40009931f9a9b874528b4047411e119be5"
+      "sha256": "7190214744e60c5422c2e694ca077cd2eaad9fc70abb94418b33ac63d71c8dc2"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "7f9858f3453957f63e65ac92ba9ff7031726d9b0d194b6ef3b005770e7740f47"
+      "sha256": "a7b55f8e18b7d1e42f4780c311ffc037bdd75462fd70732ee21ab227a36bc9fa"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "406df97a37a63149e322b08ea5f96c5556d6318267d5092e624bf49da3a05d5c"
+      "sha256": "3b2bdbb91ad7347b503c08f81f26914b9485fcfde5898e19d9914e766c538ae8"
     },
     {
       "nome": "iniciar-bar.bat",

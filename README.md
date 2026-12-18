@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v23
+# Sistema de Gestão do Bar — v24
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,12 +7,22 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v23) e substitui todas as anteriores.**
+**Esta é a versão atual (v24) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
 
+- **v24** — **tela de Estoque limpa**: lista enxuta, um produto por
+  linha (nome, categoria, saldo grande à direita), selo só quando
+  precisa de atenção (baixo/zerado/acabou hoje, sem o "✅ ok" de
+  todos); tocar no produto abre o detalhe em folha com entrada,
+  ajuste, histórico, acabou hoje e custo/mínimo; atalhos
+  Todos · Baixo · Zerado · Acabou hoje e botão **Filtrar** para
+  categoria/ordenação. A lista é separada por categoria em seções
+  expansíveis, na ordem do cardápio (cabeçalho com quantidade de
+  itens e contagem de atenção; busca/atalho abre as seções com
+  resultado sozinho). Mesmas ações de antes, sem poluição.
 - **v23** — **tempo de mesa na grade** (mesa ocupada mostra há quanto
   tempo abriu e há quanto tempo não lança nada, com destaque
   "⏰ sem pedido" a partir de 30 min; relógio do servidor, grade se
@@ -348,17 +358,25 @@ toque em **Abrir o bar** para começar o dia.
   rápido durante o movimento) e, ao **fechar o bar**, todos os itens
   voltam sozinhos para o dia seguinte. Não confundir com estoque
   zerado (saldo) nem com produto inativo (cadastro).
-- **Estoque** (admin): só quantidade — resumo no topo (itens, alertas e
-  valor em estoque pelo custo), busca por nome, filtro por categoria e
-  por situação (baixo/zerado/negativo), ordenação por nome, menor saldo
-  ou mais vendidos (30 dias), selo de situação em cada item, saldo,
-  custo e mínimo visíveis, **entrada/ajuste rápidos** na própria lista
-  (campo Qtd + botão), edição de **custo/mínimo/controla estoque** por
-  item (botão Salvar custo/mínimo) e histórico de movimentações por
-  produto, além das movimentações recentes. Preço e categoria não são
-  editados aqui: são de **Cadastros → Cadastro de Produtos**. Alerta de estoque também aparece como ícone no menu. **Ao
-  fechar/pagar uma comanda, os produtos vendidos dão baixa automática
-  no estoque.**
+- **Estoque** (admin): só quantidade, em tela limpa (v24) — resumo
+  enxuto no topo (itens, alertas, valor em estoque pelo custo), busca
+  por nome, atalhos **Todos · Baixo · Zerado · Acabou hoje** e botão
+  **Filtrar** (categoria e ordenação por nome, menor saldo ou mais
+  vendidos em 30 dias). A lista é enxuta e separada por categoria em
+  **seções expansíveis** na ordem do cardápio: tocar na categoria
+  abre/recolhe os itens dela, e o cabeçalho mostra quantos itens tem
+  e quantos estão em atenção (baixo/zerado/acabou hoje), mesmo
+  recolhida; com busca ou atalho de atenção, as seções com resultado
+  abrem sozinhas. Um produto por linha, saldo grande à direita e selo
+  só quando precisa de atenção. **Tocar num
+  produto** abre o detalhe em folha com saldo, **entrada/ajuste**,
+  histórico de movimentações, botão **acabou hoje/voltou** e edição de
+  **custo/mínimo/controla estoque**; fechar volta para a lista no
+  mesmo ponto. Movimentações recentes seguem no fim da tela. Preço e
+  categoria não são editados aqui: são de **Cadastros → Cadastro de
+  Produtos**. Alerta de estoque também aparece como ícone no menu.
+  **Ao fechar/pagar uma comanda, os produtos vendidos dão baixa
+  automática no estoque.**
 - **Caixa** (admin): abertura com fundo de troco, sangria, suprimento e
   fechamento com conferência pelo **total recebido** (fundo + total
   recebido + suprimentos − sangrias) comparado com a contagem; a quebra

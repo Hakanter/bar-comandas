@@ -52,13 +52,26 @@
   .resumo-item b { display: block; font-size: 20px; }
   .resumo-item span { color: #aaa; font-size: 12px; }
   .situacao { border-radius: 99px; padding: 2px 9px; font-size: 12px; font-weight: 800; white-space: nowrap; }
-  .situacao.ok { background: #12351b; color: #7ee2a0; }
   .situacao.baixo { background: #3a2c07; color: #ffb84d; }
   .situacao.zerado, .situacao.negativo { background: #3a1414; color: #ff7b6b; }
-  .situacao.nao_controla { background: #333; color: #aaa; }
-  .estoque-acoes { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
-  .estoque-acoes input { width: 86px; padding: 8px; }
-  .estoque-saldo { font-size: 19px; font-weight: 800; min-width: 52px; text-align: right; }
+  .estoque-saldo { font-size: 21px; font-weight: 800; min-width: 52px; text-align: right; }
+  /* v24: estoque limpo — um produto por linha, selo so de atencao;
+     tocar abre o detalhe em folha (sheet) */
+  .estoque-linha { display: flex; align-items: center; gap: 10px; width: 100%;
+    background: none; border: 0; border-bottom: 1px solid #2c2c2c; color: #fff;
+    text-align: left; cursor: pointer; padding: 12px 2px; font-size: 16px; }
+  .estoque-linha:active { background: #262626; }
+  .estoque-linha .nome { flex: 1; font-weight: 600; }
+  .atalhos-estoque { display: flex; gap: 7px; overflow-x: auto; margin: 10px 0 2px; }
+  .atalhos-estoque button { background: #333; color: #fff; border: 0; padding: 9px 14px;
+    border-radius: 99px; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .atalhos-estoque button.ativo { background: #e8a020; color: #141414; }
+  .estoque-categoria { display: flex; align-items: center; gap: 9px; width: 100%;
+    background: #262626; border: 0; border-radius: 11px; color: #fff; text-align: left;
+    cursor: pointer; padding: 13px 12px; margin-top: 10px; font-size: 16px; font-weight: 800; }
+  .estoque-categoria .nome { flex: 1; }
+  .estoque-categoria .seta { color: #e8a020; font-size: 15px; }
+  .detalhe-estoque-saldo { font-size: 34px; font-weight: 900; text-align: center; margin: 6px 0 2px; }
   .historico-produto { background: #181818; border-radius: 11px; padding: 6px 12px; margin: 4px 0 10px; }
   .btn { background: #e8a020; color: #141414; border: 0; padding: 13px 18px; border-radius: 11px; font-size: 16px; font-weight: 800; cursor: pointer; width: 100%; margin-top: 10px; }
   .btn.sec { background: #333; color: #fff; }
@@ -95,18 +108,18 @@
   .barra-selecao .btn { margin-top: 10px; }
   /* v12: escolha inteira/meia em janela que sobe de baixo (bottom sheet),
      por cima da lista, sem empurrar o conteudo no celular */
-  #sheet-meia-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.65);
+  #sheet-meia-fundo, #sheet-estoque-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.65);
     display: none; align-items: flex-end; justify-content: center; z-index: 50; }
-  #sheet-meia-fundo.aberto { display: flex; }
-  #sheet-meia { background: #1f1f1f; width: 100%; max-width: 560px;
+  #sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto { display: flex; }
+  #sheet-meia, #sheet-estoque { background: #1f1f1f; width: 100%; max-width: 560px;
     border-radius: 20px 20px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
     max-height: 85vh; overflow-y: auto; box-shadow: 0 -6px 30px rgba(0,0,0,.6);
     animation: sheet-sobe .18s ease-out; }
   @keyframes sheet-sobe { from { transform: translateY(48px); opacity: .5; }
     to { transform: translateY(0); opacity: 1; } }
-  #sheet-meia .puxador { width: 46px; height: 5px; border-radius: 99px;
+  #sheet-meia .puxador, #sheet-estoque .puxador { width: 46px; height: 5px; border-radius: 99px;
     background: #555; margin: 2px auto 12px; }
-  #sheet-meia h2 { margin-bottom: 2px; }
+  #sheet-meia h2, #sheet-estoque h2 { margin-bottom: 2px; }
   .btn-passo { width: 56px; height: 56px; border-radius: 50%; border: 0;
     font-size: 30px; font-weight: 900; line-height: 1; cursor: pointer; flex: none; }
   .btn-passo.mais { background: #e8a020; color: #141414; }
@@ -190,7 +203,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v23 (23.0)</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v24 (24.0)</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -198,11 +211,14 @@
 <div id="sheet-meia-fundo" onclick="if (event.target === this) fecharSheetMeia()">
   <div id="sheet-meia" role="dialog" aria-modal="true" aria-label="Escolher a outra metade da porção"></div>
 </div>
+<div id="sheet-estoque-fundo" onclick="if (event.target === this) fecharDetalheEstoque()">
+  <div id="sheet-estoque" role="dialog" aria-modal="true" aria-label="Detalhe do item de estoque"></div>
+</div>
 <div id="impressao"></div>
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '23.0',
+    barEstado = { aberto: false, sessao: null }, versao = '24.0',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -551,7 +567,7 @@ async function entrar() {
 }
 async function sair() { await api('/api/logout', {}); mostrarLogin(); }
 function mostrar(t) {
-  montandoMeia = null; atualizarSheetMeia();
+  montandoMeia = null; atualizarSheetMeia(); fecharDetalheEstoque();
   if (t !== 'mesas') modoMesas = null;
   tela = t; montarMenu();
   ({ mesas: telaMesas, estoque: telaEstoque, caixa: telaCaixa,
@@ -1303,7 +1319,7 @@ async function alternarEsgotadoHoje(id, esgotado, origem) {
   if (!d.ok) return;
   aviso(esgotado ? `"${d.nome}" marcado como acabou hoje: o garçom não consegue lançar.`
                  : `"${d.nome}" voltou: já pode ser lançado de novo.`);
-  if (origem === 'estoque') telaEstoque(); else telaProdutos();
+  if (origem === 'estoque') await recarregarEstoque(); else telaProdutos();
 }
 async function excluirProduto(id) {
   if (!confirm('Excluir este produto?')) return;
@@ -1311,16 +1327,25 @@ async function excluirProduto(id) {
   await api('/api/produtos/excluir', { id }); telaProdutos();
 }
 /* ---------- Estoque ---------- */
+/* v24: tela limpa — lista enxuta (um produto por linha, selo so quando
+   precisa de atencao) e detalhe em folha ao tocar no produto, com
+   todas as acoes que antes ficavam abertas na lista. */
 const TIPO_MOV = { entrada: 'Entrada', saida_venda: 'Saída (venda)', ajuste: 'Ajuste' };
-const SITUACAO_ESTOQUE = { ok: '✅ ok', baixo: '⚠️ baixo', zerado: '⛔ zerado',
-  negativo: '⛔ negativo', nao_controla: 'não controla' };
+const SELO_ESTOQUE = { baixo: '⚠️ baixo', zerado: '⛔ zerado', negativo: '⛔ negativo' };
+const ATALHOS_ESTOQUE = [['todos', 'Todos'], ['baixo', '⚠️ Baixo'],
+  ['zerado', '⛔ Zerado'], ['acabou', '🚫 Acabou hoje']];
 let estoqueDados = null;
-let filtroEstoque = { busca: '', categoria: '', situacao: 'todos', ordem: 'nome' };
-let historicoEstoqueAberto = null;
+let filtroEstoque = { busca: '', categoria: '', atalho: 'todos', ordem: 'nome' };
+let filtrarEstoqueAberto = false;
+let detalheEstoqueId = null;
+let historicoDetalheAberto = false;
+let categoriasEstoqueAbertas = {};  // categoria -> aberta? (undefined = automatico)
+let secoesEstoqueAtual = [];
 async function telaEstoque() {
   estoqueDados = await api('/api/estoque');
   if (!estoqueDados || !Array.isArray(estoqueDados.produtos)) {
     // nunca "clicar e nada acontecer": mostra o erro com botao de tentar
+    fecharDetalheEstoque();
     $('conteudo').innerHTML = `<div class="card"><h2>📦 Estoque</h2>
       <p class="baixo">Não consegui carregar o estoque agora.</p>
       <p class="obs">Confira se o sistema está rodando no computador do bar e tente de novo.</p>
@@ -1329,39 +1354,34 @@ async function telaEstoque() {
   }
   alertasEstoque = estoqueDados.alertas || 0; montarMenu();
   const r = estoqueDados.resumo || {};
-  const cats = [...new Set(estoqueDados.produtos.map(p => p.categoria))].sort();
+  const cats = (estoqueDados.categorias || []).map(c => c.nome)
+    .filter((c, i, a) => a.indexOf(c) === i);
+  for (const prod of estoqueDados.produtos)
+    if (!cats.includes(prod.categoria)) cats.push(prod.categoria);
   $('conteudo').innerHTML = `
     <div class="card"><h2>📦 Estoque ${estoqueDados.alertas ? `<span class="baixo">· ${estoqueDados.alertas} em alerta</span>` : ''}</h2>
-      <p class="obs" style="margin-bottom:10px">Aqui é a <b>quantidade</b>: saldo, estoque mínimo,
-        custo, valor em estoque, entrada/ajuste e movimentações. Nome, preço e categoria
-        são editados em <b>Cadastros → Cadastro de Produtos</b>.</p>
-      <div class="resumo-grid">
-        <div class="resumo-item"><b>${r.total_itens ?? 0}</b><span>itens (${r.controlados ?? 0} controlados)</span></div>
-        <div class="resumo-item"><b class="${r.alertas ? 'baixo' : ''}">${r.alertas ?? 0}</b><span>em alerta (baixo/zerado/neg.)</span></div>
-        <div class="resumo-item"><b>${r.itens_com_custo ? fmt(r.valor_estoque) : '—'}</b><span>valor em estoque (custo)</span></div>
+      <p class="obs">${r.total_itens ?? 0} itens (${r.controlados ?? 0} controlados)${r.itens_com_custo ? ` · valor em estoque ${fmt(r.valor_estoque)}` : ''}
+        · toque numa categoria para abrir os itens e num produto para entrada, ajuste, histórico e custo/mínimo.</p>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <input id="est-busca" style="flex:1" placeholder="🔎 Buscar por nome..." value="${esc(filtroEstoque.busca)}"
+               oninput="filtroEstoque.busca = this.value; categoriasEstoqueAbertas = {}; renderEstoqueLista()">
+        <button class="btn pequeno sec" style="align-self:center" onclick="alternarFiltrarEstoque()">Filtrar${filtroEstoque.categoria || filtroEstoque.ordem !== 'nome' ? ' •' : ''}</button>
       </div>
-      <div class="form">
-        <input id="est-busca" placeholder="🔎 Buscar por nome..." value="${esc(filtroEstoque.busca)}"
-               oninput="filtroEstoque.busca = this.value; renderEstoqueLista()">
-        <div class="tripla">
-          <select id="est-categoria" onchange="filtroEstoque.categoria = this.value; renderEstoqueLista()">
-            <option value="">Todas as categorias</option>
-            ${cats.map(c => `<option value="${esc(c)}" ${filtroEstoque.categoria === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
-          </select>
-          <select id="est-situacao" onchange="filtroEstoque.situacao = this.value; renderEstoqueLista()">
-            <option value="todos" ${filtroEstoque.situacao === 'todos' ? 'selected' : ''}>Toda situação</option>
-            <option value="baixo" ${filtroEstoque.situacao === 'baixo' ? 'selected' : ''}>⚠️ Baixo</option>
-            <option value="zerado" ${filtroEstoque.situacao === 'zerado' ? 'selected' : ''}>⛔ Zerado</option>
-            <option value="negativo" ${filtroEstoque.situacao === 'negativo' ? 'selected' : ''}>⛔ Negativo</option>
-            <option value="alerta" ${filtroEstoque.situacao === 'alerta' ? 'selected' : ''}>Todos em alerta</option>
-            <option value="ok" ${filtroEstoque.situacao === 'ok' ? 'selected' : ''}>✅ Ok</option>
-          </select>
-          <select id="est-ordem" onchange="filtroEstoque.ordem = this.value; renderEstoqueLista()">
-            <option value="nome" ${filtroEstoque.ordem === 'nome' ? 'selected' : ''}>Ordenar: nome</option>
-            <option value="saldo" ${filtroEstoque.ordem === 'saldo' ? 'selected' : ''}>Ordenar: menor saldo</option>
-            <option value="vendidos" ${filtroEstoque.ordem === 'vendidos' ? 'selected' : ''}>Ordenar: mais vendidos (30d)</option>
-          </select>
-        </div>
+      ${filtrarEstoqueAberto ? `<div class="dupla" style="margin-top:9px">
+        <select id="est-categoria" onchange="filtroEstoque.categoria = this.value; categoriasEstoqueAbertas = {}; telaEstoque()">
+          <option value="">Todas as categorias</option>
+          ${cats.map(c => `<option value="${esc(c)}" ${filtroEstoque.categoria === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+        </select>
+        <select id="est-ordem" onchange="filtroEstoque.ordem = this.value; telaEstoque()">
+          <option value="nome" ${filtroEstoque.ordem === 'nome' ? 'selected' : ''}>Ordenar: ordem do cardápio</option>
+          <option value="saldo" ${filtroEstoque.ordem === 'saldo' ? 'selected' : ''}>Ordenar: menor saldo</option>
+          <option value="vendidos" ${filtroEstoque.ordem === 'vendidos' ? 'selected' : ''}>Ordenar: mais vendidos (30d)</option>
+        </select>
+      </div>` : ''}
+      <div class="atalhos-estoque">
+        ${ATALHOS_ESTOQUE.map(([valor, rotulo]) =>
+          `<button class="${filtroEstoque.atalho === valor ? 'ativo' : ''}"
+             onclick="filtroEstoque.atalho = '${valor}'; categoriasEstoqueAbertas = {}; telaEstoque()">${rotulo}</button>`).join('')}
       </div>
       <div id="estoque-lista"></div>
     </div>
@@ -1373,85 +1393,169 @@ async function telaEstoque() {
         : '<p>Nenhuma movimentação ainda.</p>'}
     </div>`;
   renderEstoqueLista();
+  if (detalheEstoqueId) renderDetalheEstoque();
+}
+async function recarregarEstoque() {
+  // apos uma acao: atualiza lista/saldos preservando busca, filtros,
+  // posicao de rolagem e o detalhe aberto
+  const rolagem = window.scrollY;
+  await telaEstoque();
+  window.scrollTo(0, rolagem);
+}
+function alternarFiltrarEstoque() {
+  filtrarEstoqueAberto = !filtrarEstoqueAberto;
+  const rolagem = window.scrollY;
+  telaEstoque().then(() => window.scrollTo(0, rolagem));
 }
 function produtosEstoqueFiltrados() {
   let lista = (estoqueDados ? estoqueDados.produtos : []).slice();
   const busca = filtroEstoque.busca.trim().toLowerCase();
   if (busca) lista = lista.filter(p => p.nome.toLowerCase().includes(busca));
   if (filtroEstoque.categoria) lista = lista.filter(p => p.categoria === filtroEstoque.categoria);
-  if (filtroEstoque.situacao === 'alerta')
-    lista = lista.filter(p => ['baixo', 'zerado', 'negativo'].includes(p.situacao));
-  else if (filtroEstoque.situacao !== 'todos')
-    lista = lista.filter(p => p.situacao === filtroEstoque.situacao);
+  if (filtroEstoque.atalho === 'baixo')
+    lista = lista.filter(p => p.situacao === 'baixo');
+  else if (filtroEstoque.atalho === 'zerado')
+    lista = lista.filter(p => p.situacao === 'zerado' || p.situacao === 'negativo');
+  else if (filtroEstoque.atalho === 'acabou')
+    lista = lista.filter(p => p.esgotado_hoje);
   if (filtroEstoque.ordem === 'saldo')
     lista.sort((a, b) => (a.estoque - b.estoque) || a.nome.localeCompare(b.nome));
   else if (filtroEstoque.ordem === 'vendidos')
     lista.sort((a, b) => (b.vendidos_30d - a.vendidos_30d) || a.nome.localeCompare(b.nome));
-  else
-    lista.sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nome.localeCompare(b.nome));
+  // ordem padrao: a do cardapio, como o servidor entrega
   return lista;
+}
+function categoriaEstoqueAberta(categoria) {
+  if (categoria in categoriasEstoqueAbertas)
+    return categoriasEstoqueAbertas[categoria];
+  // busca, atalho de atencao ou categoria filtrada: abre sozinha para
+  // nao esconder o que ele procurou
+  return !!(filtroEstoque.busca.trim() || filtroEstoque.atalho !== 'todos'
+            || filtroEstoque.categoria);
+}
+function alternarCategoriaEstoque(indice) {
+  const categoria = secoesEstoqueAtual[indice];
+  if (categoria === undefined) return;
+  categoriasEstoqueAbertas[categoria] = !categoriaEstoqueAberta(categoria);
+  renderEstoqueLista();
 }
 function renderEstoqueLista() {
   const el = $('estoque-lista');
   if (!el) return;
   const lista = produtosEstoqueFiltrados();
-  el.innerHTML = (lista.length ? lista.map(p => `
-    <div class="linha" style="flex-wrap:wrap">
-      <div class="nome">${esc(p.nome)} <span class="situacao ${p.situacao}">${SITUACAO_ESTOQUE[p.situacao] || p.situacao}</span>${p.esgotado_hoje ? ' <span class="situacao esgotado">🚫 acabou hoje</span>' : ''}
-        <div class="obs">${esc(p.categoria)}${p.controla_estoque ? ` · mínimo ${p.estoque_minimo}` : ' · não controla estoque'}
-        · custo ${fmt(p.custo)}
-        ${p.vendidos_30d ? ` · vendidos 30d: ${p.vendidos_30d}` : ''}
-        ${p.valor_estoque !== null && p.valor_estoque !== undefined ? ` · valor em estoque ${fmt(p.valor_estoque)}` : ''}</div></div>
-      <div class="estoque-saldo ${p.estoque_baixo ? 'baixo' : ''}">${p.controla_estoque ? p.estoque : '—'}</div>
-      <div class="estoque-acoes">
-        <input id="est-qtd-${p.id}" placeholder="Qtd" inputmode="decimal">
-        <button class="btn pequeno verde" onclick="movEstoqueRapido(${p.id},'entrada')">+ Entrada</button>
-        <button class="btn pequeno sec" onclick="movEstoqueRapido(${p.id},'ajuste')">Ajustar saldo</button>
-        <button class="btn pequeno sec" onclick="historicoEstoque(${p.id})">Histórico</button>
-        <button class="btn pequeno ${p.esgotado_hoje ? 'verde' : 'sec'}" onclick="alternarEsgotadoHoje(${p.id}, ${p.esgotado_hoje ? 0 : 1}, 'estoque')">${p.esgotado_hoje ? '✅ Voltou' : '🚫 Acabou hoje'}</button>
+  if (!lista.length) {
+    el.innerHTML = '<p style="padding:12px 0">Nenhum item encontrado com esses filtros.</p>';
+    return;
+  }
+  // secoes por categoria, na ordem do cardapio
+  const ordemCats = (estoqueDados.categorias || []).map(c => c.nome);
+  const secoes = [];
+  for (const prod of lista) {
+    let secao = secoes.find(x => x.categoria === prod.categoria);
+    if (!secao) { secao = { categoria: prod.categoria, itens: [] }; secoes.push(secao); }
+    secao.itens.push(prod);
+  }
+  secoes.sort((a, b) => {
+    const ia = ordemCats.indexOf(a.categoria), ib = ordemCats.indexOf(b.categoria);
+    return ((ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib))
+      || a.categoria.localeCompare(b.categoria);
+  });
+  secoesEstoqueAtual = secoes.map(x => x.categoria);
+  el.innerHTML = secoes.map((secao, indice) => {
+    const aberta = categoriaEstoqueAberta(secao.categoria);
+    const atencao = secao.itens.filter(p =>
+      SELO_ESTOQUE[p.situacao] || p.esgotado_hoje).length;
+    const cabecalho = `
+    <button class="estoque-categoria" onclick="alternarCategoriaEstoque(${indice})">
+      <span class="seta">${aberta ? '▾' : '▸'}</span>
+      <span class="nome">${esc(secao.categoria)}
+        <span class="obs">${secao.itens.length} ${secao.itens.length === 1 ? 'item' : 'itens'}</span></span>
+      ${atencao ? `<span class="situacao baixo">⚠️ ${atencao} em atenção</span>` : ''}
+    </button>`;
+    if (!aberta) return cabecalho;
+    return cabecalho + secao.itens.map(p => `
+    <button class="estoque-linha" onclick="abrirDetalheEstoque(${p.id})">
+      <span class="nome">${esc(p.nome)}${SELO_ESTOQUE[p.situacao] ? ` <span class="situacao ${p.situacao}">${SELO_ESTOQUE[p.situacao]}</span>` : ''}${p.esgotado_hoje ? ' <span class="situacao esgotado">🚫 acabou hoje</span>' : ''}${p.controla_estoque ? '' : '<span class="obs" style="display:block">não controla estoque</span>'}</span>
+      <span class="estoque-saldo ${p.estoque_baixo ? 'baixo' : ''}">${p.controla_estoque ? p.estoque : '—'}</span>
+    </button>`).join('');
+  }).join('');
+}
+function abrirDetalheEstoque(id) {
+  detalheEstoqueId = id;
+  historicoDetalheAberto = false;
+  renderDetalheEstoque();
+}
+function fecharDetalheEstoque() {
+  detalheEstoqueId = null;
+  historicoDetalheAberto = false;
+  const fundo = $('sheet-estoque-fundo');
+  if (fundo) fundo.classList.remove('aberto');
+}
+function renderDetalheEstoque() {
+  const fundo = $('sheet-estoque-fundo'), sheet = $('sheet-estoque');
+  const p = estoqueDados && estoqueDados.produtos.find(x => x.id === detalheEstoqueId);
+  if (!fundo || !sheet || !p) { fecharDetalheEstoque(); return; }
+  sheet.innerHTML = `
+    <div class="puxador"></div>
+    <h2>${esc(p.nome)}${SELO_ESTOQUE[p.situacao] ? ` <span class="situacao ${p.situacao}">${SELO_ESTOQUE[p.situacao]}</span>` : ''}${p.esgotado_hoje ? ' <span class="situacao esgotado">🚫 acabou hoje</span>' : ''}</h2>
+    <p class="obs" style="text-align:center">${esc(p.categoria)}${p.controla_estoque ? ` · mínimo ${p.estoque_minimo}` : ' · não controla estoque'}
+      · custo ${fmt(p.custo)}${p.vendidos_30d ? ` · vendidos 30d: ${p.vendidos_30d}` : ''}${p.valor_estoque !== null && p.valor_estoque !== undefined ? ` · valor em estoque ${fmt(p.valor_estoque)}` : ''}</p>
+    <div class="detalhe-estoque-saldo ${p.estoque_baixo ? 'baixo' : ''}">${p.controla_estoque ? p.estoque : '—'}</div>
+    <p class="obs" style="text-align:center;margin-bottom:12px">saldo atual</p>
+    <div class="form">
+      <input id="est-qtd" placeholder="Quantidade" inputmode="decimal">
+      <div class="dupla">
+        <button class="btn verde" style="margin:0" onclick="movEstoqueRapido(${p.id},'entrada')">+ Entrada</button>
+        <button class="btn sec" style="margin:0" onclick="movEstoqueRapido(${p.id},'ajuste')">Ajustar saldo</button>
       </div>
-      <div class="estoque-acoes" style="width:100%">
-        <label class="obs">Custo <input id="est-custo-${p.id}" inputmode="decimal" value="${p.custo}"></label>
-        <label class="obs">Mínimo <input id="est-minimo-${p.id}" inputmode="decimal" value="${p.estoque_minimo}"></label>
-        <select id="est-controla-${p.id}" style="width:auto">
-          <option value="1" ${p.controla_estoque ? 'selected' : ''}>Controla estoque</option>
-          <option value="0" ${p.controla_estoque ? '' : 'selected'}>Não controla</option>
-        </select>
-        <button class="btn pequeno sec" onclick="salvarEstoqueItem(${p.id})">Salvar custo/mínimo</button>
+      <div class="dupla">
+        <button class="btn sec" style="margin:0" onclick="historicoEstoque()">Histórico</button>
+        <button class="btn ${p.esgotado_hoje ? 'verde' : 'sec'}" style="margin:0"
+          onclick="alternarEsgotadoHoje(${p.id}, ${p.esgotado_hoje ? 0 : 1}, 'estoque')">${p.esgotado_hoje ? '✅ Voltou' : '🚫 Acabou hoje'}</button>
       </div>
-    </div>
-    <div id="est-hist-${p.id}">${historicoEstoqueAberto === p.id ? '<div class="historico-produto"><p class="obs">Carregando histórico...</p></div>' : ''}</div>`).join('')
-    : '<p style="padding:12px 0">Nenhum item encontrado com esses filtros.</p>');
-  if (historicoEstoqueAberto) carregarHistoricoEstoque(historicoEstoqueAberto);
+      <div id="est-hist">${historicoDetalheAberto ? '<div class="historico-produto"><p class="obs">Carregando histórico...</p></div>' : ''}</div>
+      <div class="dupla">
+        <div><label>Custo (R$)</label><input id="est-custo" inputmode="decimal" value="${p.custo}"></div>
+        <div><label>Mínimo</label><input id="est-minimo" inputmode="decimal" value="${p.estoque_minimo}"></div>
+      </div>
+      <select id="est-controla">
+        <option value="1" ${p.controla_estoque ? 'selected' : ''}>Controla estoque</option>
+        <option value="0" ${p.controla_estoque ? '' : 'selected'}>Não controla</option>
+      </select>
+      <button class="btn sec" style="margin:0" onclick="salvarEstoqueItem(${p.id})">Salvar custo/mínimo</button>
+      <button class="btn" style="margin:0" onclick="fecharDetalheEstoque()">Fechar</button>
+    </div>`;
+  fundo.classList.add('aberto');
+  if (historicoDetalheAberto) carregarHistoricoEstoque(p.id);
 }
 async function movEstoqueRapido(id, tipo) {
-  const campo = $('est-qtd-' + id);
+  const campo = $('est-qtd');
   const valor = campo ? campo.value.trim() : '';
   if (!valor) {
-    aviso(tipo === 'entrada' ? 'Digite a quantidade que entrou no campo Qtd.'
-                             : 'Digite o saldo correto (contagem) no campo Qtd.', true);
+    aviso(tipo === 'entrada' ? 'Digite a quantidade que entrou.'
+                             : 'Digite o saldo correto (contagem).', true);
     if (campo) campo.focus();
     return;
   }
   const d = await api('/api/estoque/movimentar',
     { produto_id: id, tipo, qtd: num(valor), obs: '' });
-  if (d.ok) { aviso('Estoque atualizado: ' + d.estoque); telaEstoque(); }
+  if (d.ok) { aviso('Estoque atualizado: ' + d.estoque); await recarregarEstoque(); }
 }
 async function salvarEstoqueItem(id) {
   const d = await api('/api/estoque/editar', { produto_id: id,
-    custo: num($('est-custo-' + id).value),
-    estoque_minimo: num($('est-minimo-' + id).value),
-    controla_estoque: $('est-controla-' + id).value === '1' });
-  if (d.ok) { aviso('Custo/mínimo salvos!'); telaEstoque(); }
+    custo: num($('est-custo').value),
+    estoque_minimo: num($('est-minimo').value),
+    controla_estoque: $('est-controla').value === '1' });
+  if (d.ok) { aviso('Custo/mínimo salvos!'); await recarregarEstoque(); }
 }
-async function historicoEstoque(id) {
-  historicoEstoqueAberto = historicoEstoqueAberto === id ? null : id;
-  renderEstoqueLista();
+function historicoEstoque() {
+  historicoDetalheAberto = !historicoDetalheAberto;
+  renderDetalheEstoque();
 }
 async function carregarHistoricoEstoque(id) {
   const d = await api('/api/estoque/movimentacoes?produto_id=' + id);
-  const el = $('est-hist-' + id);
-  if (!el || historicoEstoqueAberto !== id) return;
+  const el = $('est-hist');
+  if (!el || !historicoDetalheAberto || detalheEstoqueId !== id) return;
   el.innerHTML = '<div class="historico-produto">' +
     (d.movimentacoes && d.movimentacoes.length ? d.movimentacoes.map(m => `<div class="linha">
       <div class="nome">${TIPO_MOV[m.tipo] || m.tipo}
