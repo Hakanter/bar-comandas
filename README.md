@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v25
+# Sistema de Gestão do Bar — v26
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,12 +7,18 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v25) e substitui todas as anteriores.**
+**Esta é a versão atual (v26) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
 
+- **v26** — **mensagem de sistema atualizado dispensável**: o aviso
+  "✅ Sistema atualizado automaticamente" some sozinho em 4,5
+  segundos, igual ao aviso de senha padrão do admin, ou na hora pelo
+  botão ×; a dispensa é lembrada por atualização, então ele não volta
+  ao recarregar — só aparece de novo numa atualização nova. O aviso
+  de atualização pendente com mesas abertas continua fixo até aplicar.
 - **v25** — **movimentações do Estoque por data**: a seção
   "Movimentações recentes" (e o histórico no detalhe do produto) é
   agrupada por dia em seções expansíveis, no mesmo padrão das

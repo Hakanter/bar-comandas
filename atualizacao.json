@@ -1,21 +1,21 @@
 {
-  "versao": "25.0",
-  "notas": "v25: movimentacoes do Estoque agrupadas por data em secoes expansíveis (Hoje/Ontem/dia da semana, qtd e resumo entradas/saidas/ajustes do dia; dia mais recente aberto, anteriores recolhidos), tambem no historico do produto; recentes ampliadas para 300.",
+  "versao": "26.0",
+  "notas": "v26: mensagem de sistema atualizado some sozinha em 4,5s igual ao aviso de senha padrao do admin (ou pelo botao x), dispensa lembrada por atualizacao; aviso de atualizacao pendente com mesas abertas continua fixo.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "9d3198f190645660b88d157157faf7d13989e178bfe8051a1562e656017e524f"
+      "sha256": "30ae60baf29ddd3567be354554902d8e31d8493b76964ea0878339503ce19ba0"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "5954c9b075a34f83a17412f7dbbad59bc8e5028cb06537c8fcb02f32c6d60be6"
+      "sha256": "0ebb7b81d5bfe3678d35bd87a9084f6223e112aefd06b61f92a01b5383554c3f"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "3619de860d6e8fa6eb7ff2110f2f0a6af9001fe66b7d0f940fb2b796a83505da"
+      "sha256": "3fe44ebd5cb791b1a990c64d903b32ca2530d321a9d9c546605bb865f68c331e"
     },
     {
       "nome": "iniciar-bar.bat",

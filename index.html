@@ -40,6 +40,7 @@
   .acoes-mesas .btn { margin-top: 0; }
   .instrucao-mesas { background: #3a2c07; border: 1px solid #e8a020; padding: 12px; border-radius: 11px; margin-bottom: 12px; font-weight: 700; }
   .instrucao-mesas .btn { margin-top: 10px; }
+  .fechar-aviso { float: right; background: none; border: 0; color: inherit; font-size: 20px; line-height: 1; cursor: pointer; padding: 0 0 6px 12px; }
   .card { background: #1f1f1f; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
   h2 { font-size: 20px; margin-bottom: 10px; }
   h3 { font-size: 15px; margin: 14px 0 8px; color: #e8a020; text-transform: uppercase; letter-spacing: .04em; }
@@ -203,7 +204,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v25 (25.0)</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v26 (26.0)</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -218,7 +219,7 @@
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '25.0',
+    barEstado = { aberto: false, sessao: null }, versao = '26.0',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -533,19 +534,47 @@ function mostrarLogin() {
   $('conteudo').style.display = 'none'; $('tela-login').style.display = '';
   $('versao-login').textContent = 'Versão v' + versao.split('.')[0] + ' (' + versao + ')';
 }
+let avisoAtualizacaoTimer = null;
+function chaveAvisoAtualizacao() {
+  // dispensa lembrada por atualizacao (versao + quando aplicou): a mesma
+  // mensagem nao volta ao recarregar; uma atualizacao nova mostra de novo
+  return atualizacaoAviso
+    ? 'aviso-atualizacao-vista:' + atualizacaoAviso.versao + ':' + (atualizacaoAviso.quando || '')
+    : '';
+}
+function avisoAtualizacaoJaVisto() {
+  try { return localStorage.getItem(chaveAvisoAtualizacao()) === '1'; }
+  catch (e) { return false; }
+}
+function dispensarAvisoAtualizacao() {
+  try { localStorage.setItem(chaveAvisoAtualizacao(), '1'); } catch (e) {}
+  clearTimeout(avisoAtualizacaoTimer); avisoAtualizacaoTimer = null;
+  const caixa = $('aviso-atualizacao');
+  if (caixa) { caixa.style.display = 'none'; caixa.innerHTML = ''; }
+}
 function renderAvisoAtualizacao() {
   const caixa = $('aviso-atualizacao');
   if (!caixa) return;
-  if (!eu || eu.perfil !== 'admin' || !atualizacaoAviso) {
+  clearTimeout(avisoAtualizacaoTimer); avisoAtualizacaoTimer = null;
+  if (!eu || eu.perfil !== 'admin' || !atualizacaoAviso ||
+      (atualizacaoAviso.tipo !== 'pendente' && avisoAtualizacaoJaVisto())) {
     caixa.style.display = 'none'; caixa.innerHTML = ''; return;
   }
   const v = 'v' + String(atualizacaoAviso.versao || '').split('.')[0];
-  caixa.innerHTML = atualizacaoAviso.tipo === 'pendente'
-    ? `⬆️ Atualização <strong>${esc(v)}</strong> baixada e validada. ` +
+  if (atualizacaoAviso.tipo === 'pendente') {
+    // pendente com mesas abertas nao some: so sai quando aplicar
+    caixa.innerHTML = `⬆️ Atualização <strong>${esc(v)}</strong> baixada e validada. ` +
       'Como há mesas abertas, ela será aplicada automaticamente ao fechar o bar.' +
-      (atualizacaoAviso.notas ? `<div class="obs">${esc(atualizacaoAviso.notas)}</div>` : '')
-    : `✅ Sistema atualizado automaticamente para a <strong>${esc(v)}</strong>.` +
       (atualizacaoAviso.notas ? `<div class="obs">${esc(atualizacaoAviso.notas)}</div>` : '');
+  } else {
+    // sucesso some sozinho igual ao aviso de senha padrao (toast de
+    // 4,5s da funcao aviso), ou na hora pelo botao de fechar
+    caixa.innerHTML = '<button class="fechar-aviso" aria-label="Fechar aviso" ' +
+      'onclick="dispensarAvisoAtualizacao()">×</button>' +
+      `✅ Sistema atualizado automaticamente para a <strong>${esc(v)}</strong>.` +
+      (atualizacaoAviso.notas ? `<div class="obs">${esc(atualizacaoAviso.notas)}</div>` : '');
+    avisoAtualizacaoTimer = setTimeout(dispensarAvisoAtualizacao, 4500);
+  }
   caixa.style.display = 'block';
 }
 function entrarNaApp() {
