@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v22
+# Sistema de Gestão do Bar — v23
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,12 +7,20 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v22) e substitui todas as anteriores.**
+**Esta é a versão atual (v23) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
 
+- **v23** — **tempo de mesa na grade** (mesa ocupada mostra há quanto
+  tempo abriu e há quanto tempo não lança nada, com destaque
+  "⏰ sem pedido" a partir de 30 min; relógio do servidor, grade se
+  atualiza a cada 30s sem recarregar) e botão **"🚫 Acabou hoje"**
+  (admin marca o item como esgotado do dia em Cadastros → Produtos ou
+  na tela Estoque; fica cinza no lançar do garçom e o servidor barra
+  o lançamento, inclusive meia porção; não desativa o cadastro nem
+  mexe no estoque e volta sozinho ao fechar o bar).
 - **v22** — limpeza interna, sem mudar comportamento: removidos código
   morto (rota antiga de lançar item, estilos de tela que não existe
   mais), duplicações unificadas e comentários/histórico enxutos, para
@@ -114,12 +122,12 @@ este manifesto estável:
 
     https://raw.githubusercontent.com/Hakanter/bar-comandas/main/atualizacao.json
 
-Para publicar, por exemplo, a v22:
+Para publicar, por exemplo, a v23:
 
 1. Prepare os 4 arquivos da nova versão (`app.py`, `index.html`,
    `README.md`, `iniciar-bar.bat`) já com a versão nova visível no
    topo, na tela de login e em Configurações (`VERSAO = "20.0"` no
-   `app.py`, histórico v1–v22 neste README).
+   `app.py`, histórico v1–v23 neste README).
 2. Calcule o sha256 de cada arquivo final (no Windows:
    `certutil -hashfile app.py SHA256`; no Linux/macOS:
    `sha256sum app.py index.html README.md iniciar-bar.bat`).
@@ -151,7 +159,7 @@ Regras que o sistema impõe ao manifesto (não adianta tentar burlar):
 só os 4 nomes de arquivo acima; URLs obrigatoriamente `https` em
 `raw.githubusercontent.com/Hakanter/bar-comandas/`; sha256 conferindo
 arquivo a arquivo; `app.py` compilando e declarando a mesma versão do
-manifesto; README citando a versão maior (ex.: `v22`). Versão igual ou
+manifesto; README citando a versão maior (ex.: `v23`). Versão igual ou
 mais antiga que a instalada é ignorada.
 
 ## Cardápio Zero Grau Cervejaria (v17)
@@ -299,7 +307,14 @@ toque em **Abrir o bar** para começar o dia.
   itens e pagamentos parciais viram uma conta só e as mesas ficam
   **marcadas como juntas na grade** (mesa principal com o saldo único e a
   outra como "juntada com a mesa X", em roxo) até fechar/cancelar, quando
-  todas ficam livres. Clicar numa mesa juntada abre a comanda principal.
+  todas ficam livres. Clicar numa mesa juntada abre a comanda principal. Desde a v23,
+  cada **mesa ocupada (salão e delivery)** mostra na grade há quanto
+  tempo abriu (**🕐 aberta há 1h40**) e há quanto tempo não lança
+  nada (**sem pedido há 35 min**, com destaque ⏰ a partir de 30 min
+  para enxergar mesa esquecida/cliente esperando); mesa recém-aberta
+  sem itens mostra só o tempo de abertura. Os horários vêm do
+  servidor e a grade se atualiza sozinha a cada 30 segundos, sem
+  recarregar a página.
 - **Cadastros → Cadastro de Produtos** (admin): cadastro do cardápio — no topo, o botão
   **Importar cardápio Zero Grau** (v17, ver seção acima); cadastro com
   nome, preço de venda, categoria, opção **"Permitido meia porção"** e
@@ -324,7 +339,15 @@ toque em **Abrir o bar** para começar o dia.
   entram como "enviar" até o admin mudar. Categoria com produtos não pode ser
   excluída: primeiro mude a categoria desses produtos. As categorias que
   já estavam nos produtos entram no cadastro automaticamente na
-  atualização.
+  atualização. Na lista de produtos fica o botão **🚫 Acabou hoje**
+  (v23): marca o item como **esgotado do dia** — ele fica cinza com
+  "acabou hoje" na tela de lançar do garçom e o servidor barra o
+  lançamento (inteira e meia porção), sem desativar o cadastro nem
+  mexer no saldo de estoque. O admin desmarca com **✅ Voltou** a
+  qualquer hora (também dá para marcar/desmarcar na tela **Estoque**,
+  rápido durante o movimento) e, ao **fechar o bar**, todos os itens
+  voltam sozinhos para o dia seguinte. Não confundir com estoque
+  zerado (saldo) nem com produto inativo (cadastro).
 - **Estoque** (admin): só quantidade — resumo no topo (itens, alertas e
   valor em estoque pelo custo), busca por nome, filtro por categoria e
   por situação (baixo/zerado/negativo), ordenação por nome, menor saldo

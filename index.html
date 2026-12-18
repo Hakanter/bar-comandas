@@ -30,6 +30,9 @@
   .mesa.juntada { background: #7d3c98; outline: 3px dashed #d2b4de; outline-offset: -6px; }
   .mesa .grupo { background: #fff; color: #7d3c98; border-radius: 99px; padding: 1px 8px; }
   .mesa .pendente { background: #fff; color: #c0392b; border-radius: 99px; padding: 1px 8px; }
+  /* v23: tempo de mesa na grade; sem pedido ha 30+ min ganha destaque */
+  .mesa .tempo { opacity: .92; }
+  .mesa .tempo-alerta { background: #fff; color: #c0392b; border-radius: 99px; padding: 1px 8px; }
   .mesa.selecionada { outline: 4px solid #fff; outline-offset: -4px; box-shadow: 0 0 0 3px #e8a020; }
   .mesa.destino-ok { outline: 3px solid #e8a020; outline-offset: -3px; }
   .mesa.destino-nao { opacity: .4; }
@@ -73,6 +76,11 @@
   .produto.selecionado { background: #e8a020; color: #141414; border-color: #fff;
     box-shadow: 0 0 0 2px #e8a020; padding-right: 56px; font-weight: 700; }
   .produto.selecionado b { color: #141414; }
+  /* v23: item "acabou hoje" fica cinza e sem clique no lancar */
+  .produto.esgotado { background: #1c1c1c; color: #777; cursor: not-allowed; opacity: .75; }
+  .produto.esgotado b { color: #777; }
+  .opcao-metade:disabled { opacity: .45; cursor: not-allowed; }
+  .situacao.esgotado { background: #3a1414; color: #ff7b6b; }
   .produto .selo-qtd { position: absolute; top: -11px; right: -5px; background: #c0392b;
     color: #fff; border: 2px solid #fff; border-radius: 99px; padding: 2px 11px;
     font-size: 19px; font-weight: 900; line-height: 1.25; z-index: 2; }
@@ -182,7 +190,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v22 (22.0)</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v23 (23.0)</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -194,9 +202,10 @@
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '22.0',
+    barEstado = { aberto: false, sessao: null }, versao = '23.0',
     atualizacaoAviso = null,
-    relatorioDia = null;
+    relatorioDia = null,
+    diferencaRelogioServidor = 0, relogioMesas = null;
 const fmt = v => (v||0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = v => parseFloat(String(v).replace(',', '.')) || 0;
 const $ = id => document.getElementById(id);
@@ -288,9 +297,9 @@ function atualizarSheetMeia() {
     <p class="obs">Escolha a <b>outra metade</b> para completar a porção inteira.
       O preço da combinação é a soma das duas meias.</p>
     ${metades.length ? metades.map(x => `
-      <button class="opcao-metade" onclick="completarMeia(${x.id})"
-        aria-label="Completar com meia ${esc(x.nome)}">
-        <span>Meia ${esc(x.nome)}</span>
+      <button class="opcao-metade" ${x.esgotado_hoje ? 'disabled' : `onclick="completarMeia(${x.id})"`}
+        aria-label="Completar com meia ${esc(x.nome)}${x.esgotado_hoje ? ' (acabou hoje)' : ''}">
+        <span>Meia ${esc(x.nome)}${x.esgotado_hoje ? ' · 🚫 acabou hoje' : ''}</span>
         <b>${fmt(precoMeia(p) + precoMeia(x))}</b>
       </button>`).join('') :
       `<p class="obs"><b>Não há outro produto com meia porção cadastrado</b>
@@ -359,11 +368,12 @@ function cartaoProduto(p, modo) {
   // demais: inteira/item comum, toque soma direto
   if (modo === 'meia') {
     const qtd = combosComProduto(p.id);
-    const detalhe = qtd ? `<span class="subtotal-sel">Em ${qtd} combinação(ões) meia + meia</span>` : '';
+    const detalhe = p.esgotado_hoje ? '<span class="subtotal-sel">🚫 acabou hoje</span>'
+      : (qtd ? `<span class="subtotal-sel">Em ${qtd} combinação(ões) meia + meia</span>` : '');
     return `<div class="produto-wrap">
-      <button class="produto${qtd ? ' selecionado' : ''}" onclick="tocarProduto(${p.id}, 'meia')"
-        aria-label="Meia ${esc(p.nome)}${qtd ? ', em ' + qtd + ' combinação(ões)' : ''}">
-        ${qtd ? `<span class="selo-qtd">${qtd}x</span>` : ''}
+      <button class="produto${p.esgotado_hoje ? ' esgotado' : (qtd ? ' selecionado' : '')}" ${p.esgotado_hoje ? 'disabled' : `onclick="tocarProduto(${p.id}, 'meia')"`}
+        aria-label="Meia ${esc(p.nome)}${p.esgotado_hoje ? ' (acabou hoje)' : (qtd ? ', em ' + qtd + ' combinação(ões)' : '')}">
+        ${qtd && !p.esgotado_hoje ? `<span class="selo-qtd">${qtd}x</span>` : ''}
         Meia ${esc(p.nome)}<b>${fmt(precoMeia(p))} · metade</b>${detalhe}
       </button>
       ${qtd ? `<button class="btn-menos" onclick="desfazerUltimaCombinacaoCom(${p.id})"
@@ -371,11 +381,12 @@ function cartaoProduto(p, modo) {
     </div>`;
   }
   const qtd = qtdInteira(p.id);
-  const detalhe = qtd ? `<span class="subtotal-sel">Selecionado: ${qtd}x · ${fmt(qtd * p.preco)}</span>` : '';
+  const detalhe = p.esgotado_hoje ? '<span class="subtotal-sel">🚫 acabou hoje</span>'
+    : (qtd ? `<span class="subtotal-sel">Selecionado: ${qtd}x · ${fmt(qtd * p.preco)}</span>` : '');
   return `<div class="produto-wrap">
-    <button class="produto${qtd ? ' selecionado' : ''}" onclick="tocarProduto(${p.id})"
-      aria-label="${esc(p.nome)}${qtd ? ', ' + qtd + ' selecionado(s)' : ''}">
-      ${qtd ? `<span class="selo-qtd">${qtd}x</span>` : ''}
+    <button class="produto${p.esgotado_hoje ? ' esgotado' : (qtd ? ' selecionado' : '')}" ${p.esgotado_hoje ? 'disabled' : `onclick="tocarProduto(${p.id})"`}
+      aria-label="${esc(p.nome)}${p.esgotado_hoje ? ' (acabou hoje)' : (qtd ? ', ' + qtd + ' selecionado(s)' : '')}">
+      ${qtd && !p.esgotado_hoje ? `<span class="selo-qtd">${qtd}x</span>` : ''}
       ${esc(p.nome)}<b>${fmt(p.preco)}</b>${detalhe}
     </button>
     ${qtd ? `<button class="btn-menos" onclick="diminuirSelecao(${p.id})"
@@ -551,6 +562,7 @@ function mostrar(t) {
 async function telaMesas() {
   const d = await api('/api/mesas');
   if (!d.mesas) return;
+  registrarHorarioServidor(d);
   mesasEstado = (d.mesas || []).concat(d.delivery || []);
   if (d.bar) barEstado = d.bar;
   // se a mesa de origem do modo sumiu/fechou no meio, volta ao passo 1
@@ -674,6 +686,44 @@ async function fecharBar() {
     }
   }
 }
+/* v23: tempo de mesa na grade. Os horarios vem do servidor
+   (abertura, ultimo_item_em e "agora" em /api/mesas); a diferenca
+   entre o relogio do servidor e o do celular e guardada na busca,
+   entao o relogio anda certo mesmo com fuso/horario do aparelho
+   diferente. A grade se redesenha a cada 30s sem recarregar. */
+function registrarHorarioServidor(d) {
+  const t = d && horarioServidorMs(d.agora);
+  if (t) diferencaRelogioServidor = t - Date.now();
+}
+function horarioServidorMs(txt) {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(txt || '');
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0;
+}
+function minutosDesde(txt) {
+  const t = horarioServidorMs(txt);
+  if (!t) return null;
+  return Math.max(0, Math.floor((Date.now() + diferencaRelogioServidor - t) / 60000));
+}
+function formatarDuracao(min) {
+  if (min < 1) return 'agora';
+  if (min < 60) return min + ' min';
+  const h = Math.floor(min / 60), resto = min % 60;
+  if (h < 24) return resto ? h + 'h' + String(resto).padStart(2, '0') : h + 'h';
+  const d = Math.floor(h / 24);
+  return d + 'd' + (h % 24 ? ' ' + (h % 24) + 'h' : '');
+}
+function htmlTempoMesa(c) {
+  if (!c) return '';
+  const aberta = minutosDesde(c.abertura);
+  if (aberta === null) return '';
+  let html = `<small class="tempo">🕐 aberta há ${formatarDuracao(aberta)}</small>`;
+  const semPedido = c.ultimo_item_em ? minutosDesde(c.ultimo_item_em) : null;
+  if (semPedido !== null)
+    html += semPedido >= 30
+      ? `<small><span class="tempo-alerta">⏰ sem pedido há ${formatarDuracao(semPedido)}</span></small>`
+      : `<small class="tempo">sem pedido há ${formatarDuracao(semPedido)}</small>`;
+  return html;
+}
 function botaoMesa(m) {
   let classe = 'mesa' + (m.tipo === 'delivery' ? ' delivery' : '') +
     (m.ocupada ? (m.juntada_com ? ' juntada' : ' ocupada') : '');
@@ -686,16 +736,23 @@ function botaoMesa(m) {
   if (!m.ocupada) return `<button class="${classe}" ${clique}>${nome}<small>livre</small></button>`;
   if (m.juntada_com) return `<button class="${classe}" ${clique}>${nome}` +
     `<small><span class="grupo">🔗 juntada com ${m.juntada_com}</span></small>` +
-    `<small>conta única em ${m.juntada_com}</small></button>`;
+    `<small>conta única em ${m.juntada_com}</small>` + htmlTempoMesa(m.comanda) + '</button>';
   const grupo = (m.comanda.grupo_rotulos || [m.rotulo]);
   return `<button class="${classe}" ${clique}>${nome}` +
     (grupo.length > 1 ? `<small><span class="grupo">🔗 ${grupo.join(' + ')}</span></small>` : '') +
     (m.tipo === 'delivery' && m.comanda.cliente_nome ? `<small>${esc(m.comanda.cliente_nome)}</small>` : '') +
     `<small>${m.comanda.total_pago ? 'saldo ' + fmt(m.comanda.saldo) : fmt(m.comanda.total_calculado)}</small><small>${esc(m.comanda.garcom)}</small>` +
     (m.comanda.pendentes_cozinha ? `<small><span class="pendente">${m.comanda.pendentes_cozinha} p/ cozinha</span></small>` : '') +
-    '</button>';
+    htmlTempoMesa(m.comanda) + '</button>';
 }
 function renderMesas() {
+  // v23: relogio da grade — redesenha a cada 30s so os tempos
+  // (sem buscar no servidor nem recarregar a pagina)
+  clearInterval(relogioMesas);
+  relogioMesas = setInterval(() => {
+    if (tela === 'mesas') renderMesas();
+    else clearInterval(relogioMesas);
+  }, 30000);
   const barra = modoMesas
     ? `<div class="instrucao-mesas">${instrucaoModoMesas()}
          <button class="btn sec" onclick="cancelarModoMesas()">Cancelar</button></div>`
@@ -791,7 +848,7 @@ async function abrirMesa(mesa, tipo) {
   const d = await api('/api/comandas/abrir', { mesa, tipo: tipo || 'salao' });
   if (!d.comanda) return;
   comanda = d.comanda; tela = 'comanda'; montandoMeia = null; limparSelecao(); montarMenu();
-  const mm = await api('/api/mesas');
+  const mm = await api('/api/mesas'); registrarHorarioServidor(mm);
   mesasEstado = (mm.mesas || []).concat(mm.delivery || []);
   const dp = await api('/api/produtos');
   produtos = (dp.produtos || []).filter(p => p.ativo);
@@ -824,7 +881,7 @@ function renderComanda() {
       <button class="btn verde" id="btn-pendentes-cozinha" onclick="enviarCozinha()"${c.pendentes_cozinha ? '' : ' disabled title="Nenhum item pendente para a cozinha"'}>🖨️ Enviar pendentes para a cozinha${c.pendentes_cozinha ? ` (${c.pendentes_cozinha})` : ''}</button>
     </div>
     <div class="card"><h2>Lançar item</h2>
-      <p class="obs" style="margin-bottom:6px">Toque nos itens para selecionar: o cartão muda de cor e mostra a quantidade selecionada. Use o botão <b>−</b> para diminuir. <b>Porção inteira</b> é toque direto na seção da categoria (ex.: PORÇÕES); <b>meia porção</b> fica separada na seção <b>Meia porção</b>, montando <b>meia + meia</b> (duas metades completam uma porção). O número no cartão é só da <b>seleção em andamento</b> — os itens já lançados estão na lista da comanda, acima. Depois toque em <b>Confirmar e enviar para a cozinha</b>: lança na comanda e já manda os itens necessários para a cozinha.</p>
+      <p class="obs" style="margin-bottom:6px">Toque nos itens para selecionar: o cartão muda de cor e mostra a quantidade selecionada. Use o botão <b>−</b> para diminuir. <b>Porção inteira</b> é toque direto na seção da categoria (ex.: PORÇÕES); <b>meia porção</b> fica separada na seção <b>Meia porção</b>, montando <b>meia + meia</b> (duas metades completam uma porção). O número no cartão é só da <b>seleção em andamento</b> — os itens já lançados estão na lista da comanda, acima. Depois toque em <b>Confirmar e enviar para a cozinha</b>: lança na comanda e já manda os itens necessários para a cozinha. Item cinza com <b>acabou hoje</b> está esgotado do dia e não pode ser lançado.</p>
       ${seccoesLancamento()}
       ${(() => { const t = totalSelecao(); return t.itens ? `
       <div class="barra-selecao">
@@ -868,6 +925,7 @@ function renderComanda() {
 }
 function tocarProduto(id, modo) {
   const p = produtos.find(x => x.id === id);
+  if (p && p.esgotado_hoje) { aviso(`"${p.nome}" acabou hoje.`, true); return; }
   if (modo === 'meia' && p && p.permite_meia) {
     montandoMeia = id; atualizarSheetMeia();
   } else selecionarItem(id);
@@ -892,7 +950,7 @@ async function enviarCozinha() {
   if (!d.itens || !d.itens.length) { if (!d.erro) aviso(d.mensagem || 'Nenhum item novo para enviar.'); return; }
   if (d.impresso) aviso('Pedido impresso na cozinha! 🖨️');
   else imprimirCozinhaNoNavegador(d);
-  const m = await api('/api/mesas');
+  const m = await api('/api/mesas'); registrarHorarioServidor(m);
   mesasEstado = (m.mesas || []).concat(m.delivery || []);
   comanda = mesasEstado.find(x => x.ocupada && x.comanda.id === comanda.id).comanda;
   renderComanda();
@@ -908,7 +966,7 @@ async function imprimirConferencia() {
   if (d.comanda) { comanda = d.comanda; renderComanda(); }
 }
 async function atualizarComanda() {
-  const mm = await api('/api/mesas');
+  const mm = await api('/api/mesas'); registrarHorarioServidor(mm);
   mesasEstado = (mm.mesas || []).concat(mm.delivery || []);
   const m = mesasEstado.find(x => x.ocupada && x.comanda.id === comanda.id);
   if (m) comanda = m.comanda;
@@ -1107,7 +1165,8 @@ async function telaProdutos() {
     <div class="card"><h2>${editando ? 'Editar produto' : 'Cadastrar produto'}</h2><div class="form">
       <p class="obs">Aqui é o <b>cadastro do cardápio</b>: nome, preço, categoria,
         meia porção e ativo/inativo. Saldo, custo e estoque mínimo ficam na tela
-        <b>Estoque</b>.</p>
+        <b>Estoque</b>. O botão <b>🚫 Acabou hoje</b> na lista marca o item como
+        esgotado do dia (garçom não lança; volta sozinho ao fechar o bar).</p>
       <input id="p-nome" placeholder="Nome do produto" value="${editando ? esc(editando.nome) : ''}">
       <div class="dupla"><input id="p-preco" placeholder="Preço venda" inputmode="decimal"
           value="${editando ? editando.preco : ''}">
@@ -1128,9 +1187,10 @@ async function telaProdutos() {
       ${editando ? '<button class="btn sec" onclick="cancelarEdicaoProduto()">Cancelar edição</button>' : ''}
       </div></div>
     <div class="card"><h2>Produtos do cardápio</h2>
-      ${produtos.map(p => `<div class="linha"><div class="nome">${esc(p.nome)}
+      ${produtos.map(p => `<div class="linha" style="flex-wrap:wrap"><div class="nome">${esc(p.nome)}${p.esgotado_hoje ? ' <span class="situacao esgotado">🚫 acabou hoje</span>' : ''}
         <div class="obs">${esc(p.categoria)}${p.ativo ? '' : ' · inativo'}${p.permite_meia ? ' · meia porção permitida' : ''}</div></div>
         <div>${fmt(p.preco)}</div>
+        <button class="btn pequeno ${p.esgotado_hoje ? 'verde' : 'sec'}" onclick="alternarEsgotadoHoje(${p.id}, ${p.esgotado_hoje ? 0 : 1}, 'produtos')">${p.esgotado_hoje ? '✅ Voltou' : '🚫 Acabou hoje'}</button>
         <button class="btn pequeno sec" onclick="editarProduto(${p.id})">Editar</button>
         <button class="btn pequeno vermelho" onclick="excluirProduto(${p.id})">✕</button></div>`).join('')}
     </div>
@@ -1236,6 +1296,15 @@ function editarProduto(id) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function cancelarEdicaoProduto() { editandoProduto = null; telaProdutos(); }
+async function alternarEsgotadoHoje(id, esgotado, origem) {
+  // v23: marca/desmarca "acabou hoje" (esgotado do dia). Nao desativa
+  // o cadastro nem mexe no estoque; volta sozinho ao fechar o bar.
+  const d = await api('/api/produtos/esgotado-hoje', { id, esgotado: !!esgotado });
+  if (!d.ok) return;
+  aviso(esgotado ? `"${d.nome}" marcado como acabou hoje: o garçom não consegue lançar.`
+                 : `"${d.nome}" voltou: já pode ser lançado de novo.`);
+  if (origem === 'estoque') telaEstoque(); else telaProdutos();
+}
 async function excluirProduto(id) {
   if (!confirm('Excluir este produto?')) return;
   if (editandoProduto === id) editandoProduto = null;
@@ -1328,7 +1397,7 @@ function renderEstoqueLista() {
   const lista = produtosEstoqueFiltrados();
   el.innerHTML = (lista.length ? lista.map(p => `
     <div class="linha" style="flex-wrap:wrap">
-      <div class="nome">${esc(p.nome)} <span class="situacao ${p.situacao}">${SITUACAO_ESTOQUE[p.situacao] || p.situacao}</span>
+      <div class="nome">${esc(p.nome)} <span class="situacao ${p.situacao}">${SITUACAO_ESTOQUE[p.situacao] || p.situacao}</span>${p.esgotado_hoje ? ' <span class="situacao esgotado">🚫 acabou hoje</span>' : ''}
         <div class="obs">${esc(p.categoria)}${p.controla_estoque ? ` · mínimo ${p.estoque_minimo}` : ' · não controla estoque'}
         · custo ${fmt(p.custo)}
         ${p.vendidos_30d ? ` · vendidos 30d: ${p.vendidos_30d}` : ''}
@@ -1339,6 +1408,7 @@ function renderEstoqueLista() {
         <button class="btn pequeno verde" onclick="movEstoqueRapido(${p.id},'entrada')">+ Entrada</button>
         <button class="btn pequeno sec" onclick="movEstoqueRapido(${p.id},'ajuste')">Ajustar saldo</button>
         <button class="btn pequeno sec" onclick="historicoEstoque(${p.id})">Histórico</button>
+        <button class="btn pequeno ${p.esgotado_hoje ? 'verde' : 'sec'}" onclick="alternarEsgotadoHoje(${p.id}, ${p.esgotado_hoje ? 0 : 1}, 'estoque')">${p.esgotado_hoje ? '✅ Voltou' : '🚫 Acabou hoje'}</button>
       </div>
       <div class="estoque-acoes" style="width:100%">
         <label class="obs">Custo <input id="est-custo-${p.id}" inputmode="decimal" value="${p.custo}"></label>

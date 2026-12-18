@@ -1,21 +1,21 @@
 {
-  "versao": "22.0",
-  "notas": "v22: limpeza interna para o programa ficar mais leve — codigo morto e duplicacoes removidos, sem mudar comportamento nem funcoes.",
+  "versao": "23.0",
+  "notas": "v23: tempo de mesa na grade (aberta ha / sem pedido ha, destaque a partir de 30 min) e botao Acabou hoje (item esgotado do dia, garcom nao lanca, volta ao fechar o bar).",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "94a971ea095be2e4d91210261b71f5034dc8430ad0194ec92df15ea80da04fdc"
+      "sha256": "c0d684ea898319de316138bd865b2d40009931f9a9b874528b4047411e119be5"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "90407b871f30edaca27f6863e176a6b66108ee55378c005cac6d26ba2605a19f"
+      "sha256": "7f9858f3453957f63e65ac92ba9ff7031726d9b0d194b6ef3b005770e7740f47"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "128eb35a1f5e1feca729cb75f0fb47a6593ddb0001040fa80a2c08e9ebbed62b"
+      "sha256": "406df97a37a63149e322b08ea5f96c5556d6318267d5092e624bf49da3a05d5c"
     },
     {
       "nome": "iniciar-bar.bat",

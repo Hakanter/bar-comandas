@@ -38,7 +38,7 @@ from datetime import datetime, date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-VERSAO = "22.0"
+VERSAO = "23.0"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -432,6 +432,8 @@ def init_db():
                 ("produtos", "custo", "REAL NOT NULL DEFAULT 0"),
                 ("produtos", "permite_meia", "INTEGER NOT NULL DEFAULT 0"),
                 ("produtos", "ordem", "INTEGER NOT NULL DEFAULT 999"),
+                # v23: "acabou hoje" (esgotado do dia; volta ao fechar o bar)
+                ("produtos", "esgotado_hoje", "INTEGER NOT NULL DEFAULT 0"),
                 ("categorias", "ordem", "INTEGER NOT NULL DEFAULT 999"),
                 ("itens", "meia", "INTEGER NOT NULL DEFAULT 0"),
                 ("itens", "produto2_id", "INTEGER"),
@@ -1476,6 +1478,8 @@ def comanda_dict(conn, row, taxa=None):
     d["taxa_valor"] = round(subtotal * d["taxa_percent"] / 100.0, 2)
     d["total_calculado"] = max(0.0, round(subtotal + d["taxa_valor"] - d["desconto"], 2))
     d["saldo"] = max(0.0, round(d["total_calculado"] - d["total_pago"], 2))
+    # v23: ultimo lancamento, para o tempo de mesa na grade
+    d["ultimo_item_em"] = max((i["criado_em"] for i in itens), default=None)
     d["pendentes_cozinha"] = sum(
         1 for i in itens if not i["enviado_cozinha"] and i["vai_cozinha"])
     juntadas = []
@@ -2466,6 +2470,9 @@ class Handler(BaseHTTPRequestHandler):
                                           "juntada_com": None, "comanda": None})
                     return lista
                 return self.send_json({
+                    # v23: relogio do servidor p/ o tempo de mesa na
+                    # grade nao depender do relogio/fuso do celular
+                    "agora": agora(),
                     "mesas": grade("salao", num_mesas(cfg)),
                     "delivery": grade("delivery", num_mesas_delivery(cfg)),
                     "taxa_padrao": taxa_padrao(cfg),
@@ -2918,6 +2925,23 @@ class Handler(BaseHTTPRequestHandler):
                 conn.execute("DELETE FROM produtos WHERE id=?", (dados.get("id"),))
                 conn.commit()
                 return self.send_json({"ok": True})
+            if path == "/api/produtos/esgotado-hoje":
+                # v23: "acabou hoje" — admin marca/desmarca o item como
+                # esgotado do dia (Cadastros > Produtos e tela Estoque).
+                # Nao desativa o cadastro nem mexe no estoque; volta
+                # sozinho ao fechar o bar. Rota POST /api/produtos/* ja
+                # e admin-only (exige_login).
+                prod = conn.execute("SELECT * FROM produtos WHERE id=?",
+                                    (dados.get("id"),)).fetchone()
+                if not prod:
+                    return self.send_json({"erro": "produto nao encontrado"}, 404)
+                esgotado = 1 if dados.get("esgotado") else 0
+                conn.execute("UPDATE produtos SET esgotado_hoje=? WHERE id=?",
+                             (esgotado, prod["id"]))
+                conn.commit()
+                return self.send_json({"ok": True, "id": prod["id"],
+                                       "nome": prod["nome"],
+                                       "esgotado_hoje": esgotado})
 
             # ---- estoque (admin) ----
             if path == "/api/estoque/editar":
@@ -3212,6 +3236,10 @@ class Handler(BaseHTTPRequestHandler):
                 texto_estoque = texto_relatorio_estoque(cfg, rel_estoque)
                 # impressao e historico levam os dois relatorios juntos
                 texto = texto_relatorio_dia(cfg, rel) + "\n" + texto_estoque
+                # v23: "acabou hoje" vale so para o dia: ao fechar o
+                # bar, todos os itens voltam a ficar disponiveis
+                conn.execute("UPDATE produtos SET esgotado_hoje=0"
+                             " WHERE esgotado_hoje<>0")
                 conn.execute(
                     "UPDATE bar_sessoes SET status='fechado', fechamento=?,"
                     " usuario_fechamento=?, relatorio_json=?, relatorio_texto=?,"
@@ -3342,6 +3370,15 @@ class Handler(BaseHTTPRequestHandler):
                         if not prod2:
                             return self.send_json(
                                 {"erro": "produto nao encontrado"}, 404)
+                    # v23: item marcado "acabou hoje" nao lanca, nem
+                    # inteiro nem como metade do meia+meia (servidor
+                    # barra mesmo com tela antiga/desatualizada)
+                    for _p in (prod, prod2):
+                        if _p is not None and _p["esgotado_hoje"]:
+                            return self.send_json(
+                                {"erro": f'"{_p["nome"]}" acabou hoje e '
+                                         "nao pode ser lancado. Avise o "
+                                         "administrador se voltou."}, 400)
                     meia = 1 if (e.get("meia") or prod2) else 0
                     if meia and not prod2:
                         return self.send_json(
