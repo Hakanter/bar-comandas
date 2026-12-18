@@ -1,0 +1,3786 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Sistema de gestao de bar — mesas, delivery, comandas, estoque, caixa e relatorios (v19).
+Roda localmente, sem dependencias alem do Python 3 (biblioteca padrao).
+
+Uso:
+    python3 app.py
+Depois acesse:  http://localhost:8080
+Nos celulares (mesma rede Wi-Fi):  http://IP-DO-COMPUTADOR:8080
+
+Login padrao na primeira execucao:  usuario "admin", senha "admin123"
+(troque na tela Usuarios). Garcons sao criados pelo admin e so acessam
+Mesas/Comandas.
+
+Configuracoes (taxa de servico, numero de mesas, IP da impressora) ficam
+na tela Configuracoes e sao salvas no banco. Variaveis de ambiente
+continuam valendo como valor inicial: PORT, MESAS, TAXA_SERVICO,
+IMPRESSORA_IP, IMPRESSORA_PORTA.
+
+v19: auto-atualizacao via GitHub (manifesto atualizacao.json no
+repositorio publico Hakanter/bar-comandas; ver Configuracoes).
+BAR_ATUALIZACAO_URL sobrescreve o endereco do manifesto apenas para
+teste/suporte. O atualizador manual por .zip da v18 continua valendo.
+"""
+import hashlib
+import hmac
+import io
+import json
+import os
+import re
+import secrets
+import shutil
+import socket
+import ssl
+import sqlite3
+import sys
+import textwrap
+import threading
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from datetime import datetime, date, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+
+VERSAO = "19.0"
+# Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
+# novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
+ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
+PORT = int(os.environ.get("PORT", "8080"))
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "bar.db")
+_lock = threading.RLock()
+
+CONFIG_PADRAO = {
+    "nome_bar": "Meu Bar",
+    "num_mesas": os.environ.get("MESAS", "50"),
+    "num_mesas_delivery": os.environ.get("MESAS_DELIVERY", "10"),
+    "taxa_servico": os.environ.get("TAXA_SERVICO", "10"),
+    "impressora_ip": os.environ.get("IMPRESSORA_IP", "").strip(),
+    "impressora_porta": os.environ.get("IMPRESSORA_PORTA", "9100"),
+    # v19: auto-atualizacao ligada por padrao (admin desliga em
+    # Configuracoes; fica salvo no banco)
+    "atualizacao_automatica": "1",
+}
+
+# v17: cardapio da Zero Grau Cervejaria, transcrito da foto enviada
+# pelo Felipe. Categorias separadas exatamente como no cardapio e
+# itens na mesma ordem: (categoria, enviar_cozinha, [(nome, preco)]).
+# So Porcoes envia para a cozinha e permite meia porcao (preco da
+# meia = metade do inteiro, calculado na tela/servidor). Cervejas
+# levam o tamanho no nome para nao confundir na comanda/lancamento
+# (ex.: Heineken Long Neck 330ml x Heineken 600ml).
+CARDAPIO_ZERO_GRAU = [
+    ("Porções", 1, [
+        ("Almôndega", 40.0), ("Batata Especial", 40.0),
+        ("Batata Simples", 30.0), ("Bolinho de Milho", 35.0),
+        ("Conserva Cenoura", 15.0), ("Caldo de Frango", 15.0),
+        ("Croquetes", 35.0), ("Coxinha da Asa", 35.0),
+        ("Calabresa Com Mandioca", 30.0),
+        ("Carne Alcatra ou Contra", 80.0), ("Filé de Tilápia", 70.0),
+        ("Frango Frito", 35.0), ("Filezinho Sassame", 40.0),
+        ("Quibe", 40.0), ("Salada Repolho e Tomate", 25.0),
+    ]),
+    ("Bebidas", 0, [
+        ("Água Com Gás", 5.0), ("Água Sem Gás", 4.0),
+        ("Coca Cola Lata", 6.0), ("Coca Cola Zero Lata", 6.0),
+        ("Coca Cola 1Lt.", 10.0), ("Coca Cola 2Lt.", 15.0),
+        ("Energético Pequeno", 10.0), ("Energético Grande", 13.0),
+        ("Guaraná Lata", 5.0), ("Guaraná 1Lt.", 8.0),
+        ("H2oh Limoneto", 9.0), ("Sukita", 5.0),
+        ("Suco Uva", 8.0), ("Suco Pêssego", 8.0),
+        ("Suco Laranja", 12.0),
+    ]),
+    ("Long Neck 330ml", 0, [
+        ("Heineken Long Neck 330ml", 10.0),
+        ("Heineken Zero Long Neck 330ml", 10.0),
+        ("Corona Long Neck 330ml", 10.0),
+        ("Corona Zero Long Neck 330ml", 10.0),
+        ("Amstel Ultra Long Neck 330ml", 10.0),
+        ("Michelob Long Neck 330ml", 10.0),
+        ("Budweiser Long Neck 330ml", 10.0),
+    ]),
+    ("Cerveja 600ml", 0, [
+        ("Heineken 600ml", 15.0), ("Corona 600ml", 15.0),
+        ("Original 600ml", 12.0), ("Antarctica 600ml", 10.0),
+        ("Skol 600ml", 10.0), ("Amstel 600ml", 10.0),
+    ]),
+    ("Cerveja Lata", 0, [
+        ("Original Lata", 5.0), ("Antarctica Lata", 5.0),
+        ("Skol Lata", 5.0),
+    ]),
+    ("Outros", 0, [
+        ("Ice Cabaré", 10.0), ("Ice 51", 10.0),
+        ("Vinho (garrafa)", 40.0),
+    ]),
+]
+NOME_BAR_ZERO_GRAU = "Zero Grau Cervejaria"
+
+
+def importar_cardapio_zero_grau(conn):
+    """Cadastra/atualiza o cardapio Zero Grau sem apagar nada.
+
+    Idempotente: rodar de novo nao duplica — item ja existente (pelo
+    nome) tem preco/categoria/meia/ordem atualizados, preservando
+    estoque, custo, estoque minimo e controle de estoque. Produtos
+    criados manualmente fora do cardapio nao sao tocados. Nao faz
+    commit: quem chama decide (init_db ou a rota de importacao).
+    """
+    resumo = {"ok": True, "categorias_criadas": 0,
+              "categorias_atualizadas": 0, "itens_criados": 0,
+              "itens_atualizados": 0, "total_itens": 0,
+              "por_categoria": []}
+    for ordem_cat, (categoria, enviar_cozinha, itens) in enumerate(
+            CARDAPIO_ZERO_GRAU, start=1):
+        cat = conn.execute(
+            "SELECT * FROM categorias WHERE nome=? COLLATE NOCASE",
+            (categoria,)).fetchone()
+        if cat:
+            if cat["nome"] != categoria:
+                conn.execute(
+                    "UPDATE produtos SET categoria=?"
+                    " WHERE categoria=? COLLATE NOCASE",
+                    (categoria, cat["nome"]))
+            conn.execute(
+                "UPDATE categorias SET nome=?, enviar_cozinha=?, ordem=?"
+                " WHERE id=?",
+                (categoria, enviar_cozinha, ordem_cat, cat["id"]))
+            resumo["categorias_atualizadas"] += 1
+        else:
+            conn.execute(
+                "INSERT INTO categorias(nome,enviar_cozinha,ordem)"
+                " VALUES(?,?,?)", (categoria, enviar_cozinha, ordem_cat))
+            resumo["categorias_criadas"] += 1
+        permite_meia = 1 if categoria == "Porções" else 0
+        for ordem_item, (nome, preco) in enumerate(itens, start=1):
+            prod = conn.execute(
+                "SELECT * FROM produtos WHERE nome=? COLLATE NOCASE"
+                " ORDER BY id LIMIT 1", (nome,)).fetchone()
+            if prod:
+                conn.execute(
+                    "UPDATE produtos SET nome=?, preco=?, categoria=?,"
+                    " ativo=1, permite_meia=?, ordem=? WHERE id=?",
+                    (nome, preco, categoria, permite_meia, ordem_item,
+                     prod["id"]))
+                resumo["itens_atualizados"] += 1
+            else:
+                conn.execute(
+                    "INSERT INTO produtos(nome,preco,categoria,ativo,"
+                    "estoque,estoque_minimo,controla_estoque,custo,"
+                    "permite_meia,ordem) VALUES(?,?,?,1,0,0,1,0,?,?)",
+                    (nome, preco, categoria, permite_meia, ordem_item))
+                resumo["itens_criados"] += 1
+            resumo["total_itens"] += 1
+        resumo["por_categoria"].append(
+            {"categoria": categoria, "itens": len(itens),
+             "enviar_cozinha": bool(enviar_cozinha)})
+    # nome do bar: so define se ainda estiver o padrao/generico; nome
+    # personalizado para outro valor nao e sobrescrito
+    nome_atual = (config(conn).get("nome_bar") or "").strip()
+    if nome_atual in ("", "Meu Bar", "Gestão do Bar", "Gestao do Bar"):
+        conn.execute(
+            "INSERT INTO config(chave,valor) VALUES('nome_bar',?)"
+            " ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor",
+            (NOME_BAR_ZERO_GRAU,))
+        resumo["nome_bar"] = NOME_BAR_ZERO_GRAU
+        resumo["nome_bar_status"] = "definido"
+    elif nome_atual == NOME_BAR_ZERO_GRAU:
+        resumo["nome_bar"] = nome_atual
+        resumo["nome_bar_status"] = "ja_estava"
+    else:
+        resumo["nome_bar"] = nome_atual
+        resumo["nome_bar_status"] = "mantido"
+    return resumo
+
+
+def db():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def hash_senha(senha):
+    salt = secrets.token_hex(16)
+    h = hashlib.pbkdf2_hmac("sha256", senha.encode(), bytes.fromhex(salt), 200_000)
+    return f"{salt}${h.hex()}"
+
+
+def confere_senha(senha, guardado):
+    try:
+        salt, esperado = guardado.split("$", 1)
+        h = hashlib.pbkdf2_hmac("sha256", senha.encode(), bytes.fromhex(salt), 200_000)
+        return hmac.compare_digest(h.hex(), esperado)
+    except Exception:
+        return False
+
+
+# v14 (seguranca): hash dummy para o login gastar o mesmo tempo com
+# usuario inexistente (nao revelar quais logins existem pelo tempo)
+_HASH_DUMMY = hash_senha("usuario-inexistente")
+# trava de forca bruta: (ip, login) -> [falhas, bloqueado_ate]
+_tentativas_login = {}
+# deduplicacao de duplo clique: chave -> instante (lancar/pagamento)
+_recentes = {}
+SESSAO_DIAS = 30
+
+
+def _hash_token(token):
+    """No banco fica so o hash do token de sessao: quem le o bar.db
+    nao consegue reutilizar as sessoes abertas."""
+    return hashlib.sha256((token or "").encode()).hexdigest()
+
+
+def _txt(v, limite=200):
+    return str(v or "").strip()[:limite]
+
+
+def _num(v, minimo=None, maximo=None, campo="valor"):
+    """Numero validado; entrada invalida vira erro 400, nao derruba
+    a conexao. Aceita virgula decimal como a tela envia."""
+    try:
+        n = float(str(v).replace(",", ".")) if isinstance(v, str) else float(v)
+    except (TypeError, ValueError):
+        raise ValueError(f"{campo} invalido")
+    if n != n or n in (float("inf"), float("-inf")):
+        raise ValueError(f"{campo} invalido")
+    if minimo is not None and n < minimo:
+        raise ValueError(f"{campo} nao pode ser menor que {minimo:g}")
+    if maximo is not None and n > maximo:
+        raise ValueError(f"{campo} acima do limite permitido")
+    return n
+
+
+def _senha_valida(senha):
+    """Politica minima ao criar/trocar senha (senhas antigas continuam
+    valendo; a regra so vale para senha nova)."""
+    if not senha or len(str(senha)) < 6:
+        return "A senha precisa ter pelo menos 6 caracteres."
+    if str(senha).lower() in ("admin123", "123456", "senha123"):
+        return "Essa senha e muito conhecida. Escolha outra."
+    return None
+
+
+def _config_publica(conn, user):
+    """Garcom nao precisa do IP da impressora nem das configuracoes
+    internas: recebe so o que a tela dele usa."""
+    cfg = config(conn)
+    if user and user["perfil"] == "admin":
+        return cfg
+    return {k: cfg.get(k, "") for k in
+            ("nome_bar", "num_mesas", "num_mesas_delivery", "taxa_servico")}
+
+
+def _aviso_senha_padrao(user):
+    return bool(user and user["perfil"] == "admin"
+                and confere_senha("admin123", user["senha_hash"]))
+
+
+def _duplicado(chave, janela=2.0):
+    """True se a mesma acao chegou de novo em menos de `janela`s
+    (duplo clique/toque repetido nao duplica lancamento/pagamento)."""
+    agora_t = time.time()
+    for k in [k for k, t in _recentes.items() if agora_t - t > 60]:
+        del _recentes[k]
+    if chave in _recentes and agora_t - _recentes[chave] < janela:
+        return True
+    _recentes[chave] = agora_t
+    return False
+
+
+def _colunas(conn, tabela):
+    return {r["name"] for r in conn.execute(f"PRAGMA table_info({tabela})")}
+
+
+def _add_coluna(conn, tabela, coluna, definicao):
+    if coluna not in _colunas(conn, tabela):
+        conn.execute(f"ALTER TABLE {tabela} ADD COLUMN {coluna} {definicao}")
+
+
+def init_db():
+    """Cria tabelas e migra bancos da v1 sem apagar dados."""
+    with _lock, db() as conn:
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS produtos(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nome TEXT NOT NULL,
+            preco REAL NOT NULL DEFAULT 0,
+            categoria TEXT NOT NULL DEFAULT 'Geral',
+            ativo INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE IF NOT EXISTS categorias(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            enviar_cozinha INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE IF NOT EXISTS comandas(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            mesa INTEGER NOT NULL,
+            garcom TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'aberta',
+            abertura TEXT NOT NULL,
+            fechamento TEXT,
+            taxa_percent REAL NOT NULL DEFAULT 10,
+            desconto REAL NOT NULL DEFAULT 0,
+            forma_pagamento TEXT DEFAULT '',
+            total REAL NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS itens(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            comanda_id INTEGER NOT NULL REFERENCES comandas(id),
+            produto_id INTEGER,
+            nome TEXT NOT NULL,
+            preco REAL NOT NULL,
+            qtd INTEGER NOT NULL DEFAULT 1,
+            obs TEXT DEFAULT '',
+            enviado_cozinha INTEGER NOT NULL DEFAULT 0,
+            criado_em TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS mesas_juntadas(
+            mesa INTEGER PRIMARY KEY,
+            comanda_id INTEGER NOT NULL REFERENCES comandas(id)
+        );
+        CREATE TABLE IF NOT EXISTS pagamentos_parciais(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            comanda_id INTEGER NOT NULL REFERENCES comandas(id),
+            valor REAL NOT NULL,
+            forma_pagamento TEXT NOT NULL,
+            usuario TEXT DEFAULT '',
+            criado_em TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS usuarios(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nome TEXT NOT NULL,
+            login TEXT NOT NULL UNIQUE,
+            senha_hash TEXT NOT NULL,
+            perfil TEXT NOT NULL DEFAULT 'garcom',
+            ativo INTEGER NOT NULL DEFAULT 1,
+            criado_em TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sessoes(
+            token TEXT PRIMARY KEY,
+            usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+            criado_em TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS config(
+            chave TEXT PRIMARY KEY,
+            valor TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS estoque_mov(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            produto_id INTEGER,
+            nome TEXT NOT NULL,
+            tipo TEXT NOT NULL,
+            qtd REAL NOT NULL,
+            saldo_apos REAL NOT NULL,
+            obs TEXT DEFAULT '',
+            usuario TEXT DEFAULT '',
+            comanda_id INTEGER,
+            criado_em TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS caixa(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            abertura TEXT NOT NULL,
+            fechamento TEXT,
+            fundo REAL NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'aberto',
+            usuario_abertura TEXT DEFAULT '',
+            usuario_fechamento TEXT DEFAULT '',
+            total_vendas REAL NOT NULL DEFAULT 0,
+            esperado_dinheiro REAL NOT NULL DEFAULT 0,
+            contado REAL,
+            diferenca REAL,
+            obs TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS caixa_mov(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            caixa_id INTEGER NOT NULL REFERENCES caixa(id),
+            tipo TEXT NOT NULL,
+            valor REAL NOT NULL,
+            obs TEXT DEFAULT '',
+            usuario TEXT DEFAULT '',
+            criado_em TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS fornecedores(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nome TEXT NOT NULL,
+            telefone TEXT DEFAULT '',
+            obs TEXT DEFAULT '',
+            ativo INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE IF NOT EXISTS compras(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            fornecedor_id INTEGER,
+            produto_id INTEGER,
+            nome TEXT NOT NULL,
+            qtd REAL NOT NULL,
+            custo_unit REAL NOT NULL DEFAULT 0,
+            total REAL NOT NULL DEFAULT 0,
+            usuario TEXT DEFAULT '',
+            criado_em TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS bar_sessoes(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            abertura TEXT NOT NULL,
+            fechamento TEXT,
+            usuario_abertura TEXT DEFAULT '',
+            usuario_fechamento TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'aberto',
+            relatorio_json TEXT DEFAULT '',
+            relatorio_texto TEXT DEFAULT ''
+        );
+        """)
+        # --- migracao v1 -> v2 ---
+        _add_coluna(conn, "produtos", "estoque", "REAL NOT NULL DEFAULT 0")
+        _add_coluna(conn, "produtos", "estoque_minimo", "REAL NOT NULL DEFAULT 0")
+        _add_coluna(conn, "produtos", "controla_estoque", "INTEGER NOT NULL DEFAULT 1")
+        _add_coluna(conn, "produtos", "custo", "REAL NOT NULL DEFAULT 0")
+        # meia porcao: produtos existentes entram como "nao permite" (0)
+        _add_coluna(conn, "produtos", "permite_meia", "INTEGER NOT NULL DEFAULT 0")
+        # v17: ordem de exibicao (cardapio Zero Grau na ordem da foto);
+        # itens/categorias antigos ou manuais ficam no fim (999)
+        _add_coluna(conn, "produtos", "ordem", "INTEGER NOT NULL DEFAULT 999")
+        _add_coluna(conn, "categorias", "ordem", "INTEGER NOT NULL DEFAULT 999")
+        _add_coluna(conn, "itens", "meia", "INTEGER NOT NULL DEFAULT 0")
+        # v15: combinacao meia+meia num item so: segunda metade do item
+        # (produto_id/nome = primeira metade; produto2_id/nome2 = segunda)
+        _add_coluna(conn, "itens", "produto2_id", "INTEGER")
+        _add_coluna(conn, "itens", "nome2", "TEXT DEFAULT ''")
+        _add_coluna(conn, "comandas", "usuario_id", "INTEGER")
+        # v4 delivery: comandas antigas sao do salao
+        _add_coluna(conn, "comandas", "tipo", "TEXT NOT NULL DEFAULT 'salao'")
+        _add_coluna(conn, "comandas", "cliente_nome", "TEXT DEFAULT ''")
+        _add_coluna(conn, "comandas", "cliente_telefone", "TEXT DEFAULT ''")
+        _add_coluna(conn, "comandas", "entrega_obs", "TEXT DEFAULT ''")
+        # v7: registro da impressao da conferencia (pre-conta). A mesa so
+        # fecha com a conferencia impressa e atualizada (hash do conteudo).
+        _add_coluna(conn, "comandas", "conferencia_em", "TEXT")
+        _add_coluna(conn, "comandas", "conferencia_usuario", "TEXT DEFAULT ''")
+        _add_coluna(conn, "comandas", "conferencia_hash", "TEXT DEFAULT ''")
+        # v18: registro das atualizacoes feitas pelo atualizador
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS atualizacoes("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, quando TEXT, usuario TEXT,"
+            " de_versao TEXT, para_versao TEXT, backup TEXT, status TEXT)")
+        # v19: estado da auto-atualizacao (ultima verificacao, resultado,
+        # pendente) guardado como JSON na tabela config; a chave
+        # liga/desliga entra pelo CONFIG_PADRAO (INSERT OR IGNORE abaixo)
+        conn.execute(
+            "INSERT OR IGNORE INTO config(chave,valor)"
+            " VALUES('auto_atualizacao_estado','{}')")
+        # v8: relatorio de estoque guardado junto ao fechamento do bar
+        _add_coluna(conn, "bar_sessoes", "relatorio_estoque_json", "TEXT DEFAULT ''")
+        _add_coluna(conn, "bar_sessoes", "relatorio_estoque_texto", "TEXT DEFAULT ''")
+        # marco das movimentacoes na abertura: o relatorio de estoque do
+        # dia conta so o que movimentou depois de abrir o bar
+        _add_coluna(conn, "bar_sessoes", "estoque_mov_id_abertura", "INTEGER")
+        if "tipo" not in _colunas(conn, "mesas_juntadas"):
+            conn.executescript("""
+            CREATE TABLE mesas_juntadas_nova(
+                mesa INTEGER NOT NULL,
+                tipo TEXT NOT NULL DEFAULT 'salao',
+                comanda_id INTEGER NOT NULL REFERENCES comandas(id),
+                PRIMARY KEY (mesa, tipo)
+            );
+            INSERT INTO mesas_juntadas_nova(mesa, tipo, comanda_id)
+                SELECT mesa, 'salao', comanda_id FROM mesas_juntadas;
+            DROP TABLE mesas_juntadas;
+            ALTER TABLE mesas_juntadas_nova RENAME TO mesas_juntadas;
+            """)
+        # categorias existentes entram como "enviar para a cozinha" (padrao 1),
+        # para nao mudar o comportamento atual sem o admin configurar
+        _add_coluna(conn, "categorias", "enviar_cozinha", "INTEGER NOT NULL DEFAULT 1")
+        for chave, valor in CONFIG_PADRAO.items():
+            conn.execute("INSERT OR IGNORE INTO config(chave,valor) VALUES(?,?)",
+                         (chave, str(valor)))
+        if conn.execute("SELECT COUNT(*) c FROM produtos").fetchone()["c"] == 0:
+            # instalacao nova/banco vazio: ja nasce com o cardapio
+            # Zero Grau cadastrado (49 itens, 6 categorias). Em banco
+            # ja usado, o admin importa pelo botao na tela Produtos.
+            importar_cardapio_zero_grau(conn)
+        # --- migracao: categorias ja usadas nos produtos entram no cadastro ---
+        conn.execute("UPDATE produtos SET categoria='Geral'"
+                     " WHERE categoria IS NULL OR trim(categoria)=''")
+        for r in conn.execute("SELECT DISTINCT trim(categoria) AS nome FROM produtos"):
+            conn.execute("INSERT OR IGNORE INTO categorias(nome) VALUES(?)", (r["nome"],))
+        if conn.execute("SELECT COUNT(*) c FROM usuarios").fetchone()["c"] == 0:
+            conn.execute(
+                "INSERT INTO usuarios(nome,login,senha_hash,perfil,criado_em) VALUES(?,?,?,?,?)",
+                ("Administrador", "admin", hash_senha("admin123"), "admin", agora()))
+            print("Usuario admin criado: login 'admin', senha 'admin123' (troque na tela Usuarios).")
+        # v14: sessoes antigas guardavam o token puro; passa a guardar
+        # so o hash (token puro tem 43 caracteres, hash sha256 tem 64)
+        for r in conn.execute("SELECT token FROM sessoes").fetchall():
+            if len(r["token"]) != 64:
+                conn.execute("UPDATE sessoes SET token=? WHERE token=?",
+                             (_hash_token(r["token"]), r["token"]))
+        conn.commit()
+
+
+def config(conn):
+    cfg = dict(CONFIG_PADRAO)
+    for r in conn.execute("SELECT chave, valor FROM config"):
+        cfg[r["chave"]] = r["valor"]
+    return cfg
+
+
+def categorias_list(conn):
+    # v17: ordem do cardapio primeiro (Porcoes, Bebidas, Long Neck
+    # 330ml, Cerveja 600ml, Cerveja Lata, Outros); demais no fim
+    return [dict(r) for r in conn.execute(
+        "SELECT c.id, c.nome, c.enviar_cozinha, c.ordem,"
+        " (SELECT COUNT(*) FROM produtos p WHERE p.categoria=c.nome COLLATE NOCASE)"
+        " AS qtd_produtos FROM categorias c"
+        " ORDER BY c.ordem, c.nome COLLATE NOCASE")]
+
+
+# produtos na ordem do cardapio: categoria (ordem), item (ordem).
+# JOIN e ORDER BY separados: consulta com WHERE precisa do JOIN antes
+# do WHERE (v19 corrige a tela Estoque e o relatorio de estoque do
+# fechamento do bar, que quebravam com erro de SQL desde a v17).
+_JOIN_CATEGORIA = " LEFT JOIN categorias c ON c.nome=p.categoria COLLATE NOCASE"
+_ORDEM_PRODUTOS_SQL = (
+    " ORDER BY COALESCE(c.ordem,999), p.categoria COLLATE NOCASE,"
+    " p.ordem, p.nome COLLATE NOCASE, p.id")
+_ORDEM_PRODUTOS = _JOIN_CATEGORIA + _ORDEM_PRODUTOS_SQL
+
+
+def categoria_canonica(conn, nome):
+    """Nome como cadastrado, ou None se a categoria nao existe."""
+    nome = (nome or "").strip()
+    if not nome:
+        return None
+    r = conn.execute("SELECT nome FROM categorias WHERE nome=? COLLATE NOCASE",
+                     (nome,)).fetchone()
+    return r["nome"] if r else None
+
+
+def num_mesas(cfg):
+    try:
+        return max(1, min(500, int(float(cfg.get("num_mesas") or 50))))
+    except ValueError:
+        return 50
+
+
+def num_mesas_delivery(cfg):
+    try:
+        return max(0, min(200, int(float(cfg.get("num_mesas_delivery") or 10))))
+    except ValueError:
+        return 10
+
+
+def rotulo_mesa(mesa, tipo="salao"):
+    """1 -> '1' (salao); 1 delivery -> 'D1'."""
+    return f"D{mesa}" if tipo == "delivery" else str(mesa)
+
+
+def taxa_padrao(cfg):
+    try:
+        return max(0.0, float(str(cfg.get("taxa_servico") or 10).replace(",", ".")))
+    except ValueError:
+        return 10.0
+
+
+def backup_diario():
+    if not os.path.exists(DB_PATH):
+        return
+    pasta = os.path.join(os.path.dirname(DB_PATH), "backups")
+    destino = os.path.join(pasta, f"bar-{date.today().isoformat()}.db")
+    if os.path.exists(destino):
+        return
+    try:
+        os.makedirs(pasta, exist_ok=True)
+        shutil.copy2(DB_PATH, destino)
+        print(f"Backup do dia salvo em {destino}")
+    except OSError as e:
+        print(f"Aviso: nao consegui fazer o backup diario ({e})")
+
+
+# ------------------------------------------------------------------
+# v18: atualizador dentro do sistema (Configuracoes, so admin).
+# O admin escolhe o .zip da nova versao; o sistema valida o pacote,
+# faz backup (arquivos + bar.db) em backups/, troca so os arquivos
+# do programa (nunca o bar.db nem a pasta backups/) e reinicia.
+# Se algo falhar no meio, restaura os arquivos do backup.
+# ------------------------------------------------------------------
+ARQUIVOS_SISTEMA = ("app.py", "index.html", "README.md", "iniciar-bar.bat")
+ARQUIVOS_OBRIGATORIOS = ("app.py", "index.html", "README.md")
+LIMITE_ZIP = 10 * 1024 * 1024          # tamanho do .zip enviado
+LIMITE_ARQUIVO = 2 * 1024 * 1024       # cada arquivo descompactado
+LIMITE_TOTAL = 5 * 1024 * 1024         # soma descompactada
+
+
+def _versao_tuple(v):
+    try:
+        return tuple(int(p) for p in str(v).split("."))
+    except ValueError:
+        return (0,)
+
+
+def _validar_pacote(dados):
+    """Valida o .zip de atualizacao e devolve {versao, arquivos}.
+    Levanta ValueError com mensagem clara se nao for um pacote valido
+    do sistema. So aceita os arquivos conhecidos, na raiz do zip (ou
+    dentro de uma unica pasta), sem caminho malicioso nem executavel
+    solto; bar.db no pacote e recusado (o banco nunca e substituido)."""
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(dados))
+    except Exception:
+        raise ValueError("O arquivo escolhido nao e um .zip valido. "
+                         "Escolha o pacote da nova versao (ex.: bar-comandas-v19.zip).")
+    infos = [i for i in zf.infolist() if not i.is_dir()]
+    if not infos:
+        raise ValueError("O .zip esta vazio; nao e um pacote do sistema.")
+    nomes = []
+    for info in infos:
+        nome = info.filename.replace("\\", "/")
+        partes = nome.split("/")
+        if (nome.startswith("/") or re.match(r"^[A-Za-z]:", nome)
+                or ".." in partes or "" in partes[:-1]):
+            raise ValueError("O pacote tem caminho invalido e foi recusado por seguranca.")
+        # link simbolico dentro do zip: recusar
+        if (info.external_attr >> 16) & 0o170000 == 0o120000:
+            raise ValueError("O pacote tem link simbolico e foi recusado por seguranca.")
+        nomes.append(nome)
+    # aceita arquivos na raiz ou dentro de uma unica pasta do zip
+    prefixo = ""
+    if "app.py" not in nomes:
+        pastas = {n.split("/")[0] for n in nomes if "/" in n}
+        if len(pastas) == 1 and f"{pastas.pop()}/app.py" in nomes:
+            prefixo = nomes[0].split("/")[0] + "/"
+    arquivos = {}
+    total = 0
+    for info, nome in zip(infos, nomes):
+        rel = nome[len(prefixo):] if prefixo and nome.startswith(prefixo) else nome
+        if "/" in rel or rel not in ARQUIVOS_SISTEMA:
+            raise ValueError(
+                f"O pacote contem um arquivo inesperado ({rel}) e foi recusado. "
+                "Use o .zip oficial da nova versao, sem arquivos extras.")
+        if rel in arquivos:
+            raise ValueError("O pacote tem arquivo duplicado e foi recusado.")
+        if info.file_size > LIMITE_ARQUIVO:
+            raise ValueError(f"O arquivo {rel} do pacote e grande demais; pacote recusado.")
+        total += info.file_size
+        if total > LIMITE_TOTAL:
+            raise ValueError("O pacote descompactado e grande demais; pacote recusado.")
+        arquivos[rel] = zf.read(info)
+    return {"versao": _validar_arquivos_sistema(arquivos),
+            "arquivos": arquivos}
+
+
+def _validar_arquivos_sistema(arquivos):
+    """Mesmas regras do validador v18, para o .zip e para os arquivos
+    baixados pelo manifesto v19: app.py compila, declara VERSAO, e o
+    README cita a mesma versao maior. Devolve a versao do app.py."""
+    faltando = [a for a in ARQUIVOS_OBRIGATORIOS if a not in arquivos]
+    if faltando:
+        raise ValueError("O pacote nao parece ser do sistema do bar "
+                         f"(falta {', '.join(faltando)}). Escolha o .zip da nova versao.")
+    try:
+        app_txt = arquivos["app.py"].decode("utf-8")
+        index_txt = arquivos["index.html"].decode("utf-8")
+        readme_txt = arquivos["README.md"].decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("O pacote tem arquivo ilegivel e foi recusado.")
+    m = re.search(r'^VERSAO\s*=\s*"(\d+(?:\.\d+)*)"', app_txt, re.M)
+    if not m or "Sistema de gestao de bar" not in app_txt:
+        raise ValueError("O pacote nao parece ser do sistema do bar; atualizacao recusada.")
+    versao = m.group(1)
+    try:
+        compile(app_txt, "app.py", "exec")  # nao instala codigo quebrado
+    except SyntaxError:
+        raise ValueError("O app.py do pacote esta com erro e nao pode ser instalado.")
+    if "<html" not in index_txt.lower() or "Sistema de Gestão do Bar" not in readme_txt:
+        raise ValueError("O pacote nao parece ser do sistema do bar; atualizacao recusada.")
+    if f"v{versao.split('.')[0]}" not in readme_txt:
+        raise ValueError("A versao do README nao confere com a do sistema; pacote recusado.")
+    return versao
+
+
+def _backup_pre_atualizacao(conn, rotulo=""):
+    """Copia arquivos atuais + bar.db para backups/atualizacao-<data>-v<atual>.
+    Devolve (nome_da_pasta, caminho). O bar.db e copiado pela API de
+    backup do SQLite (copia consistente mesmo com o sistema rodando)."""
+    pasta_backups = os.path.join(BASE_DIR, "backups")
+    os.makedirs(pasta_backups, exist_ok=True)
+    carimbo = datetime.now().strftime("%Y%m%d-%H%M%S")
+    nome = f"atualizacao-{carimbo}-v{VERSAO}" + (f"-{rotulo}" if rotulo else "")
+    destino = os.path.join(pasta_backups, nome)
+    sufixo = 2
+    while os.path.exists(destino):
+        destino = os.path.join(pasta_backups, f"{nome}-{sufixo}")
+        sufixo += 1
+    os.makedirs(destino)
+    for arq in ARQUIVOS_SISTEMA:
+        origem = os.path.join(BASE_DIR, arq)
+        if os.path.exists(origem):
+            shutil.copy2(origem, os.path.join(destino, arq))
+    if os.path.exists(DB_PATH):
+        dest_conn = sqlite3.connect(os.path.join(destino, "bar.db"))
+        try:
+            conn.backup(dest_conn)
+        finally:
+            dest_conn.close()
+    with open(os.path.join(destino, "info.json"), "w", encoding="utf-8") as f:
+        json.dump({"versao": VERSAO, "quando": agora(), "rotulo": rotulo}, f,
+                  ensure_ascii=False)
+    return os.path.basename(destino), destino
+
+
+def _aplicar_arquivos(arquivos, backup_caminho):
+    """Troca os arquivos do programa (nunca bar.db/backups). Se falhar
+    no meio, restaura os arquivos do backup e levanta o erro."""
+    temporarios = []
+    try:
+        for nome, conteudo in arquivos.items():
+            if nome not in ARQUIVOS_SISTEMA:
+                continue
+            tmp = os.path.join(BASE_DIR, f".{nome}.novo-{secrets.token_hex(4)}")
+            with open(tmp, "wb") as f:
+                f.write(conteudo)
+            temporarios.append((tmp, os.path.join(BASE_DIR, nome)))
+        for tmp, destino in temporarios:
+            os.replace(tmp, destino)
+    except Exception:
+        for tmp, _ in temporarios:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        # volta os arquivos do backup: nunca deixar o sistema quebrado
+        for nome in ARQUIVOS_SISTEMA:
+            origem = os.path.join(backup_caminho, nome)
+            if os.path.exists(origem):
+                try:
+                    shutil.copy2(origem, os.path.join(BASE_DIR, nome))
+                except OSError:
+                    pass
+        raise
+
+
+def _registrar_atualizacao(conn, usuario, de_versao, para_versao, backup, status):
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS atualizacoes("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, quando TEXT, usuario TEXT,"
+        " de_versao TEXT, para_versao TEXT, backup TEXT, status TEXT)")
+    conn.execute(
+        "INSERT INTO atualizacoes(quando,usuario,de_versao,para_versao,backup,status)"
+        " VALUES(?,?,?,?,?,?)",
+        (agora(), usuario, de_versao, para_versao, backup, status))
+    conn.commit()
+
+
+def _listar_backups_atualizacao():
+    pasta = os.path.join(BASE_DIR, "backups")
+    lista = []
+    if os.path.isdir(pasta):
+        for nome in sorted(os.listdir(pasta), reverse=True):
+            caminho = os.path.join(pasta, nome)
+            if not (nome.startswith("atualizacao-") and os.path.isdir(caminho)):
+                continue
+            info = {}
+            try:
+                with open(os.path.join(caminho, "info.json"), encoding="utf-8") as f:
+                    info = json.load(f)
+            except Exception:
+                pass
+            lista.append({"nome": nome, "versao": info.get("versao", ""),
+                          "quando": info.get("quando", "")})
+    return lista[:10]
+
+
+def _reiniciar_sistema():
+    """Relanca o processo com o codigo novo (Windows e Linux). A tela
+    aguarda e recarrega sozinha. BAR_SEM_REINICIO=1 desliga (testes)."""
+    if os.environ.get("BAR_SEM_REINICIO"):
+        return False
+
+    def _relancar():
+        time.sleep(1.0)
+        try:
+            sys.stdout.flush()
+        except Exception:
+            pass
+        os.execv(sys.executable,
+                 [sys.executable, os.path.join(BASE_DIR, "app.py")] + sys.argv[1:])
+
+    threading.Thread(target=_relancar, daemon=True).start()
+    return True
+
+
+# ------------------------------------------------------------------
+# v19: auto-atualizacao via GitHub (arquivos individuais + manifesto).
+# O sistema baixa atualizacao.json do repositorio publico, valida
+# estrutura, dominio e sha256 de cada arquivo, e so aplica com o bar
+# FECHADO ou sem mesas/comandas abertas; com mesas abertas, baixa e
+# valida, guarda como pendente e aplica ao fechar o bar (ou na
+# proxima inicializacao sem mesas abertas). Qualquer falha: nada e
+# trocado, o erro fica registrado para o admin em Configuracoes e a
+# proxima verificacao tenta de novo. Nunca trava o bar: a rede roda
+# fora do lock principal e em thread de fundo.
+# ------------------------------------------------------------------
+URL_MANIFESTO_PADRAO = ("https://raw.githubusercontent.com/"
+                       "Hakanter/bar-comandas/main/atualizacao.json")
+PREFIXO_ARQUIVOS_PERMITIDO = ("https://raw.githubusercontent.com/"
+                              "Hakanter/bar-comandas/")
+TIMEOUT_ATUALIZACAO = 10               # segundos por download
+INTERVALO_VERIFICACAO_AUTO = 6 * 60 * 60   # a cada 6 horas
+LIMITE_MANIFESTO = 64 * 1024
+_auto_lock = threading.Lock()          # uma verificacao por vez
+
+
+def _url_manifesto():
+    # BAR_ATUALIZACAO_URL: sobrescrita so para teste/suporte. Sem ela,
+    # vale sempre o endereco oficial fixo acima.
+    return os.environ.get("BAR_ATUALIZACAO_URL", "").strip() or URL_MANIFESTO_PADRAO
+
+
+def _comparar_versoes(a, b):
+    """-1/0/1 comparando versoes numericas ("19" == "19.0")."""
+    ta, tb = _versao_tuple(a), _versao_tuple(b)
+    n = max(len(ta), len(tb))
+    ta += (0,) * (n - len(ta))
+    tb += (0,) * (n - len(tb))
+    return (ta > tb) - (ta < tb)
+
+
+def _auto_ligada(conn):
+    return str(config(conn).get("atualizacao_automatica", "1")) != "0"
+
+
+_ESTADO_AUTO_PADRAO = {
+    "ultima_verificacao": "", "resultado": "", "erro": "",
+    "versao_disponivel": "", "notas": "", "pendente_versao": "",
+    "aplicada_versao": "", "aplicada_em": "",
+}
+
+
+def _auto_estado(conn):
+    estado = dict(_ESTADO_AUTO_PADRAO)
+    try:
+        bruto = config(conn).get("auto_atualizacao_estado") or "{}"
+        guardado = json.loads(bruto)
+        if isinstance(guardado, dict):
+            for chave in estado:
+                if isinstance(guardado.get(chave), str):
+                    estado[chave] = guardado[chave]
+    except (ValueError, TypeError):
+        pass
+    return estado
+
+
+def _salvar_auto_estado(conn, **mudancas):
+    estado = _auto_estado(conn)
+    for chave, valor in mudancas.items():
+        if chave in estado:
+            estado[chave] = str(valor or "")
+    conn.execute(
+        "INSERT INTO config(chave,valor) VALUES('auto_atualizacao_estado',?)"
+        " ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor",
+        (json.dumps(estado, ensure_ascii=False),))
+    conn.commit()
+    return estado
+
+
+def _auto_publico(conn):
+    """Estado da auto-atualizacao para a tela do admin (so admin)."""
+    return {"ligada": _auto_ligada(conn), "versao_atual": VERSAO,
+            "fonte": _url_manifesto(), **_auto_estado(conn)}
+
+
+def _aviso_atualizacao_admin(conn, user):
+    """Aviso visual para o admin: pendente aguardando fechar o bar, ou
+    aplicada recentemente. Garcom nunca recebe (nem erro de rede)."""
+    if not user or user["perfil"] != "admin":
+        return None
+    estado = _auto_estado(conn)
+    pendente = estado["pendente_versao"]
+    if pendente and _comparar_versoes(pendente, VERSAO) > 0:
+        return {"tipo": "pendente", "versao": pendente,
+                "notas": estado["notas"]}
+    if estado["aplicada_versao"] == VERSAO and estado["aplicada_em"]:
+        try:
+            quando = datetime.strptime(estado["aplicada_em"],
+                                       "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            quando = None
+        if quando and datetime.now() - quando <= timedelta(days=7):
+            return {"tipo": "aplicada", "versao": VERSAO,
+                    "quando": estado["aplicada_em"],
+                    "notas": estado["notas"]}
+    return None
+
+
+def _url_arquivo_permitida(url, nome):
+    """Producao: so https em raw.githubusercontent.com/Hakanter/
+    bar-comandas/, com o nome do arquivo no fim do caminho. Com
+    BAR_ATUALIZACAO_URL (teste/suporte), so a mesma origem e a mesma
+    pasta do manifesto sobrescrito."""
+    if not isinstance(url, str) or len(url) > 500:
+        return False
+    p = urlparse(url)
+    if p.username or p.password or p.fragment or p.query:
+        return False
+    if p.path.rsplit("/", 1)[-1] != nome:
+        return False
+    sobrescrita = os.environ.get("BAR_ATUALIZACAO_URL", "").strip()
+    if not sobrescrita:
+        return (p.scheme == "https"
+                and p.netloc == "raw.githubusercontent.com"
+                and url.startswith(PREFIXO_ARQUIVOS_PERMITIDO))
+    m = urlparse(sobrescrita)
+    pasta = m.path.rsplit("/", 1)[0] + "/"
+    return (p.scheme == m.scheme and p.netloc == m.netloc
+            and p.path.startswith(pasta))
+
+
+def _url_manifesto_permitida(url):
+    if not isinstance(url, str) or len(url) > 500:
+        return False
+    p = urlparse(url)
+    if p.username or p.password or p.fragment or p.query:
+        return False
+    if p.path.rsplit("/", 1)[-1] != "atualizacao.json":
+        return False
+    sobrescrita = os.environ.get("BAR_ATUALIZACAO_URL", "").strip()
+    if not sobrescrita:
+        return (p.scheme == "https"
+                and p.netloc == "raw.githubusercontent.com"
+                and url.startswith(PREFIXO_ARQUIVOS_PERMITIDO))
+    m = urlparse(sobrescrita)
+    pasta = m.path.rsplit("/", 1)[0] + "/"
+    return (p.scheme == m.scheme and p.netloc == m.netloc
+            and p.path.startswith(pasta))
+
+
+class _RedirecionamentoSeguro(urllib.request.HTTPRedirectHandler):
+    """Redirecionamento so para endereco tambem permitido: um 302 para
+    fora do repositorio oficial e recusado, nao seguido."""
+
+    def __init__(self, validar):
+        super().__init__()
+        self._validar = validar
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not self._validar(newurl):
+            raise ValueError("O servidor de atualizacao tentou "
+                             "redirecionar para um endereco nao "
+                             "permitido; atualizacao recusada.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _baixar_atualizacao(url, limite, validar):
+    if not validar(url):
+        raise ValueError("Endereco de atualizacao nao permitido; "
+                         "atualizacao recusada.")
+    pedido = urllib.request.Request(url, headers={
+        "User-Agent": f"bar-comandas/{VERSAO} (auto-atualizacao)",
+        "Accept": "application/json, text/plain, */*",
+    })
+    abridor = urllib.request.build_opener(
+        _RedirecionamentoSeguro(validar),
+        urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+    with abridor.open(pedido, timeout=TIMEOUT_ATUALIZACAO) as resp:
+        if not validar(resp.geturl()):
+            raise ValueError("Endereco final de atualizacao nao "
+                             "permitido; atualizacao recusada.")
+        dados = resp.read(limite + 1)
+    if len(dados) > limite:
+        raise ValueError("Arquivo de atualizacao grande demais; "
+                         "atualizacao recusada.")
+    return dados
+
+
+def _validar_manifesto(dados):
+    """Estrutura estrita: versao numerica, notas opcionais e exatamente
+    os 4 arquivos do programa, cada um com URL permitida e sha256."""
+    try:
+        manifesto = json.loads(dados.decode("utf-8"))
+    except Exception:
+        raise ValueError("O manifesto de atualizacao veio invalido; "
+                         "nada foi alterado.")
+    if not isinstance(manifesto, dict):
+        raise ValueError("O manifesto de atualizacao veio invalido; "
+                         "nada foi alterado.")
+    versao = manifesto.get("versao")
+    if not isinstance(versao, str) or not re.fullmatch(
+            r"\d+(\.\d+){0,3}", versao):
+        raise ValueError("O manifesto de atualizacao nao declara uma "
+                         "versao valida; nada foi alterado.")
+    notas = manifesto.get("notas", "")
+    if not isinstance(notas, str):
+        raise ValueError("O manifesto de atualizacao veio invalido; "
+                         "nada foi alterado.")
+    lista = manifesto.get("arquivos")
+    if not isinstance(lista, list) or len(lista) != len(ARQUIVOS_SISTEMA):
+        raise ValueError("O manifesto de atualizacao nao lista os "
+                         "arquivos esperados; nada foi alterado.")
+    itens = {}
+    for item in lista:
+        if not isinstance(item, dict):
+            raise ValueError("O manifesto de atualizacao veio invalido; "
+                             "nada foi alterado.")
+        nome = item.get("nome")
+        url = item.get("url")
+        sha = item.get("sha256")
+        if nome not in ARQUIVOS_SISTEMA or nome in itens:
+            raise ValueError("O manifesto de atualizacao lista um "
+                             "arquivo inesperado; nada foi alterado.")
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+            raise ValueError(f"O manifesto nao traz a assinatura "
+                             f"(sha256) valida de {nome}; nada foi alterado.")
+        if not _url_arquivo_permitida(url, nome):
+            raise ValueError(f"O endereco do arquivo {nome} esta fora "
+                             "do repositorio oficial; atualizacao recusada.")
+        itens[nome] = {"url": url, "sha256": sha}
+    if set(itens) != set(ARQUIVOS_SISTEMA):
+        raise ValueError("O manifesto de atualizacao nao lista os "
+                         "arquivos esperados; nada foi alterado.")
+    return {"versao": versao, "notas": notas.strip()[:2000],
+            "arquivos": itens}
+
+
+def _pasta_pendente():
+    # fica dentro de backups/ (preservada nas atualizacoes, fora do zip)
+    return os.path.join(BASE_DIR, "backups", "pendente-automatica")
+
+
+def _guardar_pendente(arquivos, manifesto):
+    """Guarda os arquivos ja validados para aplicar ao fechar o bar ou
+    na proxima inicializacao, mesmo se a internet cair depois."""
+    pasta = _pasta_pendente()
+    os.makedirs(os.path.dirname(pasta), exist_ok=True)
+    temporaria = f"{pasta}.tmp-{secrets.token_hex(4)}"
+    os.makedirs(temporaria)
+    try:
+        for nome, conteudo in arquivos.items():
+            with open(os.path.join(temporaria, nome), "wb") as f:
+                f.write(conteudo)
+        with open(os.path.join(temporaria, "manifesto.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump({
+                "versao": manifesto["versao"],
+                "notas": manifesto.get("notas", ""),
+                "quando": agora(),
+                "sha256": {nome: hashlib.sha256(conteudo).hexdigest()
+                           for nome, conteudo in arquivos.items()},
+            }, f, ensure_ascii=False)
+        if os.path.isdir(pasta):
+            shutil.rmtree(pasta)
+        os.rename(temporaria, pasta)
+    except Exception:
+        shutil.rmtree(temporaria, ignore_errors=True)
+        raise
+
+
+def _limpar_pendente():
+    shutil.rmtree(_pasta_pendente(), ignore_errors=True)
+
+
+def _ler_pendente():
+    """(pendente, erro): revalida assinatura e conteudo do que ficou
+    guardado; pendente danificada e descartada, nunca aplicada."""
+    pasta = _pasta_pendente()
+    if not os.path.isdir(pasta):
+        return None, ""
+    try:
+        with open(os.path.join(pasta, "manifesto.json"),
+                  encoding="utf-8") as f:
+            guardado = json.load(f)
+        versao = guardado["versao"]
+        if not re.fullmatch(r"\d+(\.\d+){0,3}", str(versao)):
+            raise ValueError("versao pendente invalida")
+        arquivos = {}
+        total = 0
+        for nome in ARQUIVOS_SISTEMA:
+            with open(os.path.join(pasta, nome), "rb") as f:
+                conteudo = f.read(LIMITE_ARQUIVO + 1)
+            if len(conteudo) > LIMITE_ARQUIVO:
+                raise ValueError("arquivo pendente grande demais")
+            total += len(conteudo)
+            esperado = (guardado.get("sha256") or {}).get(nome, "")
+            if not hmac.compare_digest(
+                    hashlib.sha256(conteudo).hexdigest(), str(esperado)):
+                raise ValueError("assinatura da pendente nao confere")
+            arquivos[nome] = conteudo
+        if total > LIMITE_TOTAL:
+            raise ValueError("pendente grande demais")
+        if _validar_arquivos_sistema(arquivos) != versao:
+            raise ValueError("versao da pendente nao confere")
+        return {"versao": versao,
+                "notas": str(guardado.get("notas") or "")[:2000],
+                "arquivos": arquivos}, ""
+    except Exception:
+        _limpar_pendente()
+        return None, "A atualizacao pendente guardada estava danificada e foi descartada."
+
+
+def _seguro_para_auto(conn):
+    """Regra de seguranca: so aplica com o bar FECHADO ou sem mesas/
+    comandas abertas. Nunca no meio da operacao."""
+    if not bar_sessao_atual(conn):
+        return True, "bar fechado"
+    abertas = conn.execute(
+        "SELECT COUNT(*) c FROM comandas WHERE status='aberta'"
+    ).fetchone()["c"]
+    if abertas == 0:
+        return True, "sem mesas abertas"
+    return False, f"{abertas} mesa(s)/comanda(s) aberta(s)"
+
+
+def _aplicar_auto(conn, arquivos, versao, notas=""):
+    """Backup (mecanismo v18) + troca so dos arquivos do programa +
+    registro como usuario "automatico". Pressupoe o lock principal
+    segurado por quem chama. Se falhar no meio, _aplicar_arquivos
+    restaura o backup e o erro sobe."""
+    backup_nome, backup_caminho = _backup_pre_atualizacao(conn, rotulo="auto")
+    try:
+        _aplicar_arquivos(arquivos, backup_caminho)
+    except Exception:
+        _registrar_atualizacao(conn, "automático", VERSAO, versao,
+                               backup_nome, "falhou")
+        raise
+    _registrar_atualizacao(conn, "automático", VERSAO, versao,
+                           backup_nome, "ok")
+    _limpar_pendente()
+    _salvar_auto_estado(
+        conn, ultima_verificacao=agora(), erro="", pendente_versao="",
+        versao_disponivel="", notas=notas, aplicada_versao=versao,
+        aplicada_em=agora(),
+        resultado=(f"Atualização v{versao.split('.')[0]} aplicada "
+                   "automaticamente; o sistema reinicia sozinho."))
+    return backup_nome
+
+
+def _resultado_auto(status, mensagem, versao_disponivel="",
+                    reiniciando=False, backup=""):
+    return {"ok": status != "erro", "status": status,
+            "mensagem": mensagem, "versao_atual": VERSAO,
+            "versao_disponivel": versao_disponivel,
+            "reiniciando": reiniciando, "backup": backup}
+
+
+def _erro_rede(e):
+    if isinstance(e, ValueError):
+        return str(e)
+    return ("Não consegui acessar o servidor de atualização "
+            "(sem internet ou servidor fora do ar). "
+            "Tento de novo no próximo ciclo.")
+
+
+def verificar_atualizacao_auto(origem="manual"):
+    """Um ciclo completo: manifesto -> valida -> baixa -> aplica se
+    seguro, senao deixa pendente. Nunca levanta excecao para quem
+    chama (thread de fundo, botao do admin ou fechamento do bar)."""
+    if not _auto_lock.acquire(blocking=False):
+        return _resultado_auto(
+            "em_andamento",
+            "Uma verificação de atualização já está em andamento.")
+    try:
+        return _verificar_auto(origem)
+    except Exception:
+        # ultima linha de defesa: auto-atualizacao nunca derruba o bar
+        try:
+            with _lock, db() as conn:
+                _salvar_auto_estado(
+                    conn, ultima_verificacao=agora(),
+                    erro="Erro inesperado na verificação automática; "
+                         "nada foi alterado.",
+                    resultado="A verificação automática falhou; "
+                              "tento de novo no próximo ciclo.")
+        except Exception:
+            pass
+        return _resultado_auto(
+            "erro", "A verificação automática falhou; nada foi alterado.")
+    finally:
+        _auto_lock.release()
+
+
+def _verificar_auto(origem):
+    with _lock, db() as conn:
+        if not _auto_ligada(conn):
+            return _resultado_auto(
+                "desligada",
+                "Atualização automática desligada. Ligue a chave em "
+                "Configurações para verificar e aplicar sozinho.")
+    # rede fora do lock principal: o bar continua operando
+    try:
+        manifesto = _validar_manifesto(_baixar_atualizacao(
+            _url_manifesto(), LIMITE_MANIFESTO, _url_manifesto_permitida))
+    except Exception as e:
+        erro = _erro_rede(e)
+        # sem rede, uma pendente ja baixada/validada ainda pode entrar
+        # se for seguro (ex.: reiniciou sem internet com o bar fechado)
+        pendente, _ = _ler_pendente()
+        if pendente and _comparar_versoes(pendente["versao"], VERSAO) > 0:
+            with _lock, db() as conn:
+                if _auto_ligada(conn):
+                    seguro, motivo = _seguro_para_auto(conn)
+                    if seguro:
+                        try:
+                            backup = _aplicar_auto(
+                                conn, pendente["arquivos"],
+                                pendente["versao"], pendente["notas"])
+                        except Exception:
+                            _salvar_auto_estado(
+                                conn, ultima_verificacao=agora(), erro=erro,
+                                pendente_versao=pendente["versao"],
+                                resultado="A atualização pendente falhou "
+                                          "ao aplicar; os arquivos "
+                                          "anteriores foram restaurados.")
+                            return _resultado_auto(
+                                "erro",
+                                "A atualização pendente falhou ao aplicar; "
+                                "os arquivos anteriores foram restaurados.",
+                                pendente["versao"])
+                        reiniciando = _reiniciar_sistema()
+                        return _resultado_auto(
+                            "aplicada",
+                            f"Atualização v{pendente['versao'].split('.')[0]} "
+                            "que estava pendente foi aplicada; o sistema "
+                            "reinicia sozinho.",
+                            pendente["versao"], reiniciando, backup)
+                    _salvar_auto_estado(
+                        conn, ultima_verificacao=agora(), erro=erro,
+                        pendente_versao=pendente["versao"],
+                        versao_disponivel=pendente["versao"],
+                        notas=pendente["notas"],
+                        resultado=(f"Atualização v{pendente['versao'].split('.')[0]} "
+                                   f"pendente ({motivo}); será aplicada "
+                                   "automaticamente ao fechar o bar."))
+                    return _resultado_auto(
+                        "pendente",
+                        f"Atualização v{pendente['versao'].split('.')[0]} "
+                        "pendente: será aplicada automaticamente ao "
+                        "fechar o bar.",
+                        pendente["versao"])
+        with _lock, db() as conn:
+            _salvar_auto_estado(
+                conn, ultima_verificacao=agora(), erro=erro,
+                resultado="Não consegui verificar atualizações agora; "
+                          "tento de novo no próximo ciclo.")
+        return _resultado_auto("erro", erro)
+    versao = manifesto["versao"]
+    notas = manifesto["notas"]
+    if _comparar_versoes(versao, VERSAO) <= 0:
+        _limpar_pendente()
+        if _comparar_versoes(versao, VERSAO) == 0:
+            mensagem = (f"Você já está na versão mais recente "
+                        f"(v{VERSAO.split('.')[0]}).")
+        else:
+            mensagem = (f"O servidor oferece a v{versao.split('.')[0]}, "
+                        f"mais antiga que a instalada "
+                        f"(v{VERSAO.split('.')[0]}); nada a fazer.")
+        with _lock, db() as conn:
+            _salvar_auto_estado(
+                conn, ultima_verificacao=agora(), erro="",
+                versao_disponivel="", pendente_versao="", notas="",
+                resultado=mensagem)
+        return _resultado_auto("sem_atualizacao", mensagem, versao)
+    # versao mais nova: reaproveita a pendente se for a mesma, senao baixa
+    pendente, _ = _ler_pendente()
+    if pendente and pendente["versao"] == versao:
+        arquivos = pendente["arquivos"]
+    else:
+        try:
+            arquivos = {}
+            total = 0
+            for nome in ARQUIVOS_SISTEMA:
+                item = manifesto["arquivos"][nome]
+                conteudo = _baixar_atualizacao(
+                    item["url"], LIMITE_ARQUIVO,
+                    lambda u, n=nome: _url_arquivo_permitida(u, n))
+                if not hmac.compare_digest(
+                        hashlib.sha256(conteudo).hexdigest(), item["sha256"]):
+                    raise ValueError(
+                        f"A assinatura (sha256) de {nome} não confere; "
+                        "atualização recusada, nada foi alterado.")
+                total += len(conteudo)
+                if total > LIMITE_TOTAL:
+                    raise ValueError("A atualização é grande demais; "
+                                     "nada foi alterado.")
+                arquivos[nome] = conteudo
+            if _validar_arquivos_sistema(arquivos) != versao:
+                raise ValueError(
+                    "A versão do app.py baixado não confere com o "
+                    "manifesto; atualização recusada, nada foi alterado.")
+            _guardar_pendente(arquivos, manifesto)
+        except Exception as e:
+            erro = _erro_rede(e)
+            with _lock, db() as conn:
+                _salvar_auto_estado(
+                    conn, ultima_verificacao=agora(), erro=erro,
+                    versao_disponivel=versao, notas=notas,
+                    pendente_versao=(pendente["versao"] if pendente
+                                     and _comparar_versoes(
+                                         pendente["versao"], VERSAO) > 0
+                                     else ""),
+                    resultado=(f"Há uma atualização v{versao.split('.')[0]}, "
+                               "mas ela não passou na validação/download; "
+                               "nada foi alterado. Tento de novo no "
+                               "próximo ciclo."))
+            return _resultado_auto("erro", erro, versao)
+    with _lock, db() as conn:
+        if not _auto_ligada(conn):
+            _salvar_auto_estado(
+                conn, ultima_verificacao=agora(), erro="",
+                versao_disponivel=versao, notas=notas,
+                pendente_versao=versao,
+                resultado=(f"Atualização v{versao.split('.')[0]} baixada, "
+                           "mas a atualização automática foi desligada; "
+                           "nada foi aplicado."))
+            return _resultado_auto(
+                "desligada",
+                "Atualização automática desligada; nada foi aplicado.",
+                versao)
+        seguro, motivo = _seguro_para_auto(conn)
+        if not seguro:
+            _salvar_auto_estado(
+                conn, ultima_verificacao=agora(), erro="",
+                versao_disponivel=versao, notas=notas,
+                pendente_versao=versao,
+                resultado=(f"Atualização v{versao.split('.')[0]} baixada e "
+                           f"validada; aguardando fechar o bar ({motivo}). "
+                           "Será aplicada automaticamente ao fechar."))
+            return _resultado_auto(
+                "pendente",
+                f"Atualização v{versao.split('.')[0]} baixada e validada. "
+                "Como há mesas abertas, ela será aplicada "
+                "automaticamente ao fechar o bar.",
+                versao)
+        try:
+            backup = _aplicar_auto(conn, arquivos, versao, notas)
+        except Exception:
+            _salvar_auto_estado(
+                conn, ultima_verificacao=agora(),
+                erro="A atualização falhou ao aplicar; os arquivos "
+                     "anteriores foram restaurados do backup.",
+                versao_disponivel=versao, notas=notas,
+                pendente_versao=versao,
+                resultado="A atualização falhou ao aplicar; o sistema "
+                          "continua na versão atual.")
+            return _resultado_auto(
+                "erro",
+                "A atualização falhou ao aplicar; os arquivos "
+                "anteriores foram restaurados do backup.",
+                versao)
+    reiniciando = _reiniciar_sistema()
+    return _resultado_auto(
+        "aplicada",
+        f"Atualização v{versao.split('.')[0]} aplicada; o sistema "
+        "reinicia sozinho e a tela recarrega.",
+        versao, reiniciando, backup)
+
+
+def aplicar_pendente_ao_fechar_bar():
+    """Hook do fechamento do bar: aplica a pendente (se houver e a
+    chave estiver ligada) numa thread, depois da resposta do
+    fechamento. Reconfere a seguranca: se o bar reabriu com mesas
+    abertas no meio tempo, nao aplica."""
+    def _rodar():
+        time.sleep(0.5)
+        with _auto_lock:
+            try:
+                pendente, _ = _ler_pendente()
+                if not pendente:
+                    return
+                if _comparar_versoes(pendente["versao"], VERSAO) <= 0:
+                    _limpar_pendente()
+                    with _lock, db() as conn:
+                        _salvar_auto_estado(conn, pendente_versao="",
+                                            versao_disponivel="")
+                    return
+                with _lock, db() as conn:
+                    if not _auto_ligada(conn):
+                        return
+                    seguro, _motivo = _seguro_para_auto(conn)
+                    if not seguro:
+                        return
+                    _aplicar_auto(conn, pendente["arquivos"],
+                                  pendente["versao"], pendente["notas"])
+                _reiniciar_sistema()
+            except Exception:
+                try:
+                    with _lock, db() as conn:
+                        _salvar_auto_estado(
+                            conn,
+                            erro="A atualização pendente falhou ao "
+                                 "aplicar no fechamento do bar; os "
+                                 "arquivos anteriores foram restaurados.",
+                            resultado="A atualização pendente falhou ao "
+                                      "aplicar; tento de novo no próximo "
+                                      "ciclo.")
+                except Exception:
+                    pass
+    threading.Thread(target=_rodar, daemon=True).start()
+
+
+def _thread_auto_atualizacao():
+    """Verifica ao iniciar (apos subir, sem bloquear) e a cada 6h."""
+    time.sleep(5)
+    origem = "inicialização"
+    while True:
+        try:
+            verificar_atualizacao_auto(origem)
+        except Exception:
+            pass
+        origem = "periódica"
+        time.sleep(INTERVALO_VERIFICACAO_AUTO)
+
+
+def agora():
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _hash_conferencia(c):
+    """Assinatura do conteudo que sai na conferencia (itens, pagamentos,
+    taxa, mesa/grupo, dados de entrega). Se algo mudar depois da
+    impressao, a assinatura muda e a conferencia fica desatualizada:
+    a mesa so fecha apos imprimir uma nova."""
+    dados = {
+        "mesa": c.get("mesa"), "tipo": c.get("tipo") or "salao",
+        "mesas_grupo": c.get("mesas_grupo") or [c.get("mesa")],
+        "garcom": c.get("garcom") or "",
+        "cliente_nome": c.get("cliente_nome") or "",
+        "cliente_telefone": c.get("cliente_telefone") or "",
+        "entrega_obs": c.get("entrega_obs") or "",
+        "taxa_percent": c.get("taxa_percent"),
+        "desconto": c.get("desconto") or 0,
+        "itens": [[i["id"], i.get("produto_id"), i["nome"], i["preco"],
+                   i["qtd"], i.get("meia") or 0, i.get("obs") or "",
+                   i.get("produto2_id"), i.get("nome2") or ""]
+                  for i in c.get("itens") or []],
+        "pagamentos": [[pg["id"], pg["valor"]]
+                       for pg in c.get("pagamentos") or []],
+        "total": c.get("total_calculado"), "saldo": c.get("saldo"),
+    }
+    bruto = json.dumps(dados, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(bruto.encode()).hexdigest()
+
+
+def comanda_dict(conn, row, taxa=None):
+    # vai_cozinha segue a configuracao ATUAL da categoria do produto;
+    # item sem produto/categoria cadastrada vai para a cozinha (padrao antigo)
+    itens = [dict(r) for r in conn.execute(
+        "SELECT i.*, CASE WHEN COALESCE(c.enviar_cozinha, 1)=1"
+        " OR (i.produto2_id IS NOT NULL AND COALESCE(c2.enviar_cozinha, 1)=1)"
+        " THEN 1 ELSE 0 END AS vai_cozinha"
+        " FROM itens i"
+        " LEFT JOIN produtos p ON p.id=i.produto_id"
+        " LEFT JOIN categorias c ON c.nome=p.categoria COLLATE NOCASE"
+        " LEFT JOIN produtos p2 ON p2.id=i.produto2_id"
+        " LEFT JOIN categorias c2 ON c2.nome=p2.categoria COLLATE NOCASE"
+        " WHERE i.comanda_id=? ORDER BY i.id", (row["id"],))]
+    pagamentos = [dict(r) for r in conn.execute(
+        "SELECT * FROM pagamentos_parciais WHERE comanda_id=? ORDER BY id", (row["id"],))]
+    subtotal = sum(i["preco"] * i["qtd"] for i in itens)
+    d = dict(row)
+    # comanda aberta usa sempre a taxa padrao atual das Configuracoes
+    if taxa is not None and d["status"] == "aberta":
+        d["taxa_percent"] = taxa
+    d["itens"] = itens
+    d["pagamentos"] = pagamentos
+    d["total_pago"] = round(sum(pg["valor"] for pg in pagamentos), 2)
+    d["subtotal"] = round(subtotal, 2)
+    d["taxa_valor"] = round(subtotal * d["taxa_percent"] / 100.0, 2)
+    d["total_calculado"] = max(0.0, round(subtotal + d["taxa_valor"] - d["desconto"], 2))
+    d["saldo"] = max(0.0, round(d["total_calculado"] - d["total_pago"], 2))
+    d["pendentes_cozinha"] = sum(
+        1 for i in itens if not i["enviado_cozinha"] and i["vai_cozinha"])
+    juntadas = []
+    try:
+        juntadas = [r["mesa"] for r in conn.execute(
+            "SELECT mesa FROM mesas_juntadas WHERE comanda_id=? ORDER BY mesa", (row["id"],))]
+    except Exception:
+        juntadas = []
+    d["mesas_juntadas"] = juntadas
+    d["mesas_grupo"] = sorted([d["mesa"]] + juntadas)
+    d["tipo"] = d.get("tipo") or "salao"
+    d["rotulo"] = rotulo_mesa(d["mesa"], d["tipo"])
+    d["grupo_rotulos"] = [rotulo_mesa(m, d["tipo"]) for m in d["mesas_grupo"]]
+    # v7: conferencia impressa e ainda valendo para o conteudo atual?
+    guardado = d.pop("conferencia_hash", "") or ""
+    d["conferencia_atualizada"] = bool(guardado) and guardado == _hash_conferencia(d)
+    d["conferencia_pendente"] = not d["conferencia_atualizada"]
+    return d
+
+
+def rotulo_mesas(c):
+    if c.get("grupo_rotulos"):
+        return " + ".join(c["grupo_rotulos"])
+    grupo = c.get("mesas_grupo") or [c["mesa"]]
+    return " + ".join(rotulo_mesa(m, c.get("tipo") or "salao") for m in grupo)
+
+
+def recebido_por_forma(conn, inicio=None, fim=None, desde=None):
+    """Valor recebido, sem duplicar: pagamentos parciais contam no dia em
+    que foram feitos; no fechamento conta so o saldo restante
+    (total - parciais). Pagamentos novos nao tem forma (controle pela
+    maquininha) e agrupam em ROTULO_RECEBIDO; formas antigas ja gravadas
+    continuam aparecendo separadas nos relatorios historicos."""
+    por_forma = {}
+    if desde is not None:
+        parciais = conn.execute(
+            "SELECT forma_pagamento, SUM(valor) v FROM pagamentos_parciais"
+            " WHERE criado_em>=? GROUP BY forma_pagamento", (desde,))
+        fechadas = conn.execute(
+            "SELECT c.total, c.forma_pagamento,"
+            " COALESCE((SELECT SUM(valor) FROM pagamentos_parciais p"
+            "           WHERE p.comanda_id=c.id),0) AS pago"
+            " FROM comandas c WHERE c.status='fechada' AND c.fechamento>=?", (desde,))
+    else:
+        parciais = conn.execute(
+            "SELECT forma_pagamento, SUM(valor) v FROM pagamentos_parciais"
+            " WHERE date(criado_em) BETWEEN ? AND ? GROUP BY forma_pagamento",
+            (inicio, fim))
+        fechadas = conn.execute(
+            "SELECT c.total, c.forma_pagamento,"
+            " COALESCE((SELECT SUM(valor) FROM pagamentos_parciais p"
+            "           WHERE p.comanda_id=c.id),0) AS pago"
+            " FROM comandas c WHERE c.status='fechada'"
+            " AND date(c.fechamento) BETWEEN ? AND ?", (inicio, fim))
+    for r in parciais:
+        f = (r["forma_pagamento"] or "").strip() or ROTULO_RECEBIDO
+        por_forma[f] = round(por_forma.get(f, 0) + (r["v"] or 0), 2)
+    for r in fechadas:
+        restante = round(max(0.0, r["total"] - r["pago"]), 2)
+        if restante:
+            f = (r["forma_pagamento"] or "").strip() or ROTULO_RECEBIDO
+            por_forma[f] = round(por_forma.get(f, 0) + restante, 2)
+    return por_forma
+
+
+def movimentar_estoque(conn, produto, delta, tipo, obs="", usuario="", comanda_id=None):
+    novo = round((produto["estoque"] or 0) + delta, 3)
+    conn.execute("UPDATE produtos SET estoque=? WHERE id=?", (novo, produto["id"]))
+    conn.execute(
+        "INSERT INTO estoque_mov(produto_id,nome,tipo,qtd,saldo_apos,obs,usuario,comanda_id,criado_em)"
+        " VALUES(?,?,?,?,?,?,?,?,?)",
+        (produto["id"], produto["nome"], tipo, delta, novo, obs, usuario, comanda_id, agora()))
+    return novo
+
+
+def situacao_estoque(produto):
+    """Situacao visual do item: nao_controla/negativo/zerado/baixo/ok."""
+    if not produto.get("controla_estoque"):
+        return "nao_controla"
+    estoque = produto.get("estoque") or 0
+    minimo = produto.get("estoque_minimo") or 0
+    if estoque < 0:
+        return "negativo"
+    if estoque == 0:
+        return "zerado"
+    if minimo > 0 and estoque <= minimo:
+        return "baixo"
+    return "ok"
+
+
+def valor_estoque_item(produto):
+    """Valor em estoque pelo custo (None sem custo cadastrado)."""
+    custo = produto.get("custo") or 0
+    if not custo:
+        return None
+    return round(max(produto.get("estoque") or 0, 0) * custo, 2)
+
+
+def resumo_estoque(produtos):
+    controlados = [p for p in produtos if p.get("controla_estoque")]
+    return {
+        "total_itens": len(produtos),
+        "controlados": len(controlados),
+        "baixos": sum(1 for p in controlados if situacao_estoque(p) == "baixo"),
+        "zerados": sum(1 for p in controlados if situacao_estoque(p) == "zerado"),
+        "negativos": sum(1 for p in controlados if situacao_estoque(p) == "negativo"),
+        "alertas": sum(1 for p in controlados
+                       if situacao_estoque(p) in ("baixo", "zerado", "negativo")),
+        "valor_estoque": round(sum(valor_estoque_item(p) or 0
+                                   for p in controlados), 2),
+        "itens_com_custo": sum(1 for p in controlados if p.get("custo")),
+    }
+
+
+def gerar_relatorio_estoque(conn, sessao, fechamento, usuario_fechamento):
+    """Relatorio de estoque do periodo da sessao do bar (v8).
+
+    Saldo inicial = saldo final - movimentacoes do periodo, calculado a
+    partir do historico (estoque_mov). Se a abertura nao foi no mesmo
+    dia do fechamento, a referencia passa a ser o inicio do dia do
+    fechamento e isso fica registrado no relatorio."""
+    abertura = sessao["abertura"]
+    if abertura[:10] == fechamento[:10]:
+        referencia, referencia_tipo = abertura, "abertura"
+    else:
+        referencia = fechamento[:10] + " 00:00:00"
+        referencia_tipo = "inicio_do_dia"
+    produtos = [dict(r) for r in conn.execute(
+        "SELECT p.* FROM produtos p" + _JOIN_CATEGORIA
+        + " WHERE p.ativo=1 AND p.controla_estoque=1"
+        + _ORDEM_PRODUTOS_SQL)]
+    movs = {}
+    marco_id = sessao["estoque_mov_id_abertura"] \
+        if "estoque_mov_id_abertura" in sessao.keys() else None
+    if referencia_tipo == "abertura" and marco_id is not None:
+        consulta = ("SELECT produto_id, tipo, SUM(qtd) AS total FROM estoque_mov"
+                    " WHERE id>? AND criado_em<=? AND produto_id IS NOT NULL"
+                    " GROUP BY produto_id, tipo")
+        parametros = (marco_id, fechamento)
+    else:
+        consulta = ("SELECT produto_id, tipo, SUM(qtd) AS total FROM estoque_mov"
+                    " WHERE criado_em>=? AND criado_em<=? AND produto_id IS NOT NULL"
+                    " GROUP BY produto_id, tipo")
+        parametros = (referencia, fechamento)
+    for r in conn.execute(consulta, parametros):
+        movs.setdefault(r["produto_id"], {})[r["tipo"]] = round(r["total"] or 0, 3)
+    itens = []
+    for p in produtos:
+        m = movs.get(p["id"], {})
+        entradas = round(m.get("entrada", 0), 3)
+        saidas = round(abs(m.get("saida_venda", 0)), 3)
+        ajustes = round(m.get("ajuste", 0), 3)
+        outros = round(sum(v for t, v in m.items()
+                           if t not in ("entrada", "saida_venda", "ajuste")), 3)
+        delta = round(entradas - saidas + ajustes + outros, 3)
+        saldo_final = round(p["estoque"] or 0, 3)
+        itens.append({
+            "produto_id": p["id"], "nome": p["nome"],
+            "categoria": p["categoria"],
+            "saldo_inicial": round(saldo_final - delta, 3),
+            "entradas": entradas, "saidas_venda": saidas,
+            "ajustes": ajustes, "outros": outros,
+            "saldo_final": saldo_final,
+            "estoque_minimo": p["estoque_minimo"] or 0,
+            "situacao": situacao_estoque(p),
+            "custo": p["custo"] or 0,
+            "valor_final": valor_estoque_item(p),
+            "movimentou": bool(m),
+        })
+    ordem_alerta = {"negativo": 0, "zerado": 1, "baixo": 2, "ok": 3}
+    itens.sort(key=lambda i: (ordem_alerta.get(i["situacao"], 3),
+                              not i["movimentou"], -i["saidas_venda"],
+                              i["nome"].lower()))
+    resumo = resumo_estoque(produtos)
+    return {
+        "data": fechamento[:10],
+        "abertura": abertura, "fechamento": fechamento,
+        "referencia": referencia, "referencia_tipo": referencia_tipo,
+        "usuario_fechamento": usuario_fechamento,
+        "itens": itens,
+        "sem_movimentacao": [i["nome"] for i in itens if not i["movimentou"]],
+        "totais": {
+            **resumo,
+            "movimentados": sum(1 for i in itens if i["movimentou"]),
+            "entradas": round(sum(i["entradas"] for i in itens), 3),
+            "saidas_venda": round(sum(i["saidas_venda"] for i in itens), 3),
+            "ajustes": round(sum(i["ajustes"] for i in itens), 3),
+        },
+    }
+
+
+def _qtd(v):
+    return f"{v:g}".replace(".", ",")
+
+
+def texto_relatorio_estoque(cfg, rel):
+    """Relatorio de estoque em texto de bobina (32 colunas)."""
+    L = 32
+    linhas = ["=" * L]
+    nome_bar = (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar"
+    for parte in textwrap.wrap(nome_bar, L):
+        linhas.append(parte.center(L))
+    linhas.append("RELATORIO DE ESTOQUE".center(L))
+    linhas.append("Fechamento do bar".center(L))
+    linhas.append("=" * L)
+    linhas.append(_linha_valor("Data", _fmt_data_hora(rel["fechamento"])[:10], L))
+    if rel["referencia_tipo"] == "abertura":
+        linhas.append(_linha_valor("Saldo inicial em",
+                                   _fmt_data_hora(rel["referencia"])[11:], L))
+        linhas.append("(abertura do bar)")
+    else:
+        linhas.append("Sem abertura registrada hoje:")
+        linhas.append("saldo inicial = inicio do dia")
+        linhas.append(_linha_valor("Referencia",
+                                   _fmt_data_hora(rel["referencia"]), L))
+    linhas.append(_linha_valor("Fechamento",
+                               _fmt_data_hora(rel["fechamento"])[11:], L))
+    if rel.get("usuario_fechamento"):
+        linhas.append(f"Fechou: {rel['usuario_fechamento']}")
+    t = rel["totais"]
+    linhas.append("-" * L)
+    linhas.append(_linha_valor("Itens controlados", str(t["controlados"]), L))
+    linhas.append(_linha_valor("Movimentados no dia", str(t["movimentados"]), L))
+    linhas.append(_linha_valor("Baixos / zerados / neg.",
+                               f"{t['baixos']} / {t['zerados']} / {t['negativos']}", L))
+    if t["itens_com_custo"]:
+        linhas.append(_linha_valor("Valor em estoque (custo)",
+                                   _reais(t["valor_estoque"]), L))
+    else:
+        linhas.append("Valor em estoque: sem custo")
+        linhas.append("cadastrado nos produtos.")
+    linhas.append("-" * L)
+    linhas.append("MOVIMENTACAO DO DIA")
+    rotulo_situacao = {"negativo": " *** NEGATIVO", "zerado": " *** ZERADO",
+                       "baixo": " * BAIXO"}
+    detalhados = [i for i in rel["itens"] if i["movimentou"]]
+    if detalhados:
+        for i in detalhados:
+            for parte in textwrap.wrap(
+                    i["nome"] + rotulo_situacao.get(i["situacao"], ""), L):
+                linhas.append(parte)
+            linhas.append(_linha_valor(
+                "  inicial -> final",
+                f"{_qtd(i['saldo_inicial'])} -> {_qtd(i['saldo_final'])}", L))
+            partes = []
+            if i["entradas"]:
+                partes.append(f"+{_qtd(i['entradas'])} entrada")
+            if i["saidas_venda"]:
+                partes.append(f"-{_qtd(i['saidas_venda'])} venda")
+            if i["ajustes"]:
+                sinal = "+" if i["ajustes"] > 0 else ""
+                partes.append(f"{sinal}{_qtd(i['ajustes'])} ajuste")
+            if i["outros"]:
+                sinal = "+" if i["outros"] > 0 else ""
+                partes.append(f"{sinal}{_qtd(i['outros'])} outro")
+            if partes:
+                for parte in textwrap.wrap("  " + " · ".join(partes), L,
+                                           subsequent_indent="  "):
+                    linhas.append(parte)
+            if i["estoque_minimo"]:
+                linhas.append(_linha_valor("  minimo",
+                                           _qtd(i["estoque_minimo"]), L))
+            if i["valor_final"] is not None:
+                linhas.append(_linha_valor("  valor (custo)",
+                                           _reais(i["valor_final"]), L))
+    else:
+        linhas.append("Nenhuma movimentacao no dia.")
+    alertas = [i for i in rel["itens"] if i["situacao"] != "ok"]
+    if alertas:
+        linhas.append("-" * L)
+        linhas.append(f"ALERTAS ({len(alertas)} itens)")
+        for i in alertas:
+            rotulo = {"negativo": "NEGATIVO", "zerado": "ZERADO",
+                      "baixo": "BAIXO"}[i["situacao"]]
+            for parte in textwrap.wrap(
+                    f"{i['nome']}: {_qtd(i['saldo_final'])}"
+                    f" (min {_qtd(i['estoque_minimo'])}) {rotulo}", L):
+                linhas.append(parte)
+    sem_mov = [i for i in rel["itens"]
+               if not i["movimentou"] and i["situacao"] == "ok"]
+    if sem_mov:
+        linhas.append("-" * L)
+        linhas.append(f"SEM MOVIMENTACAO ({len(sem_mov)} itens)")
+        for i in sem_mov:
+            linhas.append(_linha_valor(
+                "  " + i["nome"][:20], _qtd(i["saldo_final"]), L))
+    linhas.append("=" * L)
+    if t["alertas"]:
+        linhas.append(f"ATENCAO: {t['alertas']} item(ns) em alerta.".center(L))
+    else:
+        linhas.append("Estoque sem alertas.".center(L))
+    linhas += ["", ""]
+    return "\n".join(linhas) + "\n"
+
+
+def _enviar_bytes(cfg, dados):
+    """Envia bytes ESC/POS para a impressora termica de rede.
+    Retorna True se imprimiu; False se nao ha impressora ou ela nao respondeu."""
+    ip = (cfg.get("impressora_ip") or "").strip()
+    if not ip:
+        return False
+    try:
+        porta = int(cfg.get("impressora_porta") or 9100)
+    except ValueError:
+        porta = 9100
+    try:
+        with socket.create_connection((ip, porta), timeout=5) as s:
+            s.sendall(dados)
+        return True
+    except OSError:
+        return False
+
+
+def imprimir_texto(cfg, texto):
+    """Envia texto para a impressora termica de rede (ESC/POS, bobina).
+    Retorna True se imprimiu; False se nao ha impressora ou ela nao respondeu."""
+    dados = b"\x1b\x40" + texto.encode("cp850", errors="replace") + b"\x1d\x56\x00"
+    return _enviar_bytes(cfg, dados)
+
+
+def _rotulo_mesa_cozinha(mesa, delivery=False):
+    """'1' -> 'MESA 1'; '6 + 7' -> 'MESAS 6 + 7'; delivery 'D1' -> 'DELIVERY D1'."""
+    mesa = str(mesa)
+    if delivery:
+        return "DELIVERY " + mesa
+    return ("MESAS " if "+" in mesa else "MESA ") + mesa
+
+
+def _linhas_cliente(cliente, largura=32):
+    linhas = []
+    if not cliente:
+        return linhas
+    if cliente.get("nome"):
+        linhas += textwrap.wrap(f"Cliente: {cliente['nome']}", largura)
+    if cliente.get("telefone"):
+        linhas += textwrap.wrap(f"Telefone: {cliente['telefone']}", largura)
+    if cliente.get("entrega_obs"):
+        linhas += textwrap.wrap(f"Entrega: {cliente['entrega_obs']}", largura)
+    return linhas
+
+
+def _rodape_cozinha(quando):
+    return quando.strftime("%d/%m %H:%M")
+
+
+def nome_item(i):
+    """Nome exibido: combinacao meia+meia como um item so; meia antiga
+    (v9-v14, sem segunda metade) continua identificada como antes."""
+    if i.get("nome2"):
+        return f"Meia {i['nome']} + Meia {i['nome2']}"
+    return f"Meia porção — {i['nome']}" if i.get("meia") else i["nome"]
+
+
+def nome_item_cozinha(i):
+    """Nome do item no pedido da cozinha, em maiusculas e com a meia
+    porcao destacada no inicio: 'MEIA CALABRESA ACEBOLADA'."""
+    nome = i["nome"].upper()
+    if i.get("nome2"):
+        return f"MEIA {nome} + MEIA {i['nome2'].upper()}"
+    return "MEIA " + nome if i.get("meia") else nome
+
+
+def texto_cozinha(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente=None):
+    """Pedido da cozinha em texto de bobina (32 colunas), no modelo:
+    nome do bar e 'Cozinha' centralizados, MESA em destaque, itens em
+    maiusculas espacados, separadores '='. E o texto do fallback e a
+    referencia do layout impresso na termica."""
+    L = 32
+    quando = quando or datetime.now()
+    nome_bar = (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar"
+    linhas = ["=" * L]
+    for parte in textwrap.wrap(nome_bar, L):
+        linhas.append(parte.center(L))
+    linhas.append("Cozinha".center(L))
+    linhas.append("=" * L)
+    if delivery:
+        linhas.append("*** DELIVERY ***".center(L))
+        linhas.append("*** PARA ENTREGA ***".center(L))
+    linhas.append(_rotulo_mesa_cozinha(mesa, delivery).center(L))
+    if garcom:
+        for parte in textwrap.wrap(f"Garçom: {garcom}", L):
+            linhas.append(parte.center(L))
+    for parte in _linhas_cliente(cliente, L):
+        linhas.append(parte.center(L))
+    linhas.append("=" * L)
+    linhas.append("")
+    for i in itens:
+        # itens dentro da margem: 1 espaco de recuo e quebra alinhada
+        # sob o nome (depois do "1x "), sem estourar os separadores
+        for parte in textwrap.wrap(f"{i['qtd']}x {nome_item_cozinha(i)}", L - 1,
+                                   subsequent_indent="    "):
+            linhas.append(" " + parte)
+        if i.get("obs"):
+            for parte in textwrap.wrap(f"   OBS: {i['obs']}", L):
+                linhas.append(parte)
+        linhas.append("")
+    linhas.append("=" * L)
+    for parte in textwrap.wrap(_rodape_cozinha(quando), L):
+        linhas.append(parte.center(L))
+    linhas += ["", ""]
+    return "\n".join(linhas) + "\n"
+
+
+def bytes_cozinha(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente=None):
+    """Mesmo layout de texto_cozinha, com comandos ESC/POS: centralizacao,
+    nome do bar e 'Cozinha' em tamanho normal, informativo de delivery e
+    MESA/DELIVERY Dn em tamanho normal negrito (mesmo tamanho), itens em
+    altura dupla."""
+    L = 32
+    quando = quando or datetime.now()
+    nome_bar = (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar"
+    rotulo = _rotulo_mesa_cozinha(mesa, delivery)
+    CENTER, LEFT = b"\x1ba\x01", b"\x1ba\x00"
+    BOLD_ON, BOLD_OFF = b"\x1bE\x01", b"\x1bE\x00"
+    ALTURA_DUPLA, TAMANHO_NORMAL = b"\x1d!\x01", b"\x1d!\x00"
+    dados = bytearray(b"\x1b\x40")  # inicializa
+
+    def linha(texto=""):
+        dados.extend(texto.encode("cp850", errors="replace") + b"\n")
+
+    dados.extend(CENTER)
+    linha("=" * L)
+    for parte in textwrap.wrap(nome_bar, L):
+        linha(parte)
+    # "Cozinha" em tamanho normal: mesmo tamanho do nome do bar
+    linha("Cozinha")
+    linha("=" * L)
+    if delivery:
+        # DELIVERY, PARA ENTREGA e DELIVERY Dn todos em tamanho
+        # normal negrito (mesmo tamanho), cada um em uma linha so
+        dados.extend(BOLD_ON + TAMANHO_NORMAL)
+        linha("*** DELIVERY ***")
+        linha("*** PARA ENTREGA ***")
+    dados.extend(BOLD_ON + TAMANHO_NORMAL)
+    linha(rotulo)
+    dados.extend(TAMANHO_NORMAL + BOLD_OFF)
+    if garcom:
+        # nome do garcom logo abaixo da mesa, tamanho normal
+        for parte in textwrap.wrap(f"Garçom: {garcom}", L):
+            linha(parte)
+    for parte in _linhas_cliente(cliente, L):
+        linha(parte)
+    linha("=" * L)
+    dados.extend(LEFT)
+    linha()
+    for i in itens:
+        dados.extend(BOLD_ON + ALTURA_DUPLA)
+        # itens dentro da margem: recuo de 1 espaco e quebra alinhada
+        for parte in textwrap.wrap(f"{i['qtd']}x {nome_item_cozinha(i)}", L - 1,
+                                   subsequent_indent="    "):
+            linha(" " + parte)
+        dados.extend(TAMANHO_NORMAL + BOLD_OFF)
+        if i.get("obs"):
+            for parte in textwrap.wrap(f"   OBS: {i['obs']}", L):
+                linha(parte)
+        linha()
+    linha("=" * L)
+    dados.extend(CENTER)
+    for parte in textwrap.wrap(_rodape_cozinha(quando), L):
+        linha(parte)
+    dados.extend(LEFT)
+    dados.extend(b"\n\n\x1d\x56\x00")  # avanca e corta o papel
+    return bytes(dados)
+
+
+def imprimir_cozinha(cfg, mesa, garcom, itens, delivery=False, cliente=None):
+    return _enviar_bytes(cfg, bytes_cozinha(cfg, mesa, garcom, itens,
+                                            delivery=delivery, cliente=cliente))
+
+
+def enviar_itens_cozinha(conn, cfg, row, itens):
+    """Imprime/envia os itens dados para a cozinha (modelo atual) e, em
+    caso de sucesso, marca todos como enviados. Sem impressora de rede
+    configurada, o sucesso e a tela de impressao do navegador (a tela
+    recebe os itens e imprime). Se a impressora configurada nao
+    responder, NADA e marcado: os itens continuam pendentes para
+    reenvio manual pelo botao de pendentes."""
+    c = comanda_dict(conn, row, taxa_padrao(cfg))
+    rotulo = rotulo_mesas(c)
+    delivery = c["tipo"] == "delivery"
+    cliente = {"nome": c.get("cliente_nome") or "",
+               "telefone": c.get("cliente_telefone") or "",
+               "entrega_obs": c.get("entrega_obs") or ""} if delivery else None
+    texto = texto_cozinha(cfg, rotulo, row["garcom"], itens,
+                          delivery=delivery, cliente=cliente)
+    try:
+        impresso = imprimir_cozinha(cfg, rotulo, row["garcom"], itens,
+                                    delivery=delivery, cliente=cliente)
+    except Exception:
+        impresso = False
+    if (cfg.get("impressora_ip") or "").strip() and not impresso:
+        return {
+            "ok": False, "impresso": False, "erro_impressora": True,
+            "itens": [], "mesa": row["mesa"],
+            "mensagem": "A impressora da cozinha nao respondeu. "
+                        "Confira se ela esta ligada e tente enviar de novo — "
+                        "o pedido continua pendente."}
+    ids = [i["id"] for i in itens]
+    conn.execute(
+        "UPDATE itens SET enviado_cozinha=1 WHERE id IN (%s)"
+        % ",".join("?" * len(ids)), ids)
+    conn.commit()
+    return {
+        "ok": True, "impresso": impresso, "delivery": delivery,
+        "cliente": cliente,
+        "mesa": row["mesa"], "garcom": row["garcom"],
+        # nome ja identificado pelo servidor (meia porcao incluida):
+        # a tela nao precisa remontar e nao perde a identificacao
+        "itens": [dict(i, nome_cozinha=nome_item_cozinha(i)) for i in itens],
+        "texto": texto,
+        "nome_bar": (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar",
+        "rotulo_mesa": _rotulo_mesa_cozinha(rotulo, delivery),
+        "data_hora": datetime.now().strftime("%d/%m %H:%M")}
+
+
+def _reais(v):
+    return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _linha_valor(rotulo, valor, largura=32):
+    valor = str(valor)
+    espaco = largura - len(rotulo) - len(valor)
+    if espaco < 1:
+        return rotulo + "\n" + valor.rjust(largura)
+    return rotulo + " " * espaco + valor
+
+
+def texto_conferencia(cfg, c):
+    """Pre-conta para o cliente conferir, em texto de bobina (32 colunas)."""
+    L = 32
+    linhas = ["=" * L]
+    nome_bar = (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar"
+    for parte in textwrap.wrap(nome_bar, L):
+        linhas.append(parte.center(L))
+    linhas.append("CONFERENCIA".center(L))
+    if c.get("tipo") == "delivery":
+        linhas.append("*** DELIVERY - PARA ENTREGA ***".center(L))
+    linhas.append("Nao e documento fiscal".center(L))
+    linhas.append("=" * L)
+    if c.get("tipo") == "delivery":
+        rotulo_conf = f"Delivery {rotulo_mesas(c)}"
+    elif len(c.get("mesas_grupo") or []) > 1:
+        rotulo_conf = f"Mesas {rotulo_mesas(c)}"
+    else:
+        rotulo_conf = f"Mesa {c['mesa']}"
+    linhas.append(_linha_valor(rotulo_conf,
+                               datetime.now().strftime("%d/%m/%Y %H:%M"), L))
+    if c.get("garcom"):
+        linhas.append(f"Garcom: {c['garcom']}")
+    if c.get("tipo") == "delivery":
+        cliente = {"nome": c.get("cliente_nome") or "",
+                   "telefone": c.get("cliente_telefone") or "",
+                   "entrega_obs": c.get("entrega_obs") or ""}
+        linhas += _linhas_cliente(cliente, L)
+    linhas.append("-" * L)
+    if c["itens"]:
+        agrupados = {}
+        for i in c["itens"]:
+            chave = (nome_item(i), i["preco"], i.get("obs") or "")
+            agrupados[chave] = agrupados.get(chave, 0) + i["qtd"]
+        for (nome, preco, obs), qtd in agrupados.items():
+            for parte in textwrap.wrap(f"{qtd}x {nome}", L):
+                linhas.append(parte)
+            linhas.append(_linha_valor(
+                f"   {qtd} x {_reais(preco)}", _reais(preco * qtd), L))
+            if obs:
+                for parte in textwrap.wrap(f"   OBS: {obs}", L):
+                    linhas.append(parte)
+    else:
+        linhas.append("Nenhum item lancado.")
+    linhas.append("-" * L)
+    linhas.append(_linha_valor("Subtotal", _reais(c["subtotal"]), L))
+    taxa = c["taxa_percent"]
+    taxa_txt = f"{taxa:g}".replace(".", ",")
+    linhas.append(_linha_valor(f"Taxa de servico ({taxa_txt}%)",
+                               _reais(c["taxa_valor"]), L))
+    if c.get("desconto"):
+        linhas.append(_linha_valor("Desconto", "-" + _reais(c["desconto"]), L))
+    linhas.append(_linha_valor("TOTAL", _reais(c["total_calculado"]), L))
+    if c["pagamentos"]:
+        linhas.append("-" * L)
+        linhas.append("Pagamentos ja feitos:")
+        for pg in c["pagamentos"]:
+            linhas.append(_linha_valor("  Pagamento parcial",
+                                       "-" + _reais(pg["valor"]), L))
+        linhas.append(_linha_valor("Ja pago", "-" + _reais(c["total_pago"]), L))
+    linhas.append("=" * L)
+    linhas.append(_linha_valor("SALDO A PAGAR", _reais(c["saldo"]), L))
+    linhas.append("=" * L)
+    linhas.append("Confira os itens, por favor.".center(L))
+    linhas.append("Obrigado pela preferencia!".center(L))
+    linhas += ["", ""]
+    return "\n".join(linhas) + "\n"
+
+
+
+def bar_sessao_atual(conn):
+    return conn.execute(
+        "SELECT * FROM bar_sessoes WHERE status='aberto' ORDER BY id DESC").fetchone()
+
+
+def bar_estado(conn):
+    atual = bar_sessao_atual(conn)
+    return {
+        "aberto": atual is not None,
+        "sessao": dict(atual) if atual else None,
+    }
+
+
+def _fmt_data_hora(s):
+    try:
+        return datetime.strptime(s, "%Y-%m-%d %H:%M:%S").strftime("%d/%m/%Y %H:%M")
+    except (TypeError, ValueError):
+        return s or "-"
+
+
+def gerar_relatorio_dia(conn, cfg, sessao, fechamento, usuario_fechamento):
+    """Relatorio do dia (periodo da sessao do bar) para conferencia."""
+    abertura = sessao["abertura"]
+    fechadas = [dict(r) for r in conn.execute(
+        "SELECT * FROM comandas WHERE status='fechada'"
+        " AND fechamento>=? AND fechamento<=? ORDER BY fechamento",
+        (abertura, fechamento))]
+    total_vendido = round(sum(c["total"] for c in fechadas), 2)
+    # recebido sem duplicar: parciais no periodo + saldo restante das
+    # fechadas (recebido_por_forma desde a abertura; o fechamento e agora)
+    por_forma = recebido_por_forma(conn, desde=abertura)
+    total_recebido = round(sum(por_forma.values()), 2)
+    por_garcom = {}
+    for c in fechadas:
+        g = c["garcom"] or "(sem garcom)"
+        d = por_garcom.setdefault(g, {"comandas": 0, "total": 0})
+        d["comandas"] += 1
+        d["total"] = round(d["total"] + c["total"], 2)
+    top = [dict(r) for r in conn.execute(
+        "SELECT i.nome, COALESCE(i.nome2,'') AS nome2, COALESCE(i.meia,0) AS meia,"
+        " SUM(i.qtd) AS qtd, SUM(i.qtd*i.preco) AS valor"
+        " FROM itens i JOIN comandas c ON c.id=i.comanda_id"
+        " WHERE c.status='fechada' AND c.fechamento>=? AND c.fechamento<=?"
+        " GROUP BY i.nome, COALESCE(i.nome2,''), COALESCE(i.meia,0)"
+        " ORDER BY qtd DESC, valor DESC LIMIT 15",
+        (abertura, fechamento))]
+    for t in top:
+        t["nome"] = nome_item(t)
+        t["valor"] = round(t["valor"] or 0, 2)
+    mesas_abertas = []
+    for r in conn.execute(
+            "SELECT * FROM comandas WHERE status='aberta' ORDER BY tipo, mesa"):
+        c = comanda_dict(conn, r, taxa_padrao(cfg))
+        mesas_abertas.append({
+            "mesa": c["mesa"], "mesas_grupo": c["mesas_grupo"],
+            "tipo": c["tipo"], "rotulo": rotulo_mesas(c),
+            "garcom": c["garcom"], "total": c["total_calculado"],
+            "ja_pago": c["total_pago"], "saldo": c["saldo"],
+        })
+    por_tipo = {"salao": {"comandas": 0, "total": 0.0},
+                "delivery": {"comandas": 0, "total": 0.0}}
+    for c in fechadas:
+        t = c.get("tipo") if c.get("tipo") in por_tipo else "salao"
+        por_tipo[t]["comandas"] += 1
+        por_tipo[t]["total"] = round(por_tipo[t]["total"] + c["total"], 2)
+    estoque_baixo = [dict(r) for r in conn.execute(
+        "SELECT nome, estoque, estoque_minimo FROM produtos"
+        " WHERE ativo=1 AND controla_estoque=1"
+        " AND ((estoque_minimo>0 AND estoque<=estoque_minimo) OR estoque<0)"
+        " ORDER BY nome")]
+    # caixa do dia: o aberto agora ou o ultimo fechado que se sobrepoe
+    # ao periodo da sessao do bar
+    caixa = None
+    cx = conn.execute(
+        "SELECT * FROM caixa WHERE abertura<=?"
+        " AND (fechamento IS NULL OR fechamento>=?) ORDER BY id DESC",
+        (fechamento, abertura)).fetchone()
+    if cx:
+        movs = [dict(r) for r in conn.execute(
+            "SELECT * FROM caixa_mov WHERE caixa_id=? ORDER BY id", (cx["id"],))]
+        sangrias = round(sum(m["valor"] for m in movs if m["tipo"] == "sangria"), 2)
+        suprimentos = round(sum(m["valor"] for m in movs if m["tipo"] == "suprimento"), 2)
+        if cx["status"] == "fechado":
+            esperado = cx["esperado_dinheiro"]
+            contado, diferenca = cx["contado"], cx["diferenca"]
+            total_caixa = cx["total_vendas"]
+        else:
+            total_caixa = total_recebido
+            esperado = round(cx["fundo"] + total_recebido + suprimentos - sangrias, 2)
+            contado = diferenca = None
+        caixa = {
+            "status": cx["status"], "abertura": cx["abertura"],
+            "fechamento": cx["fechamento"], "fundo": cx["fundo"],
+            "sangrias": sangrias, "suprimentos": suprimentos,
+            "total_recebido": round(total_caixa or 0, 2),
+            "esperado": round(esperado or 0, 2),
+            "contado": contado, "diferenca": diferenca,
+        }
+    rel = {
+        "data": fechamento[:10],
+        "abertura": abertura, "fechamento": fechamento,
+        "usuario_abertura": sessao["usuario_abertura"],
+        "usuario_fechamento": usuario_fechamento,
+        "total_vendido": total_vendido,
+        "comandas_fechadas": len(fechadas),
+        "ticket_medio": round(total_vendido / len(fechadas), 2) if fechadas else 0,
+        "total_recebido": total_recebido,
+        "por_tipo": por_tipo,
+        "por_forma_pagamento": por_forma,
+        "mais_vendidos": top,
+        "por_garcom": por_garcom,
+        "caixa": caixa,
+        "mesas_abertas": mesas_abertas,
+        "estoque_baixo": estoque_baixo,
+        # v8: relatorio de estoque completo do periodo, guardado junto
+        "estoque": gerar_relatorio_estoque(conn, sessao, fechamento,
+                                           usuario_fechamento),
+    }
+    return rel
+
+
+def texto_relatorio_dia(cfg, rel):
+    """Relatorio do dia em texto de bobina (32 colunas)."""
+    L = 32
+    linhas = ["=" * L]
+    nome_bar = (cfg.get("nome_bar") or "Meu Bar").strip() or "Meu Bar"
+    for parte in textwrap.wrap(nome_bar, L):
+        linhas.append(parte.center(L))
+    linhas.append("RELATORIO DO DIA".center(L))
+    linhas.append("Fechamento do bar".center(L))
+    linhas.append("=" * L)
+    linhas.append(_linha_valor("Data", _fmt_data_hora(rel["fechamento"])[:10], L))
+    linhas.append(_linha_valor("Abertura", _fmt_data_hora(rel["abertura"])[11:], L))
+    linhas.append(_linha_valor("Fechamento", _fmt_data_hora(rel["fechamento"])[11:], L))
+    if rel.get("usuario_abertura"):
+        linhas.append(f"Abriu: {rel['usuario_abertura']}")
+    if rel.get("usuario_fechamento"):
+        linhas.append(f"Fechou: {rel['usuario_fechamento']}")
+    linhas.append("-" * L)
+    linhas.append(_linha_valor("Total vendido", _reais(rel["total_vendido"]), L))
+    linhas.append(_linha_valor("Comandas fechadas", str(rel["comandas_fechadas"]), L))
+    linhas.append(_linha_valor("Ticket medio", _reais(rel["ticket_medio"]), L))
+    linhas.append(_linha_valor("Total recebido", _reais(rel["total_recebido"]), L))
+    por_tipo = rel.get("por_tipo") or {}
+    if por_tipo:
+        salao = por_tipo.get("salao") or {"comandas": 0, "total": 0}
+        delivery = por_tipo.get("delivery") or {"comandas": 0, "total": 0}
+        linhas.append(_linha_valor(
+            f"Salao ({salao['comandas']} comandas)", _reais(salao["total"]), L))
+        linhas.append(_linha_valor(
+            f"Delivery ({delivery['comandas']} comandas)", _reais(delivery["total"]), L))
+    linhas.append("-" * L)
+    linhas.append("MAIS VENDIDOS")
+    if rel["mais_vendidos"]:
+        for t in rel["mais_vendidos"]:
+            for parte in textwrap.wrap(f"{t['qtd']}x {t['nome']}", L):
+                linhas.append(parte)
+            linhas.append(_linha_valor("   valor", _reais(t["valor"]), L))
+    else:
+        linhas.append("Nenhuma venda no dia.")
+    linhas.append("-" * L)
+    linhas.append("VENDAS POR GARCOM")
+    if rel["por_garcom"]:
+        for g, v in sorted(rel["por_garcom"].items(),
+                           key=lambda kv: -kv[1]["total"]):
+            for parte in textwrap.wrap(
+                    f"{g} ({v['comandas']} comandas)", L):
+                linhas.append(parte)
+            linhas.append(_linha_valor("   total", _reais(v["total"]), L))
+    else:
+        linhas.append("Sem vendas por garcom.")
+    linhas.append("-" * L)
+    linhas.append("CAIXA DO DIA")
+    cx = rel.get("caixa")
+    if cx:
+        linhas.append(_linha_valor("Situacao", cx["status"], L))
+        linhas.append(_linha_valor("Fundo de troco", _reais(cx["fundo"]), L))
+        linhas.append(_linha_valor("Suprimentos", _reais(cx["suprimentos"]), L))
+        linhas.append(_linha_valor("Sangrias", "-" + _reais(cx["sangrias"]), L))
+        linhas.append(_linha_valor("Esperado", _reais(cx["esperado"]), L))
+        if cx.get("contado") is not None:
+            linhas.append(_linha_valor("Contado", _reais(cx["contado"]), L))
+            linhas.append(_linha_valor("Diferenca", _reais(cx["diferenca"] or 0), L))
+        else:
+            linhas.append("Caixa ainda nao conferido.")
+    else:
+        linhas.append("Nenhum caixa no dia.")
+    linhas.append("-" * L)
+    linhas.append("MESAS QUE FICARAM ABERTAS")
+    if rel["mesas_abertas"]:
+        for m in rel["mesas_abertas"]:
+            rotulo = m.get("rotulo") or " + ".join(str(x) for x in m["mesas_grupo"])
+            prefixo = "Delivery" if m.get("tipo") == "delivery" else "Mesa"
+            linhas.append(_linha_valor(f"{prefixo} {rotulo} saldo", _reais(m["saldo"]), L))
+            if m.get("garcom"):
+                linhas.append(f"   Garcom: {m['garcom']}")
+    else:
+        linhas.append("Nenhuma. Todas fechadas.")
+    linhas.append("-" * L)
+    linhas.append("ESTOQUE BAIXO")
+    if rel["estoque_baixo"]:
+        for p in rel["estoque_baixo"]:
+            for parte in textwrap.wrap(
+                    f"{p['nome']}: {p['estoque']:g} (min {p['estoque_minimo']:g})", L):
+                linhas.append(parte)
+    else:
+        linhas.append("Nenhum item em alerta.")
+    linhas.append("=" * L)
+    linhas.append("Confira os valores, por favor.".center(L))
+    linhas += ["", ""]
+    return "\n".join(linhas) + "\n"
+
+
+ROTAS_ADMIN = (
+    "/api/estoque", "/api/usuarios", "/api/caixa", "/api/relatorio",
+    "/api/fornecedores", "/api/compras", "/api/config", "/api/categorias",
+    "/api/bar", "/api/atualizacao",
+)
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Bar"
+    sys_version = ""
+
+    def log_message(self, *args):
+        pass
+
+    def _headers_seguranca(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+
+    def send_json(self, obj, status=200, cookie=None):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self._headers_seguranca()
+        self.send_header("Content-Length", str(len(body)))
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def body_json(self):
+        # limite de tamanho: corpo gigante nao pode travar o servidor
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ValueError("requisicao invalida")
+        if n < 0 or n > 262144:
+            raise ValueError("requisicao muito grande")
+        if not n:
+            return {}
+        try:
+            dados = json.loads(self.rfile.read(n).decode("utf-8"))
+        except Exception:
+            raise ValueError("requisicao invalida")
+        if not isinstance(dados, dict):
+            raise ValueError("requisicao invalida")
+        return dados
+
+    def token(self):
+        auth = self.headers.get("Authorization") or ""
+        if auth.startswith("Bearer "):
+            return auth[7:].strip()
+        for parte in (self.headers.get("Cookie") or "").split(";"):
+            parte = parte.strip()
+            if parte.startswith("sessao="):
+                return parte[len("sessao="):]
+        return ""
+
+    def usuario(self, conn):
+        tok = self.token()
+        if not tok:
+            return None
+        row = conn.execute(
+            "SELECT u.*, s.criado_em AS sessao_criado_em FROM sessoes s"
+            " JOIN usuarios u ON u.id=s.usuario_id"
+            " WHERE s.token=? AND u.ativo=1", (_hash_token(tok),)).fetchone()
+        if not row:
+            return None
+        # sessao expira no servidor apos SESSAO_DIAS (nao so no cookie)
+        try:
+            criada = datetime.strptime(row["sessao_criado_em"], "%Y-%m-%d %H:%M:%S")
+        except (TypeError, ValueError):
+            criada = None
+        if criada and datetime.now() - criada > timedelta(days=SESSAO_DIAS):
+            conn.execute("DELETE FROM sessoes WHERE token=?", (_hash_token(tok),))
+            conn.commit()
+            return None
+        return row
+
+    def exige_login(self, conn, path):
+        """Retorna (usuario, erro_ja_enviado)."""
+        user = self.usuario(conn)
+        if not user:
+            self.send_json({"erro": "Faca login para continuar."}, 401)
+            return None, True
+        admin_only = path.startswith(ROTAS_ADMIN) or (
+            path.startswith("/api/produtos") and self.command == "POST")
+        if admin_only and user["perfil"] != "admin":
+            self.send_json({"erro": "Acesso restrito ao administrador."}, 403)
+            return None, True
+        return user, False
+
+    @staticmethod
+    def user_dict(u):
+        return {"id": u["id"], "nome": u["nome"], "login": u["login"], "perfil": u["perfil"]}
+
+    def do_GET(self):
+        try:
+            self._do_GET()
+        except (ValueError, BrokenPipeError, ConnectionResetError) as e:
+            self._erro_seguro(e)
+
+    def _erro_seguro(self, e):
+        # nunca vaza detalhe interno; entrada invalida = 400 claro
+        try:
+            if isinstance(e, ValueError):
+                self.send_json({"erro": str(e) or "requisicao invalida"}, 400)
+            else:
+                self.send_json({"erro": "erro interno"}, 500)
+        except Exception:
+            pass
+
+    def _do_GET(self):
+        parsed = urlparse(self.path)
+        path, qs = parsed.path, parse_qs(parsed.query)
+        if path in ("/", "/index.html"):
+            html_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
+            with open(html_path, "rb") as f:
+                body = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            # sem cache: atualizar o sistema nao pode ficar preso numa
+            # pagina antiga guardada no navegador do celular/computador
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self._headers_seguranca()
+            self.send_header("Content-Security-Policy",
+                             "default-src 'self'; script-src 'unsafe-inline'; "
+                             "style-src 'unsafe-inline'; img-src 'self' data:; "
+                             "frame-ancestors 'none'; base-uri 'none'; "
+                             "form-action 'self'")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        with _lock, db() as conn:
+            if path == "/api/eu":
+                user = self.usuario(conn)
+                if not user:
+                    return self.send_json({"erro": "sem login",
+                                           "versao": VERSAO}, 401)
+                return self.send_json({"usuario": self.user_dict(user),
+                                       "config": _config_publica(conn, user),
+                                       "versao": VERSAO,
+                                       "aviso_senha_padrao": _aviso_senha_padrao(user),
+                                       "atualizacao_aviso": _aviso_atualizacao_admin(conn, user),
+                                       "bar": bar_estado(conn)})
+            user, erro = self.exige_login(conn, path)
+            if erro:
+                return
+            cfg = config(conn)
+            if path == "/api/mesas":
+                def grade(tipo, total):
+                    abertas = {}
+                    for r in conn.execute(
+                            "SELECT * FROM comandas WHERE status='aberta'"
+                            " AND COALESCE(tipo,'salao')=?", (tipo,)):
+                        abertas[r["mesa"]] = comanda_dict(conn, r, taxa_padrao(cfg))
+                    juntada_com = {}
+                    for r in conn.execute(
+                            "SELECT j.mesa, c.mesa AS principal, c.id AS cid"
+                            " FROM mesas_juntadas j JOIN comandas c ON c.id=j.comanda_id"
+                            " WHERE c.status='aberta' AND j.tipo=?", (tipo,)):
+                        juntada_com[r["mesa"]] = (r["principal"], r["cid"])
+                    lista = []
+                    for m in range(1, total + 1):
+                        base = {"mesa": m, "tipo": tipo,
+                                "rotulo": rotulo_mesa(m, tipo)}
+                        if m in abertas:
+                            lista.append({**base, "ocupada": True, "principal": True,
+                                          "juntada_com": None, "comanda": abertas[m]})
+                        elif m in juntada_com:
+                            principal, cid = juntada_com[m]
+                            lista.append({**base, "ocupada": True, "principal": False,
+                                          "juntada_com": rotulo_mesa(principal, tipo),
+                                          "comanda": abertas.get(principal)})
+                        else:
+                            lista.append({**base, "ocupada": False, "principal": False,
+                                          "juntada_com": None, "comanda": None})
+                    return lista
+                return self.send_json({
+                    "mesas": grade("salao", num_mesas(cfg)),
+                    "delivery": grade("delivery", num_mesas_delivery(cfg)),
+                    "taxa_padrao": taxa_padrao(cfg),
+                    "bar": bar_estado(conn),
+                    "impressora": bool((cfg.get("impressora_ip") or "").strip())})
+            if path == "/api/produtos":
+                rows = [dict(r) for r in conn.execute(
+                    "SELECT p.* FROM produtos p" + _ORDEM_PRODUTOS)]
+                if user["perfil"] != "admin":
+                    # garcom nao ve custo/estoque (margem e controle interno)
+                    for r in rows:
+                        for campo in ("custo", "estoque", "estoque_minimo",
+                                      "controla_estoque"):
+                            r.pop(campo, None)
+                return self.send_json({"produtos": rows,
+                                       "categorias": categorias_list(conn)})
+            if path == "/api/categorias":
+                return self.send_json({"categorias": categorias_list(conn)})
+            if path == "/api/estoque":
+                rows = [dict(r) for r in conn.execute(
+                    "SELECT p.* FROM produtos p" + _JOIN_CATEGORIA
+                    + " WHERE p.ativo=1" + _ORDEM_PRODUTOS_SQL)]
+                # vendidos nos ultimos 30 dias (ordenacao "mais vendidos")
+                # meia+meia conta 0,5 para cada metade (v15)
+                vendidos = {r["produto_id"]: r["qtd"] for r in conn.execute(
+                    "SELECT produto_id, SUM(qtd) AS qtd FROM ("
+                    " SELECT i.produto_id AS produto_id,"
+                    "  i.qtd * CASE WHEN COALESCE(i.meia,0) THEN 0.5 ELSE 1 END AS qtd"
+                    "  FROM itens i JOIN comandas c ON c.id=i.comanda_id"
+                    "  WHERE c.status='fechada' AND i.produto_id IS NOT NULL"
+                    "  AND c.fechamento>=date('now','-30 days')"
+                    " UNION ALL"
+                    " SELECT i.produto2_id, i.qtd * 0.5"
+                    "  FROM itens i JOIN comandas c ON c.id=i.comanda_id"
+                    "  WHERE c.status='fechada' AND i.produto2_id IS NOT NULL"
+                    "  AND c.fechamento>=date('now','-30 days')"
+                    ") GROUP BY produto_id")}
+                for r in rows:
+                    r["situacao"] = situacao_estoque(r)
+                    r["estoque_baixo"] = r["situacao"] in ("baixo", "zerado", "negativo")
+                    r["valor_estoque"] = valor_estoque_item(r)
+                    r["vendidos_30d"] = round(vendidos.get(r["id"], 0) or 0, 3)
+                movs = [dict(r) for r in conn.execute(
+                    "SELECT * FROM estoque_mov ORDER BY id DESC LIMIT 100")]
+                resumo = resumo_estoque(rows)
+                return self.send_json({
+                    "produtos": rows, "movimentacoes": movs,
+                    "alertas": resumo["alertas"], "resumo": resumo,
+                    "categorias": categorias_list(conn)})
+            if path == "/api/estoque/movimentacoes":
+                pid = (qs.get("produto_id") or [""])[0]
+                prod = conn.execute("SELECT id, nome FROM produtos WHERE id=?",
+                                    (pid,)).fetchone()
+                if not prod:
+                    return self.send_json({"erro": "produto nao encontrado"}, 404)
+                movs = [dict(r) for r in conn.execute(
+                    "SELECT * FROM estoque_mov WHERE produto_id=?"
+                    " ORDER BY id DESC LIMIT 100", (pid,))]
+                return self.send_json({"produto": dict(prod),
+                                       "movimentacoes": movs})
+            if path == "/api/usuarios":
+                rows = [dict(r) for r in conn.execute(
+                    "SELECT id,nome,login,perfil,ativo,criado_em FROM usuarios ORDER BY perfil,nome")]
+                return self.send_json({"usuarios": rows})
+            if path == "/api/fornecedores":
+                rows = [dict(r) for r in conn.execute(
+                    "SELECT * FROM fornecedores ORDER BY nome")]
+                compras = [dict(r) for r in conn.execute(
+                    "SELECT c.*, f.nome AS fornecedor FROM compras c"
+                    " LEFT JOIN fornecedores f ON f.id=c.fornecedor_id"
+                    " ORDER BY c.id DESC LIMIT 50")]
+                return self.send_json({"fornecedores": rows, "compras": compras})
+            if path == "/api/config":
+                return self.send_json({"config": cfg, "versao": VERSAO})
+            if path == "/api/atualizacao":
+                historico = [dict(r) for r in conn.execute(
+                    "SELECT * FROM atualizacoes ORDER BY id DESC LIMIT 20")]
+                return self.send_json({
+                    "versao": VERSAO, "historico": historico,
+                    "automatica": _auto_publico(conn),
+                    "backups": _listar_backups_atualizacao()})
+            if path == "/api/caixa":
+                return self.send_json(self.caixa_estado(conn))
+            if path == "/api/bar":
+                historico = []
+                for r in conn.execute(
+                        "SELECT * FROM bar_sessoes WHERE status='fechado'"
+                        " ORDER BY id DESC LIMIT 30"):
+                    d = dict(r)
+                    try:
+                        d["relatorio"] = json.loads(d.pop("relatorio_json") or "{}")
+                    except ValueError:
+                        d["relatorio"] = {}
+                    historico.append(d)
+                return self.send_json({"bar": bar_estado(conn),
+                                       "historico": historico,
+                                       "versao": VERSAO})
+            if path == "/api/relatorio":
+                hoje = date.today()
+                inicio = (qs.get("inicio") or [hoje.isoformat()])[0]
+                fim = (qs.get("fim") or [hoje.isoformat()])[0]
+                return self.send_json(self.relatorio(conn, inicio, fim))
+        return self.send_json({"erro": "rota nao encontrada"}, 404)
+
+    def vendas_periodo(self, conn, inicio, fim):
+        return [dict(r) for r in conn.execute(
+            "SELECT * FROM comandas WHERE status='fechada'"
+            " AND date(fechamento) BETWEEN ? AND ? ORDER BY fechamento",
+            (inicio, fim))]
+
+    def relatorio(self, conn, inicio, fim):
+        fechadas = self.vendas_periodo(conn, inicio, fim)
+        por_forma = recebido_por_forma(conn, inicio, fim)
+        total = round(sum(por_forma.values()), 2)
+        total_fechadas = round(sum(c["total"] for c in fechadas), 2)
+        por_garcom = {}
+        por_tipo = {"salao": {"comandas": 0, "total": 0.0},
+                    "delivery": {"comandas": 0, "total": 0.0}}
+        for c in fechadas:
+            g = c["garcom"] or "(sem garcom)"
+            d = por_garcom.setdefault(g, {"comandas": 0, "total": 0})
+            d["comandas"] += 1
+            d["total"] = round(d["total"] + c["total"], 2)
+            t = c.get("tipo") if c.get("tipo") in por_tipo else "salao"
+            por_tipo[t]["comandas"] += 1
+            por_tipo[t]["total"] = round(por_tipo[t]["total"] + c["total"], 2)
+        top = [dict(r) for r in conn.execute(
+            "SELECT i.nome, COALESCE(i.nome2,'') AS nome2, COALESCE(i.meia,0) AS meia,"
+            " SUM(i.qtd) AS qtd, SUM(i.qtd*i.preco) AS valor"
+            " FROM itens i JOIN comandas c ON c.id=i.comanda_id"
+            " WHERE c.status='fechada' AND date(c.fechamento) BETWEEN ? AND ?"
+            " GROUP BY i.nome, COALESCE(i.nome2,''), COALESCE(i.meia,0)"
+            " ORDER BY qtd DESC LIMIT 15",
+            (inicio, fim))]
+        for t in top:
+            t["nome"] = nome_item(t)
+        return {
+            "inicio": inicio, "fim": fim,
+            "comandas_fechadas": len(fechadas), "total_vendido": total,
+            "ticket_medio": round(total_fechadas / len(fechadas), 2) if fechadas else 0,
+            "por_forma_pagamento": por_forma, "por_garcom": por_garcom,
+            "por_tipo": por_tipo,
+            "mais_vendidos": top, "comandas": fechadas[-100:],
+        }
+
+    def caixa_estado(self, conn):
+        atual = conn.execute(
+            "SELECT * FROM caixa WHERE status='aberto' ORDER BY id DESC").fetchone()
+        historico = [dict(r) for r in conn.execute(
+            "SELECT * FROM caixa WHERE status='fechado' ORDER BY id DESC LIMIT 15")]
+        estado = {"atual": None, "historico": historico}
+        if atual:
+            movs = [dict(r) for r in conn.execute(
+                "SELECT * FROM caixa_mov WHERE caixa_id=? ORDER BY id", (atual["id"],))]
+            vendas = [dict(r) for r in conn.execute(
+                "SELECT * FROM comandas WHERE status='fechada' AND fechamento>=?",
+                (atual["abertura"],))]
+            por_forma = recebido_por_forma(conn, desde=atual["abertura"])
+            sangrias = sum(m["valor"] for m in movs if m["tipo"] == "sangria")
+            suprimentos = sum(m["valor"] for m in movs if m["tipo"] == "suprimento")
+            # sem separacao por forma: conferencia pelo total recebido
+            # (a quebra por forma e pelo relatorio da maquininha)
+            esperado = round(atual["fundo"] + sum(por_forma.values())
+                             + suprimentos - sangrias, 2)
+            estado["atual"] = {
+                **dict(atual), "movimentacoes": movs, "por_forma_pagamento": por_forma,
+                "total_vendas": round(sum(por_forma.values()), 2),
+                "comandas_fechadas": len(vendas),
+                "sangrias": round(sangrias, 2), "suprimentos": round(suprimentos, 2),
+                "esperado_dinheiro": esperado,
+            }
+        return estado
+
+    def do_POST(self):
+        try:
+            self._do_POST()
+        except (ValueError, BrokenPipeError, ConnectionResetError) as e:
+            self._erro_seguro(e)
+        except Exception:
+            self._erro_seguro(RuntimeError())
+
+    def _ler_corpo_zip(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ValueError("requisicao invalida")
+        if n <= 0:
+            raise ValueError("Nenhum arquivo foi enviado. Escolha o .zip da nova versao.")
+        if n > LIMITE_ZIP:
+            raise ValueError("O arquivo e grande demais para ser o pacote do sistema "
+                             "(limite de 10 MB).")
+        return self.rfile.read(n)
+
+    def _do_POST(self):
+        path = urlparse(self.path).path
+        # v18: atualizador recebe o .zip cru (admin apenas). Content-Type
+        # proprio (application/zip) mantem a protecao anti-CSRF: formulario
+        # de outro site nao consegue enviar esse tipo sem preflight.
+        if path in ("/api/atualizacao/verificar", "/api/atualizacao/aplicar"):
+            if "application/zip" not in (self.headers.get("Content-Type") or ""):
+                return self.send_json({"erro": "requisicao invalida"}, 400)
+            with _lock, db() as conn:
+                user, erro = self.exige_login(conn, path)
+                if erro:
+                    return
+                pacote = _validar_pacote(self._ler_corpo_zip())
+                versao_pacote = pacote["versao"]
+                mais_nova = _versao_tuple(versao_pacote) > _versao_tuple(VERSAO)
+                if path == "/api/atualizacao/verificar":
+                    aviso = ""
+                    if not mais_nova:
+                        aviso = (f"Este pacote e da versao v{versao_pacote.split('.')[0]}, "
+                                 f"igual ou mais antiga que a instalada "
+                                 f"(v{VERSAO.split('.')[0]}). Normalmente nao se atualiza "
+                                 "para tras.")
+                    return self.send_json({
+                        "versao_atual": VERSAO, "versao_pacote": versao_pacote,
+                        "arquivos": sorted(pacote["arquivos"]),
+                        "pode_atualizar": mais_nova, "aviso": aviso})
+                forcar = (parse_qs(urlparse(self.path).query).get("forcar")
+                          or [""])[0] == "1"
+                if not mais_nova and not forcar:
+                    return self.send_json(
+                        {"erro": f"O pacote e da versao v{versao_pacote.split('.')[0]}, "
+                                 f"igual ou mais antiga que a instalada "
+                                 f"(v{VERSAO.split('.')[0]}), e nao foi aplicado."}, 400)
+                backup_nome, backup_caminho = _backup_pre_atualizacao(conn)
+                try:
+                    _aplicar_arquivos(pacote["arquivos"], backup_caminho)
+                except Exception:
+                    _registrar_atualizacao(conn, user["nome"], VERSAO,
+                                           versao_pacote, backup_nome, "falhou")
+                    return self.send_json(
+                        {"erro": "A atualizacao falhou no meio e os arquivos anteriores "
+                                 "foram restaurados do backup. O sistema continua na "
+                                 f"versao v{VERSAO.split('.')[0]}."}, 500)
+                _registrar_atualizacao(conn, user["nome"], VERSAO,
+                                       versao_pacote, backup_nome, "ok")
+                reiniciando = _reiniciar_sistema()
+                return self.send_json({
+                    "ok": True, "de_versao": VERSAO, "para_versao": versao_pacote,
+                    "backup": backup_nome, "reiniciando": reiniciando})
+        # v19: "Verificar agora" (admin) baixa da internet; roda fora do
+        # lock principal para nao travar mesas/comandas durante a rede.
+        # A rota comeca com /api/atualizacao, entao exige_login ja
+        # devolve 403 para garcom.
+        if path == "/api/atualizacao/verificar-agora":
+            if "application/json" not in (self.headers.get("Content-Type") or ""):
+                return self.send_json({"erro": "requisicao invalida"}, 400)
+            self.body_json()
+            with _lock, db() as conn:
+                user, erro = self.exige_login(conn, path)
+                if erro:
+                    return
+            return self.send_json(verificar_atualizacao_auto("manual"))
+        # POST da API so em JSON: formulario de outro site nao consegue
+        # disparar acao com o cookie do garcom/admin (anti-CSRF junto
+        # com o SameSite=Lax do cookie)
+        if "application/json" not in (self.headers.get("Content-Type") or ""):
+            return self.send_json({"erro": "requisicao invalida"}, 400)
+        dados = self.body_json()
+        with _lock, db() as conn:
+            # ---- login / logout ----
+            if path == "/api/login":
+                login = _txt(dados.get("login"), 60).lower()
+                chave_tent = (self.client_address[0], login)
+                falhas, bloqueado_ate = _tentativas_login.get(chave_tent, (0, 0))
+                if time.time() < bloqueado_ate:
+                    espera = int(bloqueado_ate - time.time()) + 1
+                    return self.send_json(
+                        {"erro": f"Muitas tentativas. Aguarde {espera} segundos "
+                                 "e tente de novo."}, 429)
+                user = conn.execute(
+                    "SELECT * FROM usuarios WHERE lower(login)=? AND ativo=1",
+                    (login,)).fetchone()
+                senha_ok = confere_senha(
+                    str(dados.get("senha") or "")[:200],
+                    user["senha_hash"] if user else _HASH_DUMMY)
+                if not user or not senha_ok:
+                    falhas += 1
+                    # 5 erros seguidos: trava 1 min; depois, 5 min
+                    bloqueio = 0
+                    if falhas >= 10:
+                        bloqueio = time.time() + 300
+                    elif falhas >= 5:
+                        bloqueio = time.time() + 60
+                    _tentativas_login[chave_tent] = (falhas, bloqueio)
+                    return self.send_json(
+                        {"erro": "Usuario ou senha incorretos."}, 401)
+                _tentativas_login.pop(chave_tent, None)
+                token = secrets.token_urlsafe(32)
+                conn.execute(
+                    "INSERT INTO sessoes(token,usuario_id,criado_em) VALUES(?,?,?)",
+                    (_hash_token(token), user["id"], agora()))
+                conn.commit()
+                return self.send_json(
+                    {"usuario": self.user_dict(user),
+                     "config": _config_publica(conn, user),
+                     "versao": VERSAO,
+                     "aviso_senha_padrao": _aviso_senha_padrao(user),
+                     "atualizacao_aviso": _aviso_atualizacao_admin(conn, user),
+                     "bar": bar_estado(conn)},
+                    cookie=(f"sessao={token}; Path=/; HttpOnly; "
+                            f"SameSite=Lax; Max-Age={SESSAO_DIAS * 86400}"))
+            if path == "/api/logout":
+                conn.execute("DELETE FROM sessoes WHERE token=?", (_hash_token(self.token()),))
+                conn.commit()
+                return self.send_json({"ok": True},
+                                      cookie="sessao=; Path=/; HttpOnly; Max-Age=0")
+            user, erro = self.exige_login(conn, path)
+            if erro:
+                return
+            cfg = config(conn)
+            nome_user = user["nome"]
+
+            # ---- categorias (admin) ----
+            if path == "/api/categorias":
+                nome = _txt(dados.get("nome"), 60)
+                if not nome:
+                    return self.send_json({"erro": "Informe o nome da categoria."}, 400)
+                if categoria_canonica(conn, nome):
+                    return self.send_json({"erro": "Ja existe uma categoria com esse nome."}, 400)
+                enviar = 1 if dados.get("enviar_cozinha", True) else 0
+                cur = conn.execute(
+                    "INSERT INTO categorias(nome,enviar_cozinha) VALUES(?,?)",
+                    (nome, enviar))
+                conn.commit()
+                return self.send_json({"id": cur.lastrowid, "nome": nome,
+                                       "enviar_cozinha": enviar})
+            if path == "/api/categorias/editar":
+                cat = conn.execute("SELECT * FROM categorias WHERE id=?",
+                                   (dados.get("id"),)).fetchone()
+                if not cat:
+                    return self.send_json({"erro": "categoria nao encontrada"}, 404)
+                nome = (dados.get("nome") or "").strip()
+                if not nome:
+                    return self.send_json({"erro": "Informe o nome da categoria."}, 400)
+                existente = categoria_canonica(conn, nome)
+                if existente and existente.lower() != cat["nome"].lower():
+                    return self.send_json({"erro": "Ja existe uma categoria com esse nome."}, 400)
+                enviar = cat["enviar_cozinha"]
+                if "enviar_cozinha" in dados:
+                    enviar = 1 if dados.get("enviar_cozinha") else 0
+                conn.execute("UPDATE categorias SET nome=?, enviar_cozinha=? WHERE id=?",
+                             (nome, enviar, cat["id"]))
+                conn.execute("UPDATE produtos SET categoria=?"
+                             " WHERE categoria=? COLLATE NOCASE", (nome, cat["nome"]))
+                conn.commit()
+                return self.send_json({"ok": True, "nome": nome,
+                                       "enviar_cozinha": enviar})
+            if path == "/api/categorias/cozinha":
+                cat = conn.execute("SELECT * FROM categorias WHERE id=?",
+                                   (dados.get("id"),)).fetchone()
+                if not cat:
+                    return self.send_json({"erro": "categoria nao encontrada"}, 404)
+                enviar = 1 if dados.get("enviar_cozinha") else 0
+                conn.execute("UPDATE categorias SET enviar_cozinha=? WHERE id=?",
+                             (enviar, cat["id"]))
+                conn.commit()
+                return self.send_json({"ok": True, "id": cat["id"],
+                                       "nome": cat["nome"],
+                                       "enviar_cozinha": enviar})
+            if path == "/api/categorias/excluir":
+                cat = conn.execute("SELECT * FROM categorias WHERE id=?",
+                                   (dados.get("id"),)).fetchone()
+                if not cat:
+                    return self.send_json({"erro": "categoria nao encontrada"}, 404)
+                em_uso = conn.execute(
+                    "SELECT COUNT(*) c FROM produtos WHERE categoria=? COLLATE NOCASE",
+                    (cat["nome"],)).fetchone()["c"]
+                if em_uso:
+                    return self.send_json(
+                        {"erro": f"A categoria '{cat['nome']}' tem {em_uso} produto(s) e nao"
+                                 " pode ser excluida. Mude a categoria desses produtos antes."},
+                        400)
+                conn.execute("DELETE FROM categorias WHERE id=?", (cat["id"],))
+                conn.commit()
+                return self.send_json({"ok": True})
+
+            # ---- produtos (admin) ----
+            if path == "/api/produtos/importar-cardapio-zero-grau":
+                # v17: cadastra/atualiza os 49 itens do cardapio Zero
+                # Grau (6 categorias na ordem da foto). Idempotente,
+                # nao apaga produto manual nem mexe em estoque/custo.
+                # Rota POST /api/produtos/* ja e admin-only (exige_login).
+                resumo = importar_cardapio_zero_grau(conn)
+                conn.commit()
+                return self.send_json(resumo)
+            if path == "/api/produtos":
+                nome = _txt(dados.get("nome"), 120)
+                if not nome:
+                    return self.send_json({"erro": "nome obrigatorio"}, 400)
+                categoria = categoria_canonica(conn, dados.get("categoria"))
+                if not categoria:
+                    return self.send_json(
+                        {"erro": "Escolha uma categoria cadastrada. Se ainda nao houver"
+                                 " nenhuma, cadastre a categoria primeiro."}, 400)
+                estoque_ini = _num(dados.get("estoque") or 0, 0, 1000000, "estoque")
+                cur = conn.execute(
+                    "INSERT INTO produtos(nome,preco,categoria,custo,estoque_minimo,"
+                    "controla_estoque,permite_meia) VALUES(?,?,?,?,?,?,?)",
+                    (nome, _num(dados.get("preco") or 0, 0, 1000000, "preco"), categoria,
+                     _num(dados.get("custo") or 0, 0, 1000000, "custo"),
+                     _num(dados.get("estoque_minimo") or 0, 0, 1000000, "estoque minimo"),
+                     1 if dados.get("controla_estoque", True) else 0,
+                     1 if dados.get("permite_meia") else 0))
+                if estoque_ini:
+                    prod = conn.execute("SELECT * FROM produtos WHERE id=?",
+                                        (cur.lastrowid,)).fetchone()
+                    movimentar_estoque(conn, prod, estoque_ini, "entrada",
+                                       "estoque inicial", nome_user)
+                conn.commit()
+                return self.send_json({"id": cur.lastrowid})
+            if path == "/api/produtos/editar":
+                # v19: Produtos e so cadastro do cardapio (nome, preco,
+                # categoria, meia, ativo). Custo/minimo/controla sao da
+                # tela Estoque: se nao vierem no pedido, ficam como
+                # estao (editar preco nunca zera o estoque).
+                atual_prod = conn.execute(
+                    "SELECT * FROM produtos WHERE id=?",
+                    (dados.get("id"),)).fetchone()
+                if not atual_prod:
+                    return self.send_json({"erro": "produto nao encontrado"}, 404)
+                categoria = categoria_canonica(conn, dados.get("categoria"))
+                if not categoria:
+                    return self.send_json(
+                        {"erro": "Escolha uma categoria cadastrada. Se ainda nao houver"
+                                 " nenhuma, cadastre a categoria primeiro."}, 400)
+                nome_ed = _txt(dados.get("nome"), 120)
+                if not nome_ed:
+                    return self.send_json({"erro": "nome obrigatorio"}, 400)
+                conn.execute(
+                    "UPDATE produtos SET nome=?, preco=?, categoria=?, ativo=?, custo=?,"
+                    " estoque_minimo=?, controla_estoque=?, permite_meia=? WHERE id=?",
+                    (nome_ed, _num(dados.get("preco") or 0, 0, 1000000, "preco"),
+                     categoria,
+                     1 if dados.get("ativo", True) else 0,
+                     _num(dados["custo"], 0, 1000000, "custo")
+                     if "custo" in dados else atual_prod["custo"],
+                     _num(dados["estoque_minimo"], 0, 1000000, "estoque minimo")
+                     if "estoque_minimo" in dados
+                     else atual_prod["estoque_minimo"],
+                     (1 if dados.get("controla_estoque") else 0)
+                     if "controla_estoque" in dados
+                     else atual_prod["controla_estoque"],
+                     1 if dados.get("permite_meia") else 0, dados.get("id")))
+                conn.commit()
+                return self.send_json({"ok": True})
+            if path == "/api/produtos/excluir":
+                conn.execute("DELETE FROM produtos WHERE id=?", (dados.get("id"),))
+                conn.commit()
+                return self.send_json({"ok": True})
+
+            # ---- estoque (admin) ----
+            if path == "/api/estoque/editar":
+                # v19: dados de quantidade ficam na tela Estoque (custo,
+                # minimo, controla ou nao). Nao mexe em preco/categoria.
+                prod = conn.execute("SELECT * FROM produtos WHERE id=?",
+                                    (dados.get("produto_id"),)).fetchone()
+                if not prod:
+                    return self.send_json({"erro": "produto nao encontrado"}, 404)
+                conn.execute(
+                    "UPDATE produtos SET custo=?, estoque_minimo=?,"
+                    " controla_estoque=? WHERE id=?",
+                    (_num(dados["custo"], 0, 1000000, "custo")
+                     if "custo" in dados else prod["custo"],
+                     _num(dados["estoque_minimo"], 0, 1000000, "estoque minimo")
+                     if "estoque_minimo" in dados else prod["estoque_minimo"],
+                     (1 if dados.get("controla_estoque") else 0)
+                     if "controla_estoque" in dados
+                     else prod["controla_estoque"],
+                     prod["id"]))
+                conn.commit()
+                return self.send_json({"ok": True})
+            if path == "/api/estoque/movimentar":
+                prod = conn.execute("SELECT * FROM produtos WHERE id=?",
+                                    (dados.get("produto_id"),)).fetchone()
+                if not prod:
+                    return self.send_json({"erro": "produto nao encontrado"}, 404)
+                tipo = dados.get("tipo") or "entrada"
+                qtd = _num(dados.get("qtd") or 0, 0, 1000000, "quantidade")
+                if tipo == "entrada":
+                    if qtd <= 0:
+                        return self.send_json({"erro": "quantidade deve ser positiva"}, 400)
+                    delta = qtd
+                elif tipo == "ajuste":
+                    delta = round(qtd - (prod["estoque"] or 0), 3)  # qtd = saldo correto
+                else:
+                    return self.send_json({"erro": "tipo invalido"}, 400)
+                saldo = movimentar_estoque(conn, prod, delta, tipo,
+                                           _txt(dados.get("obs"), 200), nome_user)
+                conn.commit()
+                return self.send_json({"ok": True, "estoque": saldo})
+
+            # ---- usuarios (admin) ----
+            if path == "/api/usuarios":
+                login = _txt(dados.get("login"), 60).lower()
+                if not login or not dados.get("senha"):
+                    return self.send_json({"erro": "login e senha obrigatorios"}, 400)
+                erro_senha = _senha_valida(dados.get("senha"))
+                if erro_senha:
+                    return self.send_json({"erro": erro_senha}, 400)
+                perfil = dados.get("perfil") if dados.get("perfil") in ("admin", "garcom") else "garcom"
+                try:
+                    cur = conn.execute(
+                        "INSERT INTO usuarios(nome,login,senha_hash,perfil,criado_em)"
+                        " VALUES(?,?,?,?,?)",
+                        ((dados.get("nome") or login).strip(), login,
+                         hash_senha(dados["senha"]), perfil, agora()))
+                except sqlite3.IntegrityError:
+                    return self.send_json({"erro": "ja existe usuario com esse login"}, 400)
+                conn.commit()
+                return self.send_json({"id": cur.lastrowid})
+            if path == "/api/usuarios/editar":
+                alvo = conn.execute("SELECT * FROM usuarios WHERE id=?",
+                                    (dados.get("id"),)).fetchone()
+                if not alvo:
+                    return self.send_json({"erro": "usuario nao encontrado"}, 404)
+                perfil = dados.get("perfil") if dados.get("perfil") in ("admin", "garcom") else alvo["perfil"]
+                ativo = 1 if dados.get("ativo", True) else 0
+                if alvo["id"] == user["id"] and (not ativo or perfil != "admin"):
+                    return self.send_json(
+                        {"erro": "Voce nao pode desativar nem rebaixar o proprio usuario."}, 400)
+                conn.execute("UPDATE usuarios SET nome=?, perfil=?, ativo=? WHERE id=?",
+                             ((dados.get("nome") or alvo["nome"]).strip(), perfil, ativo, alvo["id"]))
+                if dados.get("senha"):
+                    erro_senha = _senha_valida(dados.get("senha"))
+                    if erro_senha:
+                        return self.send_json({"erro": erro_senha}, 400)
+                    conn.execute("UPDATE usuarios SET senha_hash=? WHERE id=?",
+                                 (hash_senha(dados["senha"]), alvo["id"]))
+                    conn.execute("DELETE FROM sessoes WHERE usuario_id=? AND token<>?",
+                                 (alvo["id"], _hash_token(self.token())))
+                if not ativo:
+                    conn.execute("DELETE FROM sessoes WHERE usuario_id=?", (alvo["id"],))
+                conn.commit()
+                return self.send_json({"ok": True})
+
+            # ---- fornecedores e compras (admin) ----
+            if path == "/api/fornecedores":
+                nome = (dados.get("nome") or "").strip()
+                if not nome:
+                    return self.send_json({"erro": "nome obrigatorio"}, 400)
+                if dados.get("id"):
+                    conn.execute("UPDATE fornecedores SET nome=?, telefone=?, obs=?, ativo=?"
+                                 " WHERE id=?",
+                                 (nome, (dados.get("telefone") or "").strip(),
+                                  _txt(dados.get("obs"), 200),
+                                  1 if dados.get("ativo", True) else 0, dados["id"]))
+                    conn.commit()
+                    return self.send_json({"ok": True})
+                cur = conn.execute(
+                    "INSERT INTO fornecedores(nome,telefone,obs) VALUES(?,?,?)",
+                    (nome, (dados.get("telefone") or "").strip(),
+                     _txt(dados.get("obs"), 200)))
+                conn.commit()
+                return self.send_json({"id": cur.lastrowid})
+            if path == "/api/compras":
+                prod = conn.execute("SELECT * FROM produtos WHERE id=?",
+                                    (dados.get("produto_id"),)).fetchone()
+                qtd = _num(dados.get("qtd") or 0, 0, 1000000, "quantidade")
+                if not prod or qtd <= 0:
+                    return self.send_json({"erro": "produto e quantidade obrigatorios"}, 400)
+                custo = _num(dados.get("custo_unit") or 0, 0, 1000000, "custo")
+                cur = conn.execute(
+                    "INSERT INTO compras(fornecedor_id,produto_id,nome,qtd,custo_unit,total,usuario,criado_em)"
+                    " VALUES(?,?,?,?,?,?,?,?)",
+                    (dados.get("fornecedor_id") or None, prod["id"], prod["nome"], qtd,
+                     custo, round(qtd * custo, 2), nome_user, agora()))
+                if custo:
+                    conn.execute("UPDATE produtos SET custo=? WHERE id=?", (custo, prod["id"]))
+                movimentar_estoque(conn, prod, qtd, "entrada", "compra", nome_user)
+                conn.commit()
+                return self.send_json({"id": cur.lastrowid})
+
+            # ---- caixa (admin) ----
+            if path == "/api/caixa/abrir":
+                if conn.execute("SELECT 1 FROM caixa WHERE status='aberto'").fetchone():
+                    return self.send_json({"erro": "Ja existe um caixa aberto."}, 400)
+                conn.execute(
+                    "INSERT INTO caixa(abertura,fundo,usuario_abertura) VALUES(?,?,?)",
+                    (agora(), _num(dados.get("fundo") or 0, 0, 10000000, "fundo"), nome_user))
+                conn.commit()
+                return self.send_json(self.caixa_estado(conn))
+            if path == "/api/caixa/movimentar":
+                atual = conn.execute(
+                    "SELECT * FROM caixa WHERE status='aberto'").fetchone()
+                tipo = dados.get("tipo")
+                valor = _num(dados.get("valor") or 0, 0, 10000000, "valor")
+                if not atual:
+                    return self.send_json({"erro": "Nenhum caixa aberto."}, 400)
+                if tipo not in ("sangria", "suprimento") or valor <= 0:
+                    return self.send_json({"erro": "tipo ou valor invalido"}, 400)
+                conn.execute(
+                    "INSERT INTO caixa_mov(caixa_id,tipo,valor,obs,usuario,criado_em)"
+                    " VALUES(?,?,?,?,?,?)",
+                    (atual["id"], tipo, valor, _txt(dados.get("obs"), 200),
+                     nome_user, agora()))
+                conn.commit()
+                return self.send_json(self.caixa_estado(conn))
+            if path == "/api/caixa/fechar":
+                estado = self.caixa_estado(conn)
+                if not estado["atual"]:
+                    return self.send_json({"erro": "Nenhum caixa aberto."}, 400)
+                atual = estado["atual"]
+                contado = dados.get("contado")
+                contado = (_num(contado, 0, 10000000, "valor contado")
+                           if contado not in (None, "") else None)
+                diferenca = (round(contado - atual["esperado_dinheiro"], 2)
+                             if contado is not None else None)
+                conn.execute(
+                    "UPDATE caixa SET status='fechado', fechamento=?, usuario_fechamento=?,"
+                    " total_vendas=?, esperado_dinheiro=?, contado=?, diferenca=?, obs=?"
+                    " WHERE id=?",
+                    (agora(), nome_user, atual["total_vendas"], atual["esperado_dinheiro"],
+                     contado, diferenca, _txt(dados.get("obs"), 200), atual["id"]))
+                conn.commit()
+                backup_diario()
+                return self.send_json(self.caixa_estado(conn))
+
+            # ---- v19: chave da auto-atualizacao (admin) ----
+            if path == "/api/atualizacao/automatica":
+                ligada = bool(dados.get("ligada"))
+                conn.execute(
+                    "INSERT INTO config(chave,valor)"
+                    " VALUES('atualizacao_automatica',?)"
+                    " ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor",
+                    ("1" if ligada else "0",))
+                conn.commit()
+                if ligada:
+                    # ligar ja dispara uma verificacao em segundo plano
+                    threading.Thread(
+                        target=verificar_atualizacao_auto,
+                        args=("ao ligar",), daemon=True).start()
+                return self.send_json({"ok": True,
+                                       "automatica": _auto_publico(conn)})
+
+            # ---- atualizador: restaurar backup (admin) ----
+            if path == "/api/atualizacao/restaurar":
+                nome_backup = _txt(dados.get("backup"), 120)
+                if not re.fullmatch(r"atualizacao-[A-Za-z0-9_.-]+", nome_backup):
+                    return self.send_json({"erro": "backup invalido"}, 400)
+                pasta_backups = os.path.realpath(os.path.join(BASE_DIR, "backups"))
+                origem = os.path.realpath(os.path.join(pasta_backups, nome_backup))
+                if os.path.dirname(origem) != pasta_backups or not os.path.isdir(origem):
+                    return self.send_json({"erro": "backup nao encontrado"}, 404)
+                arquivos = {}
+                for arq in ARQUIVOS_SISTEMA:
+                    caminho = os.path.join(origem, arq)
+                    if os.path.isfile(caminho):
+                        with open(caminho, "rb") as f:
+                            arquivos[arq] = f.read()
+                if not all(a in arquivos for a in ARQUIVOS_OBRIGATORIOS):
+                    return self.send_json(
+                        {"erro": "Esse backup esta incompleto e nao pode ser restaurado."},
+                        400)
+                try:
+                    app_txt = arquivos["app.py"].decode("utf-8")
+                    compile(app_txt, "app.py", "exec")
+                except Exception:
+                    return self.send_json(
+                        {"erro": "Esse backup esta com o programa danificado e nao "
+                                 "foi restaurado."}, 400)
+                m = re.search(r'^VERSAO\s*=\s*"(\d+(?:\.\d+)*)"', app_txt, re.M)
+                versao_backup = m.group(1) if m else "?"
+                # backup do estado atual antes de restaurar (da para voltar)
+                backup_nome, backup_caminho = _backup_pre_atualizacao(
+                    conn, "antes-de-restaurar")
+                try:
+                    _aplicar_arquivos(arquivos, backup_caminho)
+                except Exception:
+                    _registrar_atualizacao(conn, nome_user, VERSAO,
+                                           versao_backup, backup_nome,
+                                           "restauracao falhou")
+                    return self.send_json(
+                        {"erro": "A restauracao falhou e os arquivos atuais foram "
+                                 "mantidos."}, 500)
+                _registrar_atualizacao(conn, nome_user, VERSAO, versao_backup,
+                                       backup_nome, "restaurado")
+                reiniciando = _reiniciar_sistema()
+                return self.send_json({
+                    "ok": True, "de_versao": VERSAO, "para_versao": versao_backup,
+                    "backup": backup_nome, "reiniciando": reiniciando,
+                    "obs": "So os arquivos do programa foram restaurados; "
+                           "o banco de dados atual foi mantido."})
+
+            # ---- configuracoes (admin) ----
+            if path == "/api/config":
+                limites = {"num_mesas": (1, 500), "num_mesas_delivery": (0, 200),
+                           "taxa_servico": (0, 100), "impressora_porta": (1, 65535)}
+                for chave in CONFIG_PADRAO:
+                    if chave in dados:
+                        valor = _txt(dados[chave], 120)
+                        if chave in limites:
+                            lo, hi = limites[chave]
+                            valor = str(_num(valor or 0, lo, hi, chave))
+                            if chave != "taxa_servico":
+                                valor = str(int(float(valor)))
+                        if chave == "atualizacao_automatica":
+                            valor = "1" if valor not in ("0", "", "false") else "0"
+                        if chave == "impressora_ip" and valor and not all(
+                                c.isalnum() or c in ".-" for c in valor):
+                            return self.send_json(
+                                {"erro": "IP da impressora invalido"}, 400)
+                        conn.execute(
+                            "INSERT INTO config(chave,valor) VALUES(?,?)"
+                            " ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor",
+                            (chave, valor))
+                conn.commit()
+                return self.send_json({"config": config(conn)})
+
+            # ---- abrir / fechar o bar (admin) ----
+            if path == "/api/bar/abrir":
+                if bar_sessao_atual(conn):
+                    return self.send_json({"erro": "O bar ja esta aberto."}, 400)
+                marco = conn.execute(
+                    "SELECT COALESCE(MAX(id),0) m FROM estoque_mov").fetchone()["m"]
+                cur = conn.execute(
+                    "INSERT INTO bar_sessoes(abertura,usuario_abertura,status,"
+                    "estoque_mov_id_abertura) VALUES(?,?,'aberto',?)",
+                    (agora(), nome_user, marco))
+                conn.commit()
+                return self.send_json({"ok": True, "bar": bar_estado(conn),
+                                       "sessao_id": cur.lastrowid})
+            if path == "/api/bar/fechar":
+                sessao = bar_sessao_atual(conn)
+                if not sessao:
+                    return self.send_json({"erro": "O bar ja esta fechado."}, 400)
+                abertas = []
+                for r in conn.execute(
+                        "SELECT * FROM comandas WHERE status='aberta' ORDER BY tipo, mesa"):
+                    c = comanda_dict(conn, r, taxa_padrao(cfg))
+                    abertas.append({"mesa": c["mesa"], "tipo": c["tipo"],
+                                    "mesas_grupo": c["mesas_grupo"],
+                                    "rotulo": rotulo_mesas(c),
+                                    "garcom": c["garcom"],
+                                    "saldo": c["saldo"]})
+                if abertas and not dados.get("confirmar"):
+                    rotulos = ", ".join(a["rotulo"] for a in abertas)
+                    return self.send_json({
+                        "precisa_confirmacao": True,
+                        "mesas_abertas": abertas,
+                        "mensagem": (f"Ainda ha mesa(s) aberta(s): {rotulos}. "
+                                     "Fechar o bar mesmo assim? As comandas "
+                                     "continuam abertas para o proximo dia."),
+                    })
+                fechamento = agora()
+                rel = gerar_relatorio_dia(conn, cfg, sessao, fechamento, nome_user)
+                rel_estoque = rel["estoque"]
+                texto_estoque = texto_relatorio_estoque(cfg, rel_estoque)
+                # impressao e historico levam os dois relatorios juntos
+                texto = texto_relatorio_dia(cfg, rel) + "\n" + texto_estoque
+                conn.execute(
+                    "UPDATE bar_sessoes SET status='fechado', fechamento=?,"
+                    " usuario_fechamento=?, relatorio_json=?, relatorio_texto=?,"
+                    " relatorio_estoque_json=?, relatorio_estoque_texto=?"
+                    " WHERE id=? AND status='aberto'",
+                    (fechamento, nome_user,
+                     json.dumps(rel, ensure_ascii=False), texto,
+                     json.dumps(rel_estoque, ensure_ascii=False), texto_estoque,
+                     sessao["id"]))
+                conn.commit()
+                backup_diario()
+                # v19: atualizacao pendente entra agora que o bar fechou
+                # (thread apos a resposta; reconfere a seguranca la)
+                estado_auto = _auto_estado(conn)
+                pendente_auto = estado_auto["pendente_versao"]
+                aplicar_pendente = bool(
+                    pendente_auto
+                    and _comparar_versoes(pendente_auto, VERSAO) > 0
+                    and _auto_ligada(conn)
+                    and os.path.isdir(_pasta_pendente()))
+                impresso = imprimir_texto(cfg, texto)
+                erro_impressora = bool(
+                    (cfg.get("impressora_ip") or "").strip() and not impresso)
+                if aplicar_pendente:
+                    aplicar_pendente_ao_fechar_bar()
+                return self.send_json({
+                    "ok": True, "bar": bar_estado(conn),
+                    "atualizacao": {
+                        "pendente_versao": pendente_auto,
+                        "aplicando": aplicar_pendente,
+                    },
+                    "relatorio": rel, "texto": texto,
+                    "relatorio_estoque": rel_estoque,
+                    "texto_estoque": texto_estoque,
+                    "impresso": impresso, "erro_impressora": erro_impressora,
+                    "mensagem": ("Bar fechado, mas a impressora nao respondeu. "
+                                 "O relatorio ficou guardado e pode ser "
+                                 "impresso pelo navegador."
+                                 if erro_impressora else "Bar fechado."),
+                })
+
+            # ---- comandas (admin e garcom) ----
+            if path == "/api/comandas/abrir":
+                mesa = int(dados.get("mesa") or 0)
+                tipo = dados.get("tipo") if dados.get("tipo") in ("salao", "delivery") else "salao"
+                limite = num_mesas_delivery(cfg) if tipo == "delivery" else num_mesas(cfg)
+                if not 1 <= mesa <= limite:
+                    return self.send_json({"erro": "mesa invalida"}, 400)
+                existente = conn.execute(
+                    "SELECT * FROM comandas WHERE mesa=? AND COALESCE(tipo,'salao')=?"
+                    " AND status='aberta'", (mesa, tipo)).fetchone()
+                if not existente:
+                    existente = conn.execute(
+                        "SELECT c.* FROM mesas_juntadas j JOIN comandas c ON c.id=j.comanda_id"
+                        " WHERE j.mesa=? AND j.tipo=? AND c.status='aberta'",
+                        (mesa, tipo)).fetchone()
+                if existente:
+                    return self.send_json({"comanda": comanda_dict(conn, existente, taxa_padrao(cfg))})
+                if not bar_sessao_atual(conn):
+                    return self.send_json(
+                        {"erro": "Bar fechado. Peca ao administrador para "
+                                 "abrir o bar antes de abrir mesas."}, 400)
+                cur = conn.execute(
+                    "INSERT INTO comandas(mesa,tipo,garcom,usuario_id,abertura,taxa_percent,"
+                    "cliente_nome,cliente_telefone,entrega_obs)"
+                    " VALUES(?,?,?,?,?,?,?,?,?)",
+                    (mesa, tipo, nome_user, user["id"], agora(), taxa_padrao(cfg),
+                     _txt(dados.get("cliente_nome"), 120),
+                     _txt(dados.get("cliente_telefone"), 30),
+                     _txt(dados.get("entrega_obs"), 300)))
+                conn.commit()
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cur.lastrowid,)).fetchone()
+                return self.send_json({"comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
+            if path == "/api/comandas/cliente":
+                row = conn.execute("SELECT * FROM comandas WHERE id=?",
+                                   (dados.get("comanda_id"),)).fetchone()
+                if not row or row["status"] != "aberta":
+                    return self.send_json({"erro": "comanda nao esta aberta"}, 400)
+                conn.execute(
+                    "UPDATE comandas SET cliente_nome=?, cliente_telefone=?,"
+                    " entrega_obs=? WHERE id=?",
+                    (_txt(dados.get("cliente_nome"), 120),
+                     _txt(dados.get("cliente_telefone"), 30),
+                     _txt(dados.get("entrega_obs"), 300), row["id"]))
+                conn.commit()
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (row["id"],)).fetchone()
+                return self.send_json({"comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
+            if path == "/api/comandas/lancar":
+                # v11: confirma a selecao inteira de uma vez — lanca os
+                # itens na comanda E ja envia para a cozinha os de
+                # categorias que enviam (so os recem-lancados; pendencias
+                # antigas continuam no botao manual de pendentes). Se a
+                # impressora falhar, os itens ficam lancados e pendentes.
+                if not bar_sessao_atual(conn):
+                    return self.send_json(
+                        {"erro": "Bar fechado. Nao da para lancar itens; "
+                                 "peca ao administrador para abrir o bar."}, 400)
+                cid = dados.get("comanda_id")
+                row = conn.execute(
+                    "SELECT * FROM comandas WHERE id=? AND status='aberta'",
+                    (cid,)).fetchone()
+                if not row:
+                    return self.send_json(
+                        {"erro": "Esta comanda já foi fechada ou cancelada. "
+                                 "Volte às mesas e abra a mesa de novo se precisar."}, 400)
+                entradas = dados.get("itens") or []
+                if not isinstance(entradas, list) or not entradas or len(entradas) > 200:
+                    return self.send_json(
+                        {"erro": "Selecione ao menos um item para lançar."}, 400)
+                # valida tudo antes de gravar: ou lanca a selecao
+                # inteira, ou nao lanca nada
+                validados = []
+                for e in entradas:
+                    if not isinstance(e, dict):
+                        return self.send_json({"erro": "item invalido"}, 400)
+                    prod = conn.execute("SELECT * FROM produtos WHERE id=?",
+                                        (e.get("produto_id"),)).fetchone()
+                    if not prod:
+                        return self.send_json(
+                            {"erro": "produto nao encontrado"}, 404)
+                    # v15: meia so em combinacao meia+meia (duas metades
+                    # completam uma porcao); meia sozinha nao lanca mais
+                    prod2 = None
+                    if e.get("produto2_id") is not None:
+                        prod2 = conn.execute(
+                            "SELECT * FROM produtos WHERE id=?",
+                            (e.get("produto2_id"),)).fetchone()
+                        if not prod2:
+                            return self.send_json(
+                                {"erro": "produto nao encontrado"}, 404)
+                    meia = 1 if (e.get("meia") or prod2) else 0
+                    if meia and not prod2:
+                        return self.send_json(
+                            {"erro": "Meia porção precisa da outra metade: "
+                                     "monte meia + meia para completar uma "
+                                     "porção inteira."}, 400)
+                    if meia and not (prod["permite_meia"]
+                                     and prod2["permite_meia"]):
+                        return self.send_json(
+                            {"erro": "Este produto não permite meia porção."}, 400)
+                    try:
+                        qtd = int(e.get("qtd") or 1)
+                    except (TypeError, ValueError):
+                        return self.send_json({"erro": "quantidade invalida"}, 400)
+                    preco = (round(round(prod["preco"] / 2, 2)
+                                   + round(prod2["preco"] / 2, 2), 2)
+                             if meia else prod["preco"])
+                    validados.append((prod, preco, max(1, min(999, qtd)), meia,
+                                      _txt(e.get("obs"), 200), prod2))
+                chave_dup = ("lancar", user["id"], cid,
+                             tuple(sorted((v[0]["id"], v[2], v[3],
+                                           v[5]["id"] if v[5] else 0)
+                                          for v in validados)))
+                if _duplicado(chave_dup):
+                    return self.send_json(
+                        {"ok": True, "duplicado": True,
+                         "comanda": comanda_dict(conn, row, taxa_padrao(cfg)),
+                         "lancados": {"itens": 0, "valor": 0},
+                         "cozinha": {"ok": True, "impresso": False, "itens": []}})
+                novos_ids = []
+                for prod, preco, qtd, meia, obs, prod2 in validados:
+                    cur = conn.execute(
+                        "INSERT INTO itens(comanda_id,produto_id,nome,preco,qtd,obs,meia,"
+                        "produto2_id,nome2,criado_em) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                        (cid, prod["id"], prod["nome"], preco, qtd, obs,
+                         meia, prod2["id"] if prod2 else None,
+                         prod2["nome"] if prod2 else "", agora()))
+                    novos_ids.append(cur.lastrowid)
+                conn.commit()  # lancado antes de imprimir: nada se perde
+                novos = [dict(r) for r in conn.execute(
+                    "SELECT i.*, CASE WHEN COALESCE(c.enviar_cozinha, 1)=1"
+                    " OR (i.produto2_id IS NOT NULL"
+                    "     AND COALESCE(c2.enviar_cozinha, 1)=1)"
+                    " THEN 1 ELSE 0 END AS vai_cozinha"
+                    " FROM itens i"
+                    " LEFT JOIN produtos p ON p.id=i.produto_id"
+                    " LEFT JOIN categorias c ON c.nome=p.categoria COLLATE NOCASE"
+                    " LEFT JOIN produtos p2 ON p2.id=i.produto2_id"
+                    " LEFT JOIN categorias c2 ON c2.nome=p2.categoria COLLATE NOCASE"
+                    " WHERE i.id IN (%s) ORDER BY i.id"
+                    % ",".join("?" * len(novos_ids)), novos_ids)]
+                para_cozinha = [i for i in novos if i["vai_cozinha"]]
+                if para_cozinha:
+                    cozinha = enviar_itens_cozinha(conn, cfg, row, para_cozinha)
+                else:
+                    cozinha = {"ok": True, "impresso": False, "itens": [],
+                               "sem_cozinha": True}
+                row = conn.execute("SELECT * FROM comandas WHERE id=?",
+                                   (cid,)).fetchone()
+                return self.send_json({
+                    "ok": True,
+                    "comanda": comanda_dict(conn, row, taxa_padrao(cfg)),
+                    "lancados": {
+                        "itens": sum(i["qtd"] for i in novos),
+                        "valor": round(sum(i["preco"] * i["qtd"]
+                                           for i in novos), 2)},
+                    "cozinha": cozinha})
+            if path == "/api/comandas/item":
+                if not bar_sessao_atual(conn):
+                    return self.send_json(
+                        {"erro": "Bar fechado. Nao da para lancar itens; "
+                                 "peca ao administrador para abrir o bar."}, 400)
+                cid = dados.get("comanda_id")
+                if not conn.execute("SELECT 1 FROM comandas WHERE id=? AND status='aberta'",
+                                    (cid,)).fetchone():
+                    return self.send_json(
+                        {"erro": "Esta comanda já foi fechada ou cancelada. "
+                                 "Volte às mesas e abra a mesa de novo se precisar."}, 400)
+                prod = conn.execute("SELECT * FROM produtos WHERE id=?",
+                                    (dados.get("produto_id"),)).fetchone()
+                if not prod:
+                    return self.send_json({"erro": "produto nao encontrado"}, 404)
+                prod2 = None
+                if dados.get("produto2_id") is not None:
+                    prod2 = conn.execute("SELECT * FROM produtos WHERE id=?",
+                                         (dados.get("produto2_id"),)).fetchone()
+                    if not prod2:
+                        return self.send_json(
+                            {"erro": "produto nao encontrado"}, 404)
+                meia = 1 if (dados.get("meia") or prod2) else 0
+                if meia and not prod2:
+                    return self.send_json(
+                        {"erro": "Meia porção precisa da outra metade: "
+                                 "monte meia + meia para completar uma "
+                                 "porção inteira."}, 400)
+                if meia and not (prod["permite_meia"] and prod2["permite_meia"]):
+                    return self.send_json(
+                        {"erro": "Este produto não permite meia porção."}, 400)
+                preco = (round(round(prod["preco"] / 2, 2)
+                               + round(prod2["preco"] / 2, 2), 2)
+                         if meia else prod["preco"])
+                try:
+                    qtd_item = max(1, min(999, int(dados.get("qtd") or 1)))
+                except (TypeError, ValueError):
+                    return self.send_json({"erro": "quantidade invalida"}, 400)
+                conn.execute(
+                    "INSERT INTO itens(comanda_id,produto_id,nome,preco,qtd,obs,meia,"
+                    "produto2_id,nome2,criado_em) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (cid, prod["id"], prod["nome"], preco, qtd_item,
+                     _txt(dados.get("obs"), 200), meia,
+                     prod2["id"] if prod2 else None,
+                     prod2["nome"] if prod2 else "", agora()))
+                conn.commit()
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                return self.send_json({"comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
+            if path == "/api/comandas/item/remover":
+                if not conn.execute("SELECT 1 FROM comandas WHERE id=? AND status='aberta'",
+                                    (dados.get("comanda_id"),)).fetchone():
+                    return self.send_json({"erro": "Esta comanda já foi fechada ou cancelada."}, 400)
+                row0 = conn.execute("SELECT * FROM comandas WHERE id=?",
+                                    (dados.get("comanda_id"),)).fetchone()
+                item = conn.execute("SELECT * FROM itens WHERE id=? AND comanda_id=?",
+                                    (dados.get("item_id"), dados.get("comanda_id"))).fetchone()
+                if item:
+                    antes = comanda_dict(conn, row0, taxa_padrao(cfg))
+                    novo_sub = antes["subtotal"] - item["preco"] * item["qtd"]
+                    novo_total = max(0.0, round(
+                        novo_sub * (1 + taxa_padrao(cfg) / 100.0) - row0["desconto"], 2))
+                    if novo_total < antes["total_pago"] - 0.005:
+                        return self.send_json(
+                            {"erro": "Nao da para remover: o total ficaria menor que o "
+                                     "valor ja pago parcialmente nesta comanda."}, 400)
+                conn.execute("DELETE FROM itens WHERE id=? AND comanda_id=?",
+                             (dados.get("item_id"), dados.get("comanda_id")))
+                conn.commit()
+                row = conn.execute("SELECT * FROM comandas WHERE id=?",
+                                   (dados.get("comanda_id"),)).fetchone()
+                return self.send_json({"comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
+            if path == "/api/comandas/enviar-cozinha":
+                cid = dados.get("comanda_id")
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                if not row or row["status"] != "aberta":
+                    return self.send_json({"erro": "Esta comanda já foi fechada ou cancelada."}, 400)
+                # so itens de categorias marcadas "enviar para a cozinha"
+                # (configuracao atual da categoria do produto)
+                pendentes = [dict(r) for r in conn.execute(
+                    "SELECT i.* FROM itens i"
+                    " LEFT JOIN produtos p ON p.id=i.produto_id"
+                    " LEFT JOIN categorias c ON c.nome=p.categoria COLLATE NOCASE"
+                    " LEFT JOIN produtos p2 ON p2.id=i.produto2_id"
+                    " LEFT JOIN categorias c2 ON c2.nome=p2.categoria COLLATE NOCASE"
+                    " WHERE i.comanda_id=? AND i.enviado_cozinha=0"
+                    " AND (COALESCE(c.enviar_cozinha, 1)=1"
+                    "      OR (i.produto2_id IS NOT NULL"
+                    "          AND COALESCE(c2.enviar_cozinha, 1)=1))"
+                    " ORDER BY i.id", (cid,))]
+                if not pendentes:
+                    tem_item = conn.execute(
+                        "SELECT COUNT(*) c FROM itens WHERE comanda_id=?",
+                        (cid,)).fetchone()["c"]
+                    return self.send_json({
+                        "ok": True, "impresso": False, "itens": [],
+                        "mensagem": ("Não há itens para a cozinha nesta comanda."
+                                     if tem_item else
+                                     "nenhum item novo para enviar")})
+                # botao manual de pendentes (reenvio/correcoes): mesmo
+                # envio usado pelo lancamento automatico da v11
+                return self.send_json(
+                    enviar_itens_cozinha(conn, cfg, row, pendentes))
+            if path == "/api/comandas/conferencia":
+                cid = dados.get("comanda_id")
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                if not row or row["status"] not in ("aberta", "fechada"):
+                    return self.send_json({"erro": "comanda nao encontrada ou encerrada"}, 400)
+                c = comanda_dict(conn, row, taxa_padrao(cfg))
+                texto = texto_conferencia(cfg, c)
+                impresso = imprimir_texto(cfg, texto)
+                if (cfg.get("impressora_ip") or "").strip() and not impresso:
+                    return self.send_json({
+                        "ok": False, "impresso": False, "erro_impressora": True,
+                        "texto": texto, "mesa": row["mesa"],
+                        "mensagem": "A impressora nao respondeu. Confira se ela "
+                                    "esta ligada e tente de novo — a comanda "
+                                    "continua aberta, sem alteracao."})
+                # registra a conferencia realizada (termica impressa ou
+                # tela de impressao do navegador aberta). Se a termica
+                # configurada falhou, cai no retorno acima e NAO registra.
+                if row["status"] == "aberta":
+                    conn.execute(
+                        "UPDATE comandas SET conferencia_em=?,"
+                        " conferencia_usuario=?, conferencia_hash=? WHERE id=?",
+                        (agora(), nome_user, _hash_conferencia(c), cid))
+                    conn.commit()
+                    row = conn.execute("SELECT * FROM comandas WHERE id=?",
+                                       (cid,)).fetchone()
+                    c = comanda_dict(conn, row, taxa_padrao(cfg))
+                return self.send_json({"ok": True, "impresso": impresso,
+                                       "texto": texto, "mesa": row["mesa"],
+                                       "comanda": c})
+            if path == "/api/comandas/fechar":
+                cid = dados.get("comanda_id")
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                if not row or row["status"] != "aberta":
+                    return self.send_json({"erro": "comanda nao esta aberta"}, 400)
+                # v7: so fecha com a conferencia impressa e atualizada.
+                # Lancamento/pagamento depois da impressao desatualiza a
+                # conferencia (hash) e exige imprimir de novo. O bloqueio
+                # e no servidor: tela antiga/outro aparelho nao fecha.
+                c = comanda_dict(conn, row, taxa_padrao(cfg))
+                if not c["conferencia_atualizada"]:
+                    return self.send_json(
+                        {"erro": "Imprima a conferência antes de fechar a mesa.",
+                         "conferencia_pendente": True}, 400)
+                # forma de pagamento nao e perguntada (controle pela
+                # maquininha): grava vazio. Taxa padrao das Configuracoes;
+                # desconto nao e perguntado
+                # (fica o que ja estiver gravado, normalmente 0)
+                conn.execute("UPDATE comandas SET taxa_percent=? WHERE id=?",
+                             (taxa_padrao(cfg), cid))
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                c = comanda_dict(conn, row, taxa_padrao(cfg))
+                conn.execute(
+                    "UPDATE comandas SET status='fechada', fechamento=?, forma_pagamento=?,"
+                    " total=? WHERE id=? AND status='aberta'",
+                    (agora(), "", c["total_calculado"], cid))
+                conn.execute("DELETE FROM mesas_juntadas WHERE comanda_id=?", (cid,))
+                # baixa automatica de estoque dos produtos vendidos
+                vendidos = {}
+                for i in c["itens"]:
+                    if i.get("produto2_id"):
+                        # meia+meia: baixa 0,5 de cada metade (v15)
+                        for pid in (i["produto_id"], i["produto2_id"]):
+                            if pid:
+                                vendidos[pid] = (vendidos.get(pid, 0)
+                                                 + i["qtd"] * 0.5)
+                    elif i["produto_id"]:
+                        vendidos[i["produto_id"]] = (vendidos.get(i["produto_id"], 0)
+                                                     + i["qtd"] * (0.5 if i.get("meia") else 1))
+                for pid, qtd in vendidos.items():
+                    prod = conn.execute("SELECT * FROM produtos WHERE id=?", (pid,)).fetchone()
+                    if prod and prod["controla_estoque"]:
+                        movimentar_estoque(
+                            conn, prod, -qtd, "saida_venda",
+                            f"delivery {c['rotulo']}" if c["tipo"] == "delivery"
+                            else f"mesa {row['mesa']}", nome_user, comanda_id=cid)
+                conn.commit()
+                backup_diario()
+                valor_fechamento = c["saldo"]
+                c["status"] = "fechada"
+                c["total"] = c["total_calculado"]
+                c["forma_pagamento"] = ""
+                c["valor_fechamento"] = valor_fechamento
+                c["saldo"] = 0.0
+                # fechar nao imprime nada: a impressao para o cliente e
+                # feita antes, pelo botao de conferencia
+                return self.send_json({"comanda": c})
+            if path == "/api/comandas/pagamento-parcial":
+                cid = dados.get("comanda_id")
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                if not row or row["status"] != "aberta":
+                    return self.send_json({"erro": "comanda nao esta aberta"}, 400)
+                # forma de pagamento nao e perguntada (maquininha)
+                try:
+                    valor = round(float(str(dados.get("valor")).replace(",", ".")), 2)
+                except (TypeError, ValueError):
+                    valor = 0.0
+                c = comanda_dict(conn, row, taxa_padrao(cfg))
+                if valor <= 0:
+                    return self.send_json({"erro": "Informe um valor maior que zero."}, 400)
+                if valor > c["saldo"] + 0.005:
+                    return self.send_json(
+                        {"erro": f"O valor e maior que o saldo da comanda "
+                                 f"(R$ {c['saldo']:.2f})."}, 400)
+                if _duplicado(("pagamento", user["id"], cid, valor)):
+                    return self.send_json(
+                        {"duplicado": True,
+                         "comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
+                conn.execute(
+                    "INSERT INTO pagamentos_parciais(comanda_id,valor,forma_pagamento,usuario,criado_em)"
+                    " VALUES(?,?,?,?,?)", (cid, valor, "", nome_user, agora()))
+                conn.commit()
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                return self.send_json({"comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
+            if path == "/api/comandas/transferir":
+                cid = dados.get("comanda_id")
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                if not row or row["status"] != "aberta":
+                    return self.send_json({"erro": "comanda nao esta aberta"}, 400)
+                tipo = row["tipo"] or "salao"
+                if dados.get("tipo_destino") and dados["tipo_destino"] != tipo:
+                    return self.send_json(
+                        {"erro": "Nao da para transferir entre salao e delivery. "
+                                 "Transfira dentro do mesmo tipo de mesa."}, 400)
+                try:
+                    destino = int(dados.get("mesa_destino") or 0)
+                except (TypeError, ValueError):
+                    destino = 0
+                limite = num_mesas_delivery(cfg) if tipo == "delivery" else num_mesas(cfg)
+                if not 1 <= destino <= limite:
+                    return self.send_json({"erro": "mesa de destino invalida"}, 400)
+                if destino == row["mesa"]:
+                    return self.send_json({"erro": "A comanda ja esta nessa mesa."}, 400)
+                ocupada = conn.execute(
+                    "SELECT 1 FROM comandas WHERE mesa=? AND COALESCE(tipo,'salao')=?"
+                    " AND status='aberta'", (destino, tipo)).fetchone() or conn.execute(
+                    "SELECT 1 FROM mesas_juntadas j JOIN comandas c ON c.id=j.comanda_id"
+                    " WHERE j.mesa=? AND j.tipo=? AND c.status='aberta'",
+                    (destino, tipo)).fetchone()
+                if ocupada:
+                    return self.send_json(
+                        {"erro": f"A mesa {rotulo_mesa(destino, tipo)} esta ocupada. "
+                                 "Transferir so vai para mesa livre do mesmo tipo; "
+                                 "para unir duas mesas ocupadas, use 'Juntar mesas'."}, 400)
+                conn.execute("UPDATE comandas SET mesa=? WHERE id=? AND status='aberta'",
+                             (destino, cid))
+                conn.commit()
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                return self.send_json({"comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
+            if path == "/api/comandas/juntar":
+                cid = dados.get("comanda_id")
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                if not row or row["status"] != "aberta":
+                    return self.send_json({"erro": "comanda nao esta aberta"}, 400)
+                tipo = row["tipo"] or "salao"
+                if dados.get("tipo_outra") and dados["tipo_outra"] != tipo:
+                    return self.send_json(
+                        {"erro": "Nao da para juntar mesa do salao com delivery. "
+                                 "Junte dentro do mesmo tipo de mesa."}, 400)
+                try:
+                    mesa_outra = int(dados.get("mesa_outra") or 0)
+                except (TypeError, ValueError):
+                    mesa_outra = 0
+                if mesa_outra == row["mesa"]:
+                    return self.send_json(
+                        {"erro": "Nao da para juntar a mesa com ela mesma."}, 400)
+                outra = conn.execute(
+                    "SELECT * FROM comandas WHERE mesa=? AND COALESCE(tipo,'salao')=?"
+                    " AND status='aberta'", (mesa_outra, tipo)).fetchone()
+                if not outra:
+                    # mesa juntada de outro grupo: junta o grupo inteiro dela
+                    outra = conn.execute(
+                        "SELECT c.* FROM mesas_juntadas j JOIN comandas c ON c.id=j.comanda_id"
+                        " WHERE j.mesa=? AND j.tipo=? AND c.status='aberta'",
+                        (mesa_outra, tipo)).fetchone()
+                if not outra:
+                    return self.send_json(
+                        {"erro": f"A mesa {rotulo_mesa(mesa_outra, tipo)} nao esta ocupada. "
+                                 "Juntar so une mesa ocupada do mesmo tipo; para mudar "
+                                 "para mesa livre, use 'Transferir mesa'."}, 400)
+                if outra["id"] == cid:
+                    return self.send_json(
+                        {"erro": "Essas mesas ja estao juntas na mesma comanda."}, 400)
+                conn.execute("UPDATE itens SET comanda_id=? WHERE comanda_id=?",
+                             (cid, outra["id"]))
+                conn.execute("UPDATE pagamentos_parciais SET comanda_id=? WHERE comanda_id=?",
+                             (cid, outra["id"]))
+                # mesas do outro grupo passam a ficar juntas nesta comanda
+                conn.execute("UPDATE mesas_juntadas SET comanda_id=? WHERE comanda_id=?",
+                             (cid, outra["id"]))
+                conn.execute(
+                    "INSERT OR REPLACE INTO mesas_juntadas(mesa, tipo, comanda_id)"
+                    " VALUES(?,?,?)", (outra["mesa"], tipo, cid))
+                # encerrada como juntada: nao e venda, nao baixa estoque.
+                # A(s) mesa(s) NAO ficam livres: ficam marcadas como juntas
+                # na grade ate a comanda principal fechar/cancelar.
+                conn.execute(
+                    "UPDATE comandas SET status='juntada', fechamento=?, total=0"
+                    " WHERE id=? AND status='aberta'", (agora(), outra["id"]))
+                conn.commit()
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                return self.send_json({"comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
+            if path == "/api/comandas/cancelar":
+                if conn.execute("SELECT 1 FROM pagamentos_parciais WHERE comanda_id=?",
+                                (dados.get("comanda_id"),)).fetchone():
+                    return self.send_json(
+                        {"erro": "Esta comanda ja tem pagamento parcial registrado e "
+                                 "nao pode ser cancelada. Feche a conta pelo saldo."}, 400)
+                cur = conn.execute(
+                    "UPDATE comandas SET status='cancelada', fechamento=?"
+                    " WHERE id=? AND status='aberta'",
+                    (agora(), dados.get("comanda_id")))
+                if cur.rowcount:
+                    conn.execute("DELETE FROM mesas_juntadas WHERE comanda_id=?",
+                                 (dados.get("comanda_id"),))
+                conn.commit()
+                if cur.rowcount == 0:
+                    return self.send_json(
+                        {"erro": "Esta comanda já foi fechada ou cancelada "
+                                 "e não pode ser cancelada."}, 400)
+                return self.send_json({"ok": True})
+        return self.send_json({"erro": "rota nao encontrada"}, 404)
+
+
+def main():
+    init_db()
+    backup_diario()
+    with db() as conn:
+        cfg = config(conn)
+    # apos atualizacao o processo se relanca: a porta pode levar um
+    # instante para liberar, entao tenta por alguns segundos
+    servidor = None
+    for _ in range(25):
+        try:
+            servidor = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+            break
+        except OSError:
+            time.sleep(0.2)
+    if servidor is None:
+        raise SystemExit(f"Nao consegui abrir a porta {PORT} (outro sistema rodando?).")
+    print(f"Sistema do bar v{VERSAO} rodando em http://localhost:{PORT}")
+    print(f"Nos celulares (mesma rede Wi-Fi): http://IP-DESTE-COMPUTADOR:{PORT}")
+    print(f"Mesas: {num_mesas(cfg)} + {num_mesas_delivery(cfg)} delivery | "
+          f"Taxa de servico padrao: {taxa_padrao(cfg)}% | "
+          f"Impressora cozinha: {(cfg.get('impressora_ip') or '').strip() or 'nao configurada (imprime pelo navegador)'}")
+    # v19: verificacao automatica ao iniciar + a cada 6 horas
+    threading.Thread(target=_thread_auto_atualizacao, daemon=True).start()
+    try:
+        servidor.serve_forever()
+    except KeyboardInterrupt:
+        print("\nEncerrado.")
+
+
+if __name__ == "__main__":
+    main()

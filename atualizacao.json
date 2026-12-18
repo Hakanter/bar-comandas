@@ -1,0 +1,26 @@
+{
+  "versao": "19.0",
+  "notas": "v19: correcao da aba Estoque, telas Produtos e Estoque separadas e atualizacao automatica via GitHub.",
+  "arquivos": [
+    {
+      "nome": "app.py",
+      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
+      "sha256": "a6d3c0ba6b8adb1142db7c2efdf4fdd33d5f040f24fae5b32b0083db0a0df7fb"
+    },
+    {
+      "nome": "index.html",
+      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
+      "sha256": "91d3d6a0251ab9825ba728709bd2aad60087f9ad3061bc382f4f86498fed5bf3"
+    },
+    {
+      "nome": "README.md",
+      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
+      "sha256": "27100483dcd52050ffb5cb5a0cc25092e73002b64d2a977a3f7d71b94a9f21c7"
+    },
+    {
+      "nome": "iniciar-bar.bat",
+      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat",
+      "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"
+    }
+  ]
+}

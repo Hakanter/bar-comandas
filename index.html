@@ -1,0 +1,1646 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestão do Bar</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #141414; color: #f2f2f2; }
+  header { background: #1f1f1f; padding: 10px 14px; position: sticky; top: 0; z-index: 10; }
+  header .topo { display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 17px; flex: 1; }
+  header .quem { color: #aaa; font-size: 13px; }
+  nav { display: flex; gap: 7px; overflow-x: auto; padding-top: 10px; }
+  nav button { background: #333; color: #fff; border: 0; padding: 9px 13px; border-radius: 9px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  nav button.ativo { background: #e8a020; color: #141414; font-weight: 700; }
+  nav .badge { background: #c0392b; color: #fff; border-radius: 99px; padding: 0 7px; font-size: 12px; }
+  main { padding: 14px; max-width: 920px; margin: 0 auto; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+  .mesa { border: 0; border-radius: 14px; padding: 16px 6px; font-size: 20px; font-weight: 800; cursor: pointer; background: #2a7d3b; color: #fff; min-height: 92px; }
+  .mesa small { display: block; font-size: 12px; font-weight: 600; margin-top: 5px; }
+  .mesa.ocupada { background: #c0392b; }
+  .mesa.delivery { background: #2471a3; }
+  .mesa.delivery.ocupada { background: #ca6f1e; }
+  .mesa.delivery.juntada { background: #6c3483; outline-color: #85c1e9; }
+  .titulo-secao { font-size: 17px; margin: 16px 0 10px; }
+  .mesa.juntada { background: #7d3c98; outline: 3px dashed #d2b4de; outline-offset: -6px; }
+  .mesa .grupo { background: #fff; color: #7d3c98; border-radius: 99px; padding: 1px 8px; }
+  .mesa .pendente { background: #fff; color: #c0392b; border-radius: 99px; padding: 1px 8px; }
+  .mesa.selecionada { outline: 4px solid #fff; outline-offset: -4px; box-shadow: 0 0 0 3px #e8a020; }
+  .mesa.destino-ok { outline: 3px solid #e8a020; outline-offset: -3px; }
+  .mesa.destino-nao { opacity: .4; }
+  .acoes-mesas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .acoes-mesas .btn { margin-top: 0; }
+  .instrucao-mesas { background: #3a2c07; border: 1px solid #e8a020; padding: 12px; border-radius: 11px; margin-bottom: 12px; font-weight: 700; }
+  .instrucao-mesas .btn { margin-top: 10px; }
+  .card { background: #1f1f1f; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  h2 { font-size: 20px; margin-bottom: 10px; }
+  h3 { font-size: 15px; margin: 14px 0 8px; color: #e8a020; text-transform: uppercase; letter-spacing: .04em; }
+  .linha { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #2c2c2c; }
+  .linha .nome { flex: 1; }
+  .obs { color: #aaa; font-size: 13px; }
+  .baixo { color: #ff7b6b; font-weight: 700; }
+  .resumo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 9px; margin-bottom: 12px; }
+  .resumo-item { background: #2a2a2a; border-radius: 11px; padding: 12px; text-align: center; }
+  .resumo-item b { display: block; font-size: 20px; }
+  .resumo-item span { color: #aaa; font-size: 12px; }
+  .situacao { border-radius: 99px; padding: 2px 9px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+  .situacao.ok { background: #12351b; color: #7ee2a0; }
+  .situacao.baixo { background: #3a2c07; color: #ffb84d; }
+  .situacao.zerado, .situacao.negativo { background: #3a1414; color: #ff7b6b; }
+  .situacao.nao_controla { background: #333; color: #aaa; }
+  .estoque-acoes { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+  .estoque-acoes input { width: 86px; padding: 8px; }
+  .estoque-saldo { font-size: 19px; font-weight: 800; min-width: 52px; text-align: right; }
+  .historico-produto { background: #181818; border-radius: 11px; padding: 6px 12px; margin: 4px 0 10px; }
+  .btn { background: #e8a020; color: #141414; border: 0; padding: 13px 18px; border-radius: 11px; font-size: 16px; font-weight: 800; cursor: pointer; width: 100%; margin-top: 10px; }
+  .btn.sec { background: #333; color: #fff; }
+  .btn.verde { background: #2a7d3b; color: #fff; }
+  .btn.vermelho { background: #c0392b; color: #fff; }
+  .btn.pequeno { width: auto; padding: 7px 12px; font-size: 14px; margin: 0; }
+  /* v13: botao indisponivel (ex.: enviar pendentes sem pendentes) fica
+     cinza/apagado e sem clique */
+  .btn:disabled { background: #2c2c2c; color: #777; cursor: not-allowed; opacity: .65; }
+  .produtos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px; }
+  .produto-wrap { position: relative; }
+  .produto { background: #2a2a2a; color: #fff; border: 3px solid transparent; border-radius: 11px; padding: 13px 10px; text-align: left; cursor: pointer; font-size: 15px; width: 100%; min-height: 78px; }
+  .produto b { display: block; color: #e8a020; margin-top: 4px; }
+  /* v9: item selecionado para lancar muda de cor e mostra a quantidade */
+  .produto.selecionado { background: #e8a020; color: #141414; border-color: #fff;
+    box-shadow: 0 0 0 2px #e8a020; padding-right: 56px; font-weight: 700; }
+  .produto.selecionado b { color: #141414; }
+  .produto .selo-qtd { position: absolute; top: -11px; right: -5px; background: #c0392b;
+    color: #fff; border: 2px solid #fff; border-radius: 99px; padding: 2px 11px;
+    font-size: 19px; font-weight: 900; line-height: 1.25; z-index: 2; }
+  .produto .subtotal-sel { display: block; margin-top: 4px; font-weight: 800; font-size: 14px; }
+  .btn-menos { position: absolute; right: 8px; bottom: 8px; width: 42px; height: 42px;
+    border-radius: 50%; border: 2px solid #fff; background: #141414; color: #fff;
+    font-size: 24px; font-weight: 900; line-height: 1; cursor: pointer; z-index: 2; }
+  .barra-selecao { position: sticky; bottom: 10px; z-index: 5; background: #3a2c07;
+    border: 2px solid #e8a020; border-radius: 13px; padding: 12px; margin-top: 16px; }
+  .barra-selecao .resumo-sel { font-size: 17px; font-weight: 800; }
+  .barra-selecao .acoes-sel { display: grid; grid-template-columns: 2fr 1fr; gap: 9px; }
+  .barra-selecao .btn { margin-top: 10px; }
+  /* v12: escolha inteira/meia em janela que sobe de baixo (bottom sheet),
+     por cima da lista, sem empurrar o conteudo no celular */
+  #sheet-meia-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.65);
+    display: none; align-items: flex-end; justify-content: center; z-index: 50; }
+  #sheet-meia-fundo.aberto { display: flex; }
+  #sheet-meia { background: #1f1f1f; width: 100%; max-width: 560px;
+    border-radius: 20px 20px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
+    max-height: 85vh; overflow-y: auto; box-shadow: 0 -6px 30px rgba(0,0,0,.6);
+    animation: sheet-sobe .18s ease-out; }
+  @keyframes sheet-sobe { from { transform: translateY(48px); opacity: .5; }
+    to { transform: translateY(0); opacity: 1; } }
+  #sheet-meia .puxador { width: 46px; height: 5px; border-radius: 99px;
+    background: #555; margin: 2px auto 12px; }
+  #sheet-meia h2 { margin-bottom: 2px; }
+  .linha-meia { display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 13px 0; border-bottom: 1px solid #2c2c2c; }
+  .linha-meia .rotulo-meia { font-size: 17px; font-weight: 700; }
+  .linha-meia .rotulo-meia b { display: block; color: #e8a020; font-size: 15px; margin-top: 2px; }
+  .passo-meia { display: flex; align-items: center; gap: 10px; }
+  .btn-passo { width: 56px; height: 56px; border-radius: 50%; border: 0;
+    font-size: 30px; font-weight: 900; line-height: 1; cursor: pointer; flex: none; }
+  .btn-passo.mais { background: #e8a020; color: #141414; }
+  .btn-passo.menos { background: #333; color: #fff; }
+  .btn-passo:disabled { opacity: .3; cursor: default; }
+  .qtd-passo { min-width: 46px; text-align: center; font-size: 27px; font-weight: 900; }
+  /* v15: meia+meia — lista da segunda metade e combinacoes montadas */
+  .opcao-metade { display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; width: 100%; background: #2a2a2a; color: #fff; border: 2px solid #3a3a3a;
+    border-radius: 11px; padding: 14px 12px; margin-top: 9px; font-size: 16px;
+    font-weight: 700; text-align: left; cursor: pointer; min-height: 56px; }
+  .opcao-metade b { color: #e8a020; white-space: nowrap; }
+  .opcao-metade:active { background: #e8a020; color: #141414; }
+  .opcao-metade:active b { color: #141414; }
+  .combo-sel { display: flex; align-items: center; gap: 10px; background: #3a2c07;
+    border: 2px solid #e8a020; border-radius: 11px; padding: 10px 12px; margin-top: 9px;
+    font-weight: 700; }
+  .combo-sel .nome { flex: 1; }
+  .subtotal-sheet { display: flex; justify-content: space-between; align-items: center;
+    font-size: 17px; font-weight: 800; padding: 14px 0 2px; }
+  input, select { background: #2a2a2a; color: #fff; border: 1px solid #3a3a3a; border-radius: 9px; padding: 11px; font-size: 16px; width: 100%; }
+  label { font-size: 13px; color: #bbb; display: block; margin-bottom: 4px; }
+  .form { display: grid; gap: 9px; }
+  .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .tripla { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; }
+  .acoes-comanda { display: grid; gap: 10px; }
+  .acoes-comanda .btn { margin-top: 0; padding: 15px 18px; }
+  .acoes-comanda .destrutiva { margin-top: 14px; padding-top: 14px; border-top: 1px solid #3a3a3a; }
+  .total { font-size: 22px; font-weight: 800; text-align: right; margin-top: 10px; }
+  .resumo { text-align: right; color: #bbb; line-height: 1.6; }
+  .voltar { background: none; border: 0; color: #e8a020; font-size: 16px; cursor: pointer; padding: 0 0 12px; }
+  .aviso { background: #2a7d3b; padding: 12px; border-radius: 11px; margin-bottom: 12px; font-weight: 700; display: none; }
+  .aviso.erro { background: #c0392b; }
+  #tela-login { max-width: 380px; margin: 12vh auto 0; }
+  #impressao { display: none; }
+  @media print { body * { visibility: hidden; } #impressao, #impressao * { visibility: visible; }
+    #impressao { display: block; position: absolute; top: 0; left: 0; color: #000; font-family: monospace; white-space: pre-wrap; }
+    /* pedido da cozinha no fallback: mesmo visual da bobina */
+    #impressao .imp-cozinha { font-family: Arial, Helvetica, sans-serif; white-space: normal;
+      text-align: center; width: 72mm; box-sizing: border-box; padding: 0 3mm; }
+    #impressao .imp-sep { font-family: monospace; white-space: nowrap; overflow: hidden; margin: 6px 0; }
+    #impressao .imp-bar { font-size: 16px; }
+    /* Cozinha no mesmo tamanho do nome do bar (.imp-bar) */
+    #impressao .imp-titulo { font-size: 16px; }
+    /* MESA/DELIVERY Dn no mesmo tamanho do PARA ENTREGA (18px) */
+    #impressao .imp-mesa { font-size: 18px; font-weight: 900; margin: 6px 0; white-space: nowrap; }
+    #impressao .imp-garcom { font-size: 15px; margin: 3px 0; }
+    #impressao .imp-item { font-size: 20px; font-weight: 700; text-align: left;
+      text-transform: uppercase; margin: 16px 0; padding: 0 2mm;
+      line-height: 1.25; overflow-wrap: break-word; }
+    #impressao .imp-obs { font-size: 14px; text-align: left; margin: -10px 0 16px 8mm; }
+    /* DELIVERY e PARA ENTREGA no mesmo tamanho, uma linha so */
+    #impressao .imp-delivery { font-size: 18px; font-weight: 900; margin: 4px 0; white-space: nowrap; }
+    #impressao .imp-entrega { font-size: 18px; font-weight: 900; margin: 4px 0; white-space: nowrap; }
+    #impressao .imp-cliente { font-size: 15px; margin: 3px 0; }
+    #impressao .imp-rodape { font-size: 13px; } }
+</style>
+</head>
+<body>
+<header id="cabecalho" style="display:none">
+  <div class="topo"><h1 id="titulo-bar">🍻 Gestão do Bar</h1>
+    <span class="quem" id="quem"></span>
+    <button class="btn pequeno sec" onclick="sair()">Sair</button></div>
+  <nav id="menu"></nav>
+</header>
+<main>
+  <div class="aviso" id="aviso"></div>
+  <div class="instrucao-mesas" id="aviso-atualizacao" style="display:none"></div>
+  <section id="tela-login">
+    <div class="card"><h2>Entrar</h2>
+      <div class="form">
+        <input id="login-usuario" placeholder="Usuário" autocomplete="username">
+        <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
+               onkeydown="if(event.key==='Enter')entrar()">
+        <button class="btn" onclick="entrar()">Entrar</button>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v19 (19.0)</p>
+      </div></div>
+  </section>
+  <section id="conteudo" style="display:none"></section>
+</main>
+<div id="sheet-meia-fundo" onclick="if (event.target === this) fecharSheetMeia()">
+  <div id="sheet-meia" role="dialog" aria-modal="true" aria-label="Escolher a outra metade da porção"></div>
+</div>
+<div id="impressao"></div>
+<script>
+let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
+    editandoProduto = null, alertasEstoque = 0, modoMesas = null,
+    barEstado = { aberto: false, sessao: null }, versao = '19.0',
+    atualizacaoAviso = null,
+    relatorioDia = null;
+const fmt = v => (v||0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const num = v => parseFloat(String(v).replace(',', '.')) || 0;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(rota, dados) {
+  const r = await fetch(rota, dados ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) } : {});
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && rota !== '/api/login') mostrarLogin();
+  if (!r.ok && d.erro && !d.conferencia_pendente) aviso(d.erro, true);
+  d._status = r.status;
+  return d;
+}
+function aviso(txt, erro) {
+  const a = $('aviso'); a.textContent = txt; a.className = 'aviso' + (erro ? ' erro' : '');
+  a.style.display = 'block'; setTimeout(() => a.style.display = 'none', 4500);
+}
+function imprimirNoNavegador(texto) {
+  // area oculta na tela; so aparece na pagina de impressao
+  $('impressao').textContent = texto;
+  window.print();
+  setTimeout(() => { $('impressao').textContent = ''; }, 1000);
+}
+function nomeItem(i) {
+  if (i.nome2) return 'Meia ' + i.nome + ' + Meia ' + i.nome2;
+  return i.meia ? 'Meia porção — ' + i.nome : i.nome;
+}
+function nomeItemCozinha(i) {
+  if (i.nome2) return 'MEIA ' + i.nome.toUpperCase() + ' + MEIA ' + i.nome2.toUpperCase();
+  const nome = i.nome.toUpperCase();
+  return i.meia ? 'MEIA ' + nome : nome;
+}
+/* v15/v16: inteira e toque direto na secao da categoria; meia so
+   montando meia+meia na secao "Meia porcao" (duas metades = uma porcao).
+   selecaoLancamento: produto_id -> {inteira}; combinacoesSelecao:
+   [{a, b}] cada combinacao meia+meia montada (repetir = quantidade). */
+let montandoMeia = null; // id da primeira metade escolhida
+let selecaoLancamento = {}, combinacoesSelecao = [], pilhaSelecao = [],
+    confirmandoLancamento = false;
+function selecaoDoProduto(id) { return selecaoLancamento[id] || { inteira: 0 }; }
+function qtdInteira(id) { return selecaoDoProduto(id).inteira; }
+function precoMeia(p) { return Math.round(p.preco / 2 * 100) / 100; }
+function produtoPorId(id) { return produtos.find(x => x.id === id); }
+function precoCombinacao(c) {
+  const a = produtoPorId(c.a), b = produtoPorId(c.b);
+  return (a ? precoMeia(a) : 0) + (b ? precoMeia(b) : 0);
+}
+function combosComProduto(id) {
+  return combinacoesSelecao.filter(c => c.a === id || c.b === id).length;
+}
+function produtoVaiCozinha(p) {
+  const cat = categorias.find(c =>
+    String(c.nome).toLowerCase() === String(p.categoria || '').toLowerCase());
+  return !cat || !!cat.enviar_cozinha;
+}
+function totalSelecao() {
+  let itens = 0, valor = 0, cozinha = 0;
+  for (const p of produtos) { const q = qtdInteira(p.id);
+    itens += q; valor += q * p.preco;
+    if (q && produtoVaiCozinha(p)) cozinha += q; }
+  for (const c of combinacoesSelecao) {
+    itens += 1; valor += precoCombinacao(c);
+    const a = produtoPorId(c.a), b = produtoPorId(c.b);
+    if ((a && produtoVaiCozinha(a)) || (b && produtoVaiCozinha(b))) cozinha += 1;
+  }
+  return { itens, valor, cozinha };
+}
+function limparSelecao() {
+  selecaoLancamento = {}; combinacoesSelecao = []; pilhaSelecao = [];
+  montandoMeia = null;
+}
+/* Janela que sobe de baixo (v12) reaproveitada na v15 para escolher a
+   SEGUNDA metade: tocar numa opcao monta a combinacao e fecha;
+   Cancelar/toque fora/Esc volta sem montar nada. */
+function atualizarSheetMeia() {
+  const fundo = $('sheet-meia-fundo');
+  if (!fundo) return;
+  const p = montandoMeia ? produtoPorId(montandoMeia) : null;
+  if (!p || !p.permite_meia) {
+    fundo.classList.remove('aberto');
+    document.body.style.overflow = '';
+    return;
+  }
+  // v16: a outra metade nao mostra o mesmo produto/sabor — quem quer
+  // o mesmo sabor pede a inteira na secao da categoria (ex.: PORCOES)
+  const metades = produtos.filter(x => x.permite_meia && x.id !== p.id);
+  $('sheet-meia').innerHTML = `
+    <div class="puxador"></div>
+    <h2>Meia ${esc(p.nome)} + …</h2>
+    <p class="obs">Escolha a <b>outra metade</b> para completar a porção inteira.
+      O preço da combinação é a soma das duas meias.</p>
+    ${metades.length ? metades.map(x => `
+      <button class="opcao-metade" onclick="completarMeia(${x.id})"
+        aria-label="Completar com meia ${esc(x.nome)}">
+        <span>Meia ${esc(x.nome)}</span>
+        <b>${fmt(precoMeia(p) + precoMeia(x))}</b>
+      </button>`).join('') :
+      `<p class="obs"><b>Não há outro produto com meia porção cadastrado</b>
+        para completar esta combinação. Cadastre outro produto com
+        "Permitido meia porção" ou peça a porção inteira na seção da
+        categoria.</p>`}
+    <button class="btn sec" onclick="fecharSheetMeia()">Cancelar</button>`;
+  fundo.classList.add('aberto');
+  document.body.style.overflow = 'hidden';
+}
+function fecharSheetMeia() {
+  montandoMeia = null;
+  atualizarSheetMeia();
+  renderComandaMantendoRolagem();
+}
+function completarMeia(idSegunda) {
+  if (!montandoMeia) return;
+  combinacoesSelecao.push({ a: montandoMeia, b: idSegunda });
+  pilhaSelecao.push({ combo: true });
+  montandoMeia = null;
+  atualizarSheetMeia();
+  renderComandaMantendoRolagem();
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && montandoMeia) fecharSheetMeia();
+});
+function renderComandaMantendoRolagem() {
+  const y = window.scrollY; renderComanda(); window.scrollTo(0, y);
+}
+function selecionarItem(id) {
+  const s = selecaoLancamento[id] || (selecaoLancamento[id] = { inteira: 0 });
+  s.inteira++;
+  pilhaSelecao.push({ id });
+  renderComandaMantendoRolagem();
+}
+function diminuirSelecao(id) {
+  // desfaz o ultimo toque de inteira neste item
+  let idx = -1;
+  for (let i = pilhaSelecao.length - 1; i >= 0; i--) {
+    if (pilhaSelecao[i].id === id) { idx = i; break; }
+  }
+  if (idx < 0) return;
+  pilhaSelecao.splice(idx, 1);
+  const s = selecaoLancamento[id];
+  if (s) { s.inteira = Math.max(0, s.inteira - 1);
+    if (!s.inteira) delete selecaoLancamento[id]; }
+  renderComandaMantendoRolagem();
+}
+function removerCombinacao(indice) {
+  if (indice < 0 || indice >= combinacoesSelecao.length) return;
+  combinacoesSelecao.splice(indice, 1);
+  // tira um registro de combo da pilha (o ultimo)
+  for (let i = pilhaSelecao.length - 1; i >= 0; i--) {
+    if (pilhaSelecao[i].combo) { pilhaSelecao.splice(i, 1); break; }
+  }
+  renderComandaMantendoRolagem();
+}
+function desfazerUltimaCombinacaoCom(id) {
+  for (let i = combinacoesSelecao.length - 1; i >= 0; i--) {
+    const c = combinacoesSelecao[i];
+    if (c.a === id || c.b === id) { removerCombinacao(i); return; }
+  }
+}
+function cartaoProduto(p, modo) {
+  // modo 'meia': cartao da secao meia+meia (toque comeca a montagem);
+  // demais: inteira/item comum, toque soma direto
+  if (modo === 'meia') {
+    const qtd = combosComProduto(p.id);
+    const detalhe = qtd ? `<span class="subtotal-sel">Em ${qtd} combinação(ões) meia + meia</span>` : '';
+    return `<div class="produto-wrap">
+      <button class="produto${qtd ? ' selecionado' : ''}" onclick="tocarProduto(${p.id}, 'meia')"
+        aria-label="Meia ${esc(p.nome)}${qtd ? ', em ' + qtd + ' combinação(ões)' : ''}">
+        ${qtd ? `<span class="selo-qtd">${qtd}x</span>` : ''}
+        Meia ${esc(p.nome)}<b>${fmt(precoMeia(p))} · metade</b>${detalhe}
+      </button>
+      ${qtd ? `<button class="btn-menos" onclick="desfazerUltimaCombinacaoCom(${p.id})"
+        aria-label="Desfazer última combinação com meia ${esc(p.nome)}">−</button>` : ''}
+    </div>`;
+  }
+  const qtd = qtdInteira(p.id);
+  const detalhe = qtd ? `<span class="subtotal-sel">Selecionado: ${qtd}x · ${fmt(qtd * p.preco)}</span>` : '';
+  return `<div class="produto-wrap">
+    <button class="produto${qtd ? ' selecionado' : ''}" onclick="tocarProduto(${p.id})"
+      aria-label="${esc(p.nome)}${qtd ? ', ' + qtd + ' selecionado(s)' : ''}">
+      ${qtd ? `<span class="selo-qtd">${qtd}x</span>` : ''}
+      ${esc(p.nome)}<b>${fmt(p.preco)}</b>${detalhe}
+    </button>
+    ${qtd ? `<button class="btn-menos" onclick="diminuirSelecao(${p.id})"
+      aria-label="Diminuir ${esc(p.nome)}">−</button>` : ''}
+  </div>`;
+}
+function seccoesLancamento() {
+  // v16: a categoria mostra TODOS os produtos pelo preco inteiro
+  // (toque soma inteira direto, inclusive quem permite meia); logo
+  // abaixo dela, so as meias ficam separadas na secao "Meia porcao",
+  // com a montagem meia+meia da v15. Se mais de uma categoria tiver
+  // meias, cada uma ganha sua secao "Meia porcao" logo apos a
+  // categoria — assim o garcom nao precisa rolar ate o fim da tela.
+  const cats = [...new Set(produtos.map(p => p.categoria))];
+  let html = '';
+  for (const cat of cats) {
+    const daCat = produtos.filter(p => p.categoria === cat);
+    const comMeia = daCat.filter(p => p.permite_meia);
+    html += `<h3>${esc(cat)}</h3><div class="produtos">` +
+      daCat.map(p => cartaoProduto(p)).join('') + '</div>';
+    if (comMeia.length) {
+      html += '<h3>Meia porção</h3>' +
+        '<p class="obs" style="margin-bottom:6px">Toque na primeira metade e escolha a outra: ' +
+        'duas meias completam uma porção inteira (ex.: meia batata + meia carne).</p>' +
+        '<div class="produtos">' +
+        comMeia.map(p => cartaoProduto(p, 'meia')).join('') + '</div>';
+    }
+  }
+  if (combinacoesSelecao.length) {
+    html += '<h3>Combinações meia + meia selecionadas</h3>' +
+      combinacoesSelecao.map((c, i) => {
+        const a = produtoPorId(c.a), b = produtoPorId(c.b);
+        return `<div class="combo-sel"><span class="nome">Meia ${esc(a ? a.nome : '?')} + ` +
+          `Meia ${esc(b ? b.nome : '?')}</span><span>${fmt(precoCombinacao(c))}</span>` +
+          `<button class="btn pequeno vermelho" onclick="removerCombinacao(${i})" ` +
+          `aria-label="Remover esta combinação">✕</button></div>`;
+      }).join('');
+  }
+  return html;
+}
+async function confirmarLancamento() {
+  // v11: um toque lanca na comanda E ja envia para a cozinha os itens
+  // de categorias que enviam (so os desta selecao). Se a impressora
+  // falhar, o servidor mantem os itens lancados e pendentes.
+  if (confirmandoLancamento) return;
+  const entradas = [];
+  for (const p of produtos) { const q = qtdInteira(p.id);
+    if (q) entradas.push({ produto_id: p.id, qtd: q, meia: false }); }
+  const combosAgrupados = {};
+  for (const c of combinacoesSelecao) {
+    const chave = c.a + ':' + c.b;
+    combosAgrupados[chave] = (combosAgrupados[chave] || 0) + 1;
+  }
+  for (const chave of Object.keys(combosAgrupados)) {
+    const [a, b] = chave.split(':').map(Number);
+    entradas.push({ produto_id: a, produto2_id: b,
+                    qtd: combosAgrupados[chave], meia: true });
+  }
+  if (!entradas.length) return;
+  const total = totalSelecao();
+  confirmandoLancamento = true;
+  try {
+    const d = await api('/api/comandas/lancar',
+      { comanda_id: comanda.id, itens: entradas });
+    if (!d.comanda) { renderComandaMantendoRolagem(); return; } // erro ja avisado; selecao mantida
+    comanda = d.comanda;
+    limparSelecao(); montandoMeia = null;
+    renderComanda(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    const coz = d.cozinha || {};
+    const lancados = d.lancados || total;
+    if (coz.erro_impressora) {
+      aviso(`${lancados.itens} item(ns) lançado(s) na comanda, mas a impressora da cozinha não respondeu. ` +
+        'O pedido ficou pendente: confira a impressora e toque em "Enviar pendentes para a cozinha".', true);
+    } else if (coz.itens && coz.itens.length) {
+      const qtdCozinha = coz.itens.reduce((soma, i) => soma + i.qtd, 0);
+      aviso(`${lancados.itens} item(ns) lançado(s): ${fmt(lancados.valor)}. ` +
+        `${qtdCozinha} enviado(s) para a cozinha! 🍳`);
+      if (!coz.impresso) imprimirCozinhaNoNavegador(coz);
+    } else {
+      aviso(`${lancados.itens} item(ns) lançado(s) na comanda: ${fmt(lancados.valor)}.`);
+    }
+  } finally { confirmandoLancamento = false; }
+}
+function imprimirCozinhaNoNavegador(d) {
+  // fallback sem impressora: mesmo visual da bobina (centralizado,
+  // mesa em negrito e itens grandes, separadores)
+  const sep = '<div class="imp-sep">' + '='.repeat(32) + '</div>';
+  $('impressao').innerHTML = '<div class="imp-cozinha">' + sep +
+    `<div class="imp-bar">${esc(d.nome_bar || 'Meu Bar')}</div>` +
+    '<div class="imp-titulo">Cozinha</div>' + sep +
+    (d.delivery ? '<div class="imp-delivery">*** DELIVERY ***</div>' +
+      '<div class="imp-entrega">*** PARA ENTREGA ***</div>' : '') +
+    `<div class="imp-mesa"${(d.rotulo_mesa || '').length > 20 ? ' style="font-size:15px"' : ''}>${esc(d.rotulo_mesa || ('MESA ' + d.mesa))}</div>` +
+    (d.garcom ? `<div class="imp-garcom">Garçom: ${esc(d.garcom)}</div>` : '') +
+    (d.cliente && d.cliente.nome ? `<div class="imp-cliente">Cliente: ${esc(d.cliente.nome)}</div>` : '') +
+    (d.cliente && d.cliente.telefone ? `<div class="imp-cliente">Telefone: ${esc(d.cliente.telefone)}</div>` : '') +
+    (d.cliente && d.cliente.entrega_obs ? `<div class="imp-cliente">Entrega: ${esc(d.cliente.entrega_obs)}</div>` : '') + sep +
+    d.itens.map(i => `<div class="imp-item">${i.qtd}x ${esc(i.nome_cozinha || nomeItemCozinha(i))}</div>` +
+      (i.obs ? `<div class="imp-obs">OBS: ${esc(i.obs)}</div>` : '')).join('') +
+    sep +
+    `<div class="imp-rodape">${esc(d.data_hora || '')}</div>` +
+    '</div>';
+  window.print();
+  setTimeout(() => { $('impressao').innerHTML = ''; }, 1000);
+}
+const TELAS = [
+  ['mesas', 'Mesas', false], ['produtos', 'Produtos', true], ['estoque', 'Estoque', true],
+  ['caixa', 'Caixa', true], ['relatorios', 'Relatórios', true],
+  ['fornecedores', 'Fornecedores', true], ['usuarios', 'Usuários', true], ['config', 'Configurações', true],
+];
+function montarMenu() {
+  $('menu').innerHTML = TELAS.filter(t => !t[2] || eu.perfil === 'admin').map(t =>
+    `<button class="${tela === t[0] || (tela === 'comanda' && t[0] === 'mesas') ? 'ativo' : ''}"
+      onclick="mostrar('${t[0]}')">${t[1]}${t[0] === 'estoque' && alertasEstoque ? ` <span class="badge">${alertasEstoque}</span>` : ''}</button>`).join('');
+}
+async function iniciar() {
+  const d = await api('/api/eu');
+  if (d.versao) versao = d.versao;
+  if (d.usuario) { eu = d.usuario; cfg = d.config;
+    avisoSenhaPadrao = !!d.aviso_senha_padrao;
+    atualizacaoAviso = d.atualizacao_aviso || null;
+    barEstado = d.bar || barEstado; entrarNaApp(); }
+  else mostrarLogin();
+}
+function mostrarLogin() {
+  eu = null; atualizacaoAviso = null; renderAvisoAtualizacao();
+  $('cabecalho').style.display = 'none';
+  $('conteudo').style.display = 'none'; $('tela-login').style.display = '';
+  $('versao-login').textContent = 'Versão v' + versao.split('.')[0] + ' (' + versao + ')';
+}
+function renderAvisoAtualizacao() {
+  const caixa = $('aviso-atualizacao');
+  if (!caixa) return;
+  if (!eu || eu.perfil !== 'admin' || !atualizacaoAviso) {
+    caixa.style.display = 'none'; caixa.innerHTML = ''; return;
+  }
+  const v = 'v' + String(atualizacaoAviso.versao || '').split('.')[0];
+  caixa.innerHTML = atualizacaoAviso.tipo === 'pendente'
+    ? `⬆️ Atualização <strong>${esc(v)}</strong> baixada e validada. ` +
+      'Como há mesas abertas, ela será aplicada automaticamente ao fechar o bar.' +
+      (atualizacaoAviso.notas ? `<div class="obs">${esc(atualizacaoAviso.notas)}</div>` : '')
+    : `✅ Sistema atualizado automaticamente para a <strong>${esc(v)}</strong>.` +
+      (atualizacaoAviso.notas ? `<div class="obs">${esc(atualizacaoAviso.notas)}</div>` : '');
+  caixa.style.display = 'block';
+}
+function entrarNaApp() {
+  $('tela-login').style.display = 'none'; $('cabecalho').style.display = '';
+  $('conteudo').style.display = '';
+  $('titulo-bar').textContent = '🍻 ' + (cfg.nome_bar || 'Gestão do Bar') + ' · v' + versao.split('.')[0];
+  $('quem').textContent = `${eu.nome} (${eu.perfil === 'admin' ? 'admin' : 'garçom'})`;
+  renderAvisoAtualizacao();
+  mostrar('mesas');
+  if (avisoSenhaPadrao) aviso('⚠️ A senha do admin ainda é a padrão (admin123). Troque em Usuários o quanto antes.', true);
+  if (eu.perfil === 'admin') api('/api/estoque').then(d => { alertasEstoque = d.alertas || 0; montarMenu(); });
+}
+async function entrar() {
+  const d = await api('/api/login', { login: $('login-usuario').value, senha: $('login-senha').value });
+  if (d.usuario) { eu = d.usuario; cfg = d.config; versao = d.versao || versao;
+    avisoSenhaPadrao = !!d.aviso_senha_padrao;
+    atualizacaoAviso = d.atualizacao_aviso || null;
+    barEstado = d.bar || barEstado; entrarNaApp(); }
+}
+async function sair() { await api('/api/logout', {}); mostrarLogin(); }
+function mostrar(t) {
+  montandoMeia = null; atualizarSheetMeia();
+  if (t !== 'mesas') modoMesas = null;
+  tela = t; montarMenu();
+  ({ mesas: telaMesas, produtos: telaProdutos, estoque: telaEstoque, caixa: telaCaixa,
+     relatorios: telaRelatorios, fornecedores: telaFornecedores,
+     usuarios: telaUsuarios, config: telaConfig }[t] || telaMesas)();
+}
+/* ---------- Mesas e comandas ---------- */
+async function telaMesas() {
+  const d = await api('/api/mesas');
+  if (!d.mesas) return;
+  mesasEstado = (d.mesas || []).concat(d.delivery || []);
+  if (d.bar) barEstado = d.bar;
+  // se a mesa de origem do modo sumiu/fechou no meio, volta ao passo 1
+  if (modoMesas && modoMesas.origem &&
+      !mesasEstado.some(m => m.ocupada && m.principal && m.comanda.id === modoMesas.origem.comanda_id))
+    modoMesas.origem = null;
+  renderMesas();
+}
+function instrucaoModoMesas() {
+  if (!modoMesas) return '';
+  const acao = modoMesas.acao;
+  if (!modoMesas.origem)
+    return acao === 'transferir'
+      ? '➡️ Transferir mesa: toque na mesa OCUPADA que vai mudar de lugar (salão ou delivery).'
+      : '🔗 Juntar mesas: toque na primeira mesa OCUPADA (salão ou delivery).';
+  const rot = modoMesas.origem.rotulo;
+  const tipo = modoMesas.origem.tipo === 'delivery' ? 'delivery' : 'do salão';
+  return acao === 'transferir'
+    ? `➡️ Transferir a mesa ${rot}: agora toque numa mesa LIVRE ${tipo} de destino.`
+    : `🔗 Juntar com a mesa ${rot}: agora toque em outra mesa OCUPADA ${tipo}.`;
+}
+function destinoValido(m) {
+  if (!modoMesas || !modoMesas.origem) return null;
+  if (m.tipo !== modoMesas.origem.tipo) return false;
+  if (modoMesas.acao === 'transferir') return !m.ocupada;
+  return m.ocupada && m.principal && m.comanda.id !== modoMesas.origem.comanda_id;
+}
+function barraBar() {
+  const aberto = barEstado && barEstado.aberto;
+  const desde = aberto && barEstado.sessao
+    ? ' desde ' + barEstado.sessao.abertura.slice(11, 16) : '';
+  const status = aberto
+    ? `<div class="instrucao-mesas" style="background:#12351b;border-color:#2a7d3b">🟢 Bar aberto${desde} — operação liberada.</div>`
+    : `<div class="instrucao-mesas" style="background:#3a1414;border-color:#c0392b">🔴 Bar fechado — não dá para abrir mesas nem lançar itens.${eu.perfil === 'admin' ? ' Toque em "Abrir o bar" para começar o dia.' : ' Peça ao administrador para abrir o bar.'}</div>`;
+  const botao = eu.perfil === 'admin'
+    ? (aberto
+      ? '<button class="btn vermelho" style="margin:0 0 12px" onclick="fecharBar()">🌙 Fechar o bar (gera o relatório do dia)</button>'
+      : '<button class="btn verde" style="margin:0 0 12px" onclick="abrirBar()">☀️ Abrir o bar</button>')
+    : '';
+  return status + botao + (relatorioDia ? cardRelatorioDia() : '');
+}
+function cardRelatorioDia() {
+  const r = relatorioDia.relatorio;
+  return `<div class="card"><h2>📋 Relatório do dia — fechamento do bar</h2>
+    <div class="linha"><div class="nome">Abertura → fechamento</div>
+      <div>${r.abertura.slice(11, 16)} → ${r.fechamento.slice(11, 16)}</div></div>
+    <div class="linha"><div class="nome">Total vendido (${r.comandas_fechadas} comandas)</div>
+      <div>${fmt(r.total_vendido)}</div></div>
+    <div class="linha"><div class="nome">Ticket médio</div><div>${fmt(r.ticket_medio)}</div></div>
+    <div class="linha"><div class="nome"><b>Total recebido</b></div><div><b>${fmt(r.total_recebido)}</b></div></div>
+    ${r.por_tipo ? `<div class="linha"><div class="nome">Salão (${r.por_tipo.salao.comandas} comandas)</div><div>${fmt(r.por_tipo.salao.total)}</div></div>
+    <div class="linha"><div class="nome">🛵 Delivery (${r.por_tipo.delivery.comandas} comandas)</div><div>${fmt(r.por_tipo.delivery.total)}</div></div>` : ''}
+    ${r.mais_vendidos.length ? '<h3>Mais vendidos</h3>' + r.mais_vendidos.map(p =>
+      `<div class="linha"><div class="nome">${esc(p.nome)}</div><div>${p.qtd} un · ${fmt(p.valor)}</div></div>`).join('') : ''}
+    ${Object.keys(r.por_garcom).length ? '<h3>Vendas por garçom</h3>' +
+      Object.entries(r.por_garcom).map(([g, v]) =>
+        `<div class="linha"><div class="nome">${esc(g)}</div><div>${v.comandas} comandas · ${fmt(v.total)}</div></div>`).join('') : ''}
+    ${r.caixa ? `<h3>Caixa do dia</h3>
+      <div class="linha"><div class="nome">Fundo + suprimentos − sangrias</div>
+        <div>${fmt(r.caixa.fundo)} + ${fmt(r.caixa.suprimentos)} − ${fmt(r.caixa.sangrias)}</div></div>
+      <div class="linha"><div class="nome">Esperado</div><div>${fmt(r.caixa.esperado)}</div></div>
+      ${r.caixa.contado !== null && r.caixa.contado !== undefined
+        ? `<div class="linha"><div class="nome">Contado · diferença</div>
+           <div>${fmt(r.caixa.contado)} · ${fmt(r.caixa.diferenca)}</div></div>`
+        : '<p class="obs">Caixa ainda não conferido.</p>'}` : '<p class="obs">Nenhum caixa no dia.</p>'}
+    ${r.mesas_abertas.length ? '<h3 class="baixo">Mesas que ficaram abertas</h3>' +
+      r.mesas_abertas.map(m => `<div class="linha"><div class="nome">${m.tipo === 'delivery' ? '🛵 Delivery' : 'Mesa'} ${esc(m.rotulo || m.mesas_grupo.join(' + '))} · ${esc(m.garcom)}</div>
+        <div>saldo ${fmt(m.saldo)}</div></div>`).join('') : ''}
+    ${r.estoque_baixo.length ? '<h3 class="baixo">Estoque baixo</h3>' +
+      r.estoque_baixo.map(p => `<div class="linha"><div class="nome">${esc(p.nome)}</div>
+        <div class="baixo">${p.estoque} (mín ${p.estoque_minimo})</div></div>`).join('') : ''}
+    ${r.estoque ? `<h3>📦 Estoque do dia</h3>
+      <div class="linha"><div class="nome">Itens controlados · movimentados</div>
+        <div>${r.estoque.totais.controlados} · ${r.estoque.totais.movimentados}</div></div>
+      <div class="linha"><div class="nome">Baixos / zerados / negativos</div>
+        <div class="${r.estoque.totais.alertas ? 'baixo' : ''}">${r.estoque.totais.baixos} / ${r.estoque.totais.zerados} / ${r.estoque.totais.negativos}</div></div>
+      ${r.estoque.totais.itens_com_custo ? `<div class="linha"><div class="nome">Valor em estoque (custo)</div>
+        <div>${fmt(r.estoque.totais.valor_estoque)}</div></div>` : ''}
+      ${r.estoque.itens.filter(i => i.movimentou).map(i =>
+        `<div class="linha"><div class="nome">${esc(i.nome)}${i.situacao !== 'ok' ? ' ⚠️' : ''}
+          <div class="obs">+${i.entradas} entrada · −${i.saidas_venda} venda${i.ajustes ? ' · ajuste ' + i.ajustes : ''}</div></div>
+          <div>${i.saldo_inicial} → <b>${i.saldo_final}</b></div></div>`).join('')}
+      ${r.estoque.sem_movimentacao.length ? `<p class="obs">Sem movimentação: ${r.estoque.sem_movimentacao.length} item(ns).</p>` : ''}
+      <button class="btn sec" onclick="imprimirRelatorioEstoque()">🖨️ Imprimir só o relatório de estoque</button>` : ''}
+    <button class="btn sec" onclick="imprimirRelatorioDia()">🖨️ Imprimir relatório completo (dia + estoque)</button>
+    <button class="btn sec" onclick="relatorioDia = null; renderMesas()">Fechar relatório</button>
+  </div>`;
+}
+function imprimirRelatorioDia() {
+  if (relatorioDia) imprimirNoNavegador(relatorioDia.texto);
+}
+function imprimirRelatorioEstoque() {
+  if (relatorioDia && relatorioDia.texto_estoque) imprimirNoNavegador(relatorioDia.texto_estoque);
+}
+async function abrirBar() {
+  const d = await api('/api/bar/abrir', {});
+  if (d.ok) { barEstado = d.bar; relatorioDia = null; aviso('Bar aberto! Bom trabalho ☀️'); telaMesas(); }
+}
+async function fecharBar() {
+  if (!confirm('Fechar o bar agora? Será gerado o relatório do dia para conferência.')) return;
+  let d = await api('/api/bar/fechar', {});
+  if (d.precisa_confirmacao) {
+    if (!confirm(d.mensagem)) return;
+    d = await api('/api/bar/fechar', { confirmar: true });
+  }
+  if (d.ok) {
+    barEstado = d.bar;
+    relatorioDia = { relatorio: d.relatorio, texto: d.texto, texto_estoque: d.texto_estoque };
+    if (d.impresso) aviso('Bar fechado e relatório impresso! 🌙');
+    else if (d.erro_impressora) { aviso(d.mensagem, true); imprimirNoNavegador(d.texto); }
+    else { aviso('Bar fechado! Relatório do dia gerado 🌙'); imprimirNoNavegador(d.texto); }
+    telaMesas();
+    if (d.atualizacao && d.atualizacao.aplicando) {
+      const destino = 'v' + String(d.atualizacao.pendente_versao || '').split('.')[0];
+      atualizacaoAviso = null; renderAvisoAtualizacao();
+      setTimeout(() => {
+        aviso(`⬆️ Aplicando a atualização ${destino} agora que o bar fechou. ` +
+              'O sistema reinicia e a tela recarrega sozinha…');
+        aguardarReinicio(d.atualizacao.pendente_versao);
+      }, 2500);
+    }
+  }
+}
+function botaoMesa(m) {
+  let classe = 'mesa' + (m.tipo === 'delivery' ? ' delivery' : '') +
+    (m.ocupada ? (m.juntada_com ? ' juntada' : ' ocupada') : '');
+  if (modoMesas && modoMesas.origem && m.ocupada && m.principal &&
+      m.comanda.id === modoMesas.origem.comanda_id) classe += ' selecionada';
+  else if (modoMesas && modoMesas.origem)
+    classe += destinoValido(m) ? ' destino-ok' : ' destino-nao';
+  const clique = `onclick="clicarMesa(${m.mesa}, '${m.tipo}')"`;
+  const nome = m.tipo === 'delivery' ? '🛵 ' + m.rotulo : m.rotulo;
+  if (!m.ocupada) return `<button class="${classe}" ${clique}>${nome}<small>livre</small></button>`;
+  if (m.juntada_com) return `<button class="${classe}" ${clique}>${nome}` +
+    `<small><span class="grupo">🔗 juntada com ${m.juntada_com}</span></small>` +
+    `<small>conta única em ${m.juntada_com}</small></button>`;
+  const grupo = (m.comanda.grupo_rotulos || [m.rotulo]);
+  return `<button class="${classe}" ${clique}>${nome}` +
+    (grupo.length > 1 ? `<small><span class="grupo">🔗 ${grupo.join(' + ')}</span></small>` : '') +
+    (m.tipo === 'delivery' && m.comanda.cliente_nome ? `<small>${esc(m.comanda.cliente_nome)}</small>` : '') +
+    `<small>${m.comanda.total_pago ? 'saldo ' + fmt(m.comanda.saldo) : fmt(m.comanda.total_calculado)}</small><small>${esc(m.comanda.garcom)}</small>` +
+    (m.comanda.pendentes_cozinha ? `<small><span class="pendente">${m.comanda.pendentes_cozinha} p/ cozinha</span></small>` : '') +
+    '</button>';
+}
+function renderMesas() {
+  const barra = modoMesas
+    ? `<div class="instrucao-mesas">${instrucaoModoMesas()}
+         <button class="btn sec" onclick="cancelarModoMesas()">Cancelar</button></div>`
+    : `<div class="acoes-mesas">
+         <button class="btn sec" onclick="iniciarModoMesas('transferir')">➡️ Transferir mesa</button>
+         <button class="btn sec" onclick="iniciarModoMesas('juntar')">🔗 Juntar mesas</button>
+       </div>`;
+  const salao = mesasEstado.filter(m => m.tipo !== 'delivery');
+  const delivery = mesasEstado.filter(m => m.tipo === 'delivery');
+  $('conteudo').innerHTML = barraBar() + barra +
+    '<h2 class="titulo-secao">🍽️ Mesas do salão</h2>' +
+    '<div class="grade">' + salao.map(botaoMesa).join('') + '</div>' +
+    (delivery.length
+      ? '<h2 class="titulo-secao">🛵 Delivery — pedidos para entrega</h2>' +
+        '<div class="grade">' + delivery.map(botaoMesa).join('') + '</div>'
+      : '');
+}
+function iniciarModoMesas(acao) {
+  modoMesas = { acao, origem: null };
+  renderMesas();
+}
+function cancelarModoMesas() {
+  modoMesas = null;
+  renderMesas();
+}
+async function clicarMesa(mesa, tipo) {
+  tipo = tipo || 'salao';
+  if (!modoMesas) { abrirMesa(mesa, tipo); return; }
+  const m = mesasEstado.find(x => x.mesa === mesa && x.tipo === tipo);
+  if (!m) return;
+  const acao = modoMesas.acao;
+  if (!modoMesas.origem) {
+    if (!m.ocupada) {
+      aviso(acao === 'transferir'
+        ? 'Toque primeiro numa mesa ocupada para transferir.'
+        : 'Toque primeiro numa mesa ocupada para juntar.', true);
+      return;
+    }
+    // mesa juntada: a origem é a comanda principal do grupo
+    modoMesas.origem = { mesa: m.comanda.mesa, tipo: m.tipo,
+                         rotulo: m.comanda.rotulo, comanda_id: m.comanda.id };
+    renderMesas();
+    return;
+  }
+  const origem = modoMesas.origem;
+  if (m.ocupada && m.principal && m.comanda.id === origem.comanda_id) {
+    modoMesas.origem = null;  // tocar de novo na origem desfaz a seleção
+    renderMesas();
+    return;
+  }
+  if (m.tipo !== origem.tipo) {
+    aviso('Salão e delivery não se misturam: transfira/junte dentro do mesmo tipo de mesa.', true);
+    return;
+  }
+  if (acao === 'transferir') {
+    if (m.ocupada) {
+      aviso(`A mesa ${m.rotulo} está ocupada. Transferir só vai para mesa livre; ` +
+            'para unir duas mesas ocupadas, use "Juntar mesas".', true);
+      return;
+    }
+    if (!confirm(`Transferir a comanda da mesa ${origem.rotulo} para a mesa ${m.rotulo}?`)) return;
+    const d = await api('/api/comandas/transferir',
+      { comanda_id: origem.comanda_id, mesa_destino: mesa, tipo_destino: tipo });
+    if (d.comanda) {
+      modoMesas = null;
+      aviso(`Comanda transferida da mesa ${origem.rotulo} para a mesa ${m.rotulo}.`);
+      telaMesas();
+    }
+    return;
+  }
+  // juntar
+  if (!m.ocupada) {
+    aviso(`A mesa ${m.rotulo} está livre. Juntar só une mesa ocupada; ` +
+          'para mudar para mesa livre, use "Transferir mesa".', true);
+    return;
+  }
+  if (!m.principal) {
+    aviso(`A mesa ${m.rotulo} já está juntada com ${m.juntada_com}. ` +
+          `Toque em ${m.juntada_com} para juntar o grupo inteiro.`, true);
+    return;
+  }
+  if (!confirm(`Juntar a mesa ${m.rotulo} (ocupada) com a mesa ${origem.rotulo}? ` +
+               'Vira uma conta só e as mesas ficam ligadas na grade até fechar.')) return;
+  const d = await api('/api/comandas/juntar',
+    { comanda_id: origem.comanda_id, mesa_outra: mesa, tipo_outra: tipo });
+  if (d.comanda) {
+    modoMesas = null;
+    aviso(`Mesas ${d.comanda.grupo_rotulos.join(' + ')} juntas! Saldo único: ${fmt(d.comanda.saldo)}.`);
+    telaMesas();
+  }
+}
+async function abrirMesa(mesa, tipo) {
+  const d = await api('/api/comandas/abrir', { mesa, tipo: tipo || 'salao' });
+  if (!d.comanda) return;
+  comanda = d.comanda; tela = 'comanda'; montandoMeia = null; limparSelecao(); montarMenu();
+  const mm = await api('/api/mesas');
+  mesasEstado = (mm.mesas || []).concat(mm.delivery || []);
+  const dp = await api('/api/produtos');
+  produtos = (dp.produtos || []).filter(p => p.ativo);
+  categorias = dp.categorias || [];
+  renderComanda();
+}
+function renderComanda() {
+  const c = comanda;
+  $('conteudo').innerHTML = `
+    <button class="voltar" onclick="mostrar('mesas')">← Voltar às mesas</button>
+    <div class="card"><h2>${c.tipo === 'delivery' ? '🛵 Delivery ' + (c.grupo_rotulos||[c.rotulo]).join(' + ') + ((c.mesas_grupo||[]).length>1 ? ' (juntas)' : '') + ' — para entrega' : ((c.mesas_grupo||[]).length>1 ? 'Mesas ' + c.grupo_rotulos.join(' + ') + ' (juntas)' : 'Mesa ' + c.mesa)} · ${esc(c.garcom)}</h2>
+      ${c.tipo === 'delivery' ? `<div class="form" style="margin-bottom:12px">
+        <div class="dupla">
+          <div><label>Nome do cliente</label><input id="cli-nome" value="${esc(c.cliente_nome || '')}" placeholder="Ex.: Maria"></div>
+          <div><label>Telefone</label><input id="cli-telefone" value="${esc(c.cliente_telefone || '')}" placeholder="Ex.: 64 99999-0000"></div>
+        </div>
+        <div><label>Endereço / observação da entrega</label>
+          <input id="cli-entrega" value="${esc(c.entrega_obs || '')}" placeholder="Rua, número, bairro, referência..."></div>
+        <button class="btn sec" style="margin:0" onclick="salvarCliente()">Salvar dados da entrega</button>
+      </div>` : ''}
+      ${c.itens.length ? c.itens.map(i => `
+        <div class="linha"><div class="nome">${i.qtd}x ${esc(nomeItem(i))} ${i.enviado_cozinha ? '✓' : (i.vai_cozinha ? '🕐' : '<span class="obs">· não vai p/ cozinha</span>')}
+          ${i.obs ? `<div class="obs">${esc(i.obs)}</div>` : ''}</div>
+          <div>${fmt(i.preco * i.qtd)}</div>
+          <button class="btn pequeno vermelho" onclick="removerItem(${i.id}, ${i.enviado_cozinha})">✕</button></div>`).join('')
+        : '<p>Nenhum item ainda. Toque num produto abaixo para lançar.</p>'}
+      <div class="resumo">Subtotal: ${fmt(c.subtotal)}<br>Taxa de serviço (${c.taxa_percent}%): ${fmt(c.taxa_valor)}
+      ${c.desconto ? `<br>Desconto: −${fmt(c.desconto)}` : ''}</div>
+      <div class="total">Total: ${fmt(c.total_calculado)}</div>
+      <button class="btn verde" id="btn-pendentes-cozinha" onclick="enviarCozinha()"${c.pendentes_cozinha ? '' : ' disabled title="Nenhum item pendente para a cozinha"'}>🖨️ Enviar pendentes para a cozinha${c.pendentes_cozinha ? ` (${c.pendentes_cozinha})` : ''}</button>
+    </div>
+    <div class="card"><h2>Lançar item</h2>
+      <p class="obs" style="margin-bottom:6px">Toque nos itens para selecionar: o cartão muda de cor e mostra a quantidade selecionada. Use o botão <b>−</b> para diminuir. <b>Porção inteira</b> é toque direto na seção da categoria (ex.: PORÇÕES); <b>meia porção</b> fica separada na seção <b>Meia porção</b>, montando <b>meia + meia</b> (duas metades completam uma porção). O número no cartão é só da <b>seleção em andamento</b> — os itens já lançados estão na lista da comanda, acima. Depois toque em <b>Confirmar e enviar para a cozinha</b>: lança na comanda e já manda os itens necessários para a cozinha.</p>
+      ${seccoesLancamento()}
+      ${(() => { const t = totalSelecao(); return t.itens ? `
+      <div class="barra-selecao">
+        <div class="resumo-sel">Selecionado (ainda não lançado): ${t.itens} item(ns) · ${fmt(t.valor)}${t.cozinha ? ` · ${t.cozinha} p/ cozinha` : ''}</div>
+        <div class="acoes-sel">
+          <button class="btn verde" onclick="confirmarLancamento()">${t.cozinha ? '🍳 Confirmar e enviar para a cozinha' : '✓ Confirmar lançamento'}</button>
+          <button class="btn sec" onclick="limparSelecao(); renderComandaMantendoRolagem()">Limpar seleção</button>
+        </div>
+      </div>` : ''; })()}
+    </div>
+    <div class="card"><h2>Pagamento</h2>
+      <div class="resumo">Já pago: ${fmt(c.total_pago)} · <b>Saldo: ${fmt(c.saldo)}</b></div>
+      ${c.pagamentos && c.pagamentos.length ? c.pagamentos.map(pg =>
+        `<div class="linha"><div class="nome">Pagamento parcial
+         <div class="obs">${pg.criado_em}${pg.usuario ? ' · ' + esc(pg.usuario) : ''}</div></div>
+         <div>${fmt(pg.valor)}</div></div>`).join('') : ''}
+      <div class="form" style="margin-top:10px">
+        <div><label>Valor do pagamento parcial (R$)</label>
+          <input id="pag-valor" inputmode="decimal" placeholder="Ex.: 50"></div>
+        <button class="btn sec" onclick="pagamentoParcial()">💵 Registrar pagamento parcial (mesa continua aberta)</button>
+      </div>
+    </div>
+    <div class="card"><h2>Fechamento de mesa</h2>
+      <p class="obs" style="margin:0 0 10px">${c.conferencia_atualizada
+        ? '✓ Conferência impressa' + (c.conferencia_em ? ' às ' + c.conferencia_em.slice(11, 16) : '') +
+          (c.conferencia_usuario ? ' por ' + esc(c.conferencia_usuario) : '') + ' — pode fechar a mesa.'
+        : (c.conferencia_em
+          ? '⚠️ Conferência desatualizada: houve alteração depois da impressão. Imprima de novo para fechar.'
+          : '🧾 Conferência ainda não impressa: imprima a conferência antes de fechar a mesa.')}</p>
+      <div class="acoes-comanda">
+        <button class="btn sec" onclick="imprimirConferencia()">🧾 Imprimir conferência (pré-conta do cliente)</button>
+        <button class="btn" onclick="fecharConta()">Fechar conta — cobrar saldo de ${fmt(c.saldo)}</button>
+        <div class="destrutiva">
+          <button class="btn vermelho" onclick="cancelarComanda()">Cancelar comanda</button>
+        </div>
+      </div>
+    </div>`;
+  atualizarSheetMeia();
+}
+function tocarProduto(id, modo) {
+  const p = produtos.find(x => x.id === id);
+  if (modo === 'meia' && p && p.permite_meia) {
+    montandoMeia = id; atualizarSheetMeia();
+  } else selecionarItem(id);
+}
+async function removerItem(itemId, enviado) {
+  if (!confirm(enviado ? 'Este item já foi enviado à cozinha. Remover mesmo assim?' : 'Remover este item?')) return;
+  const d = await api('/api/comandas/item/remover', { comanda_id: comanda.id, item_id: itemId });
+  if (d.comanda) { comanda = d.comanda; renderComanda(); }
+}
+async function salvarCliente() {
+  const d = await api('/api/comandas/cliente', { comanda_id: comanda.id,
+    cliente_nome: $('cli-nome').value, cliente_telefone: $('cli-telefone').value,
+    entrega_obs: $('cli-entrega').value });
+  if (d.comanda) { comanda = d.comanda; aviso('Dados da entrega salvos! 🛵'); renderComanda(); }
+}
+async function enviarCozinha() {
+  // v13: sem pendentes o botao fica desabilitado; esta trava cobre
+  // tela antiga/desatualizada
+  if (!comanda || !comanda.pendentes_cozinha) return;
+  const d = await api('/api/comandas/enviar-cozinha', { comanda_id: comanda.id });
+  if (d.erro_impressora) { aviso(d.mensagem, true); return; }
+  if (!d.itens || !d.itens.length) { if (!d.erro) aviso(d.mensagem || 'Nenhum item novo para enviar.'); return; }
+  if (d.impresso) aviso('Pedido impresso na cozinha! 🖨️');
+  else imprimirCozinhaNoNavegador(d);
+  const m = await api('/api/mesas');
+  mesasEstado = (m.mesas || []).concat(m.delivery || []);
+  comanda = mesasEstado.find(x => x.ocupada && x.comanda.id === comanda.id).comanda;
+  renderComanda();
+}
+async function imprimirConferencia() {
+  const d = await api('/api/comandas/conferencia', { comanda_id: comanda.id });
+  if (d.erro_impressora) { aviso(d.mensagem, true); return; }
+  if (!d.texto) return;
+  if (d.impresso) aviso('Conferência impressa! 🧾');
+  else imprimirNoNavegador(d.texto);
+  // conferencia registrada no servidor: atualiza o estado na tela
+  // (libera o fechamento, com confirmacao)
+  if (d.comanda) { comanda = d.comanda; renderComanda(); }
+}
+async function atualizarComanda() {
+  const mm = await api('/api/mesas');
+  mesasEstado = (mm.mesas || []).concat(mm.delivery || []);
+  const m = mesasEstado.find(x => x.ocupada && x.comanda.id === comanda.id);
+  if (m) comanda = m.comanda;
+  renderComanda();
+}
+let registrandoPagamento = false;
+async function pagamentoParcial() {
+  if (registrandoPagamento) return;
+  const valor = num($('pag-valor').value);
+  if (valor <= 0) { alert('Informe o valor do pagamento parcial.'); return; }
+  registrandoPagamento = true;
+  let d;
+  try { d = await api('/api/comandas/pagamento-parcial',
+    { comanda_id: comanda.id, valor }); }
+  finally { registrandoPagamento = false; }
+  if (d.comanda) {
+    comanda = d.comanda;
+    aviso(`Pagamento de ${fmt(valor)} registrado. Saldo: ${fmt(comanda.saldo)} — mesa continua aberta.`);
+    atualizarComanda();
+  }
+}
+let fechandoConta = false;
+async function fecharConta() {
+  if (fechandoConta) return;
+  const c = comanda;
+  // so fecha com a conferencia impressa e atualizada
+  if (!c.conferencia_atualizada) {
+    if (confirm('Imprima a conferência antes de fechar a mesa.\n\nImprimir a conferência agora?'))
+      await imprimirConferencia();
+    return;
+  }
+  const rotulo = c.tipo === 'delivery' ? 'Delivery ' + c.rotulo : 'Mesa ' + c.mesa;
+  let pergunta = `Fechar a ${rotulo}? Saldo a cobrar: ${fmt(c.saldo)}`;
+  if (c.pendentes_cozinha)
+    pergunta += `\n\nHá ${c.pendentes_cozinha} item(ns) não enviado(s) à cozinha.`;
+  if (!confirm(pergunta)) return;
+  fechandoConta = true;
+  try {
+    const d = await api('/api/comandas/fechar', { comanda_id: c.id });
+    if (d.conferencia_pendente) {
+      // tela desatualizada: o servidor recusou; recarrega e oferece imprimir
+      await atualizarComanda();
+      if (confirm('Imprima a conferência antes de fechar a mesa.\n\nImprimir a conferência agora?'))
+        await imprimirConferencia();
+      return;
+    }
+    if (d.comanda) {
+      // fechar nao imprime: a impressao do cliente e pelo botao
+      // "Imprimir conferencia", antes do fechamento
+      mostrar('mesas');
+      aviso(`${c.tipo === 'delivery' ? 'Delivery ' + c.rotulo : 'Mesa ' + c.mesa} fechada: ${fmt(d.comanda.valor_fechamento)}.`);
+    }
+  } finally { fechandoConta = false; }
+}
+async function cancelarComanda() {
+  if (!confirm('Cancelar esta comanda sem cobrar?')) return;
+  const d = await api('/api/comandas/cancelar', { comanda_id: comanda.id });
+  if (d.ok) mostrar('mesas');
+}
+/* ---------- Produtos (categorias são gerenciadas em Configurações) ---------- */
+async function telaProdutos() {
+  const d = await api('/api/produtos');
+  produtos = d.produtos || []; categorias = d.categorias || [];
+  const editando = produtos.find(p => p.id === editandoProduto) || null;
+  if (editandoProduto && !editando) editandoProduto = null;
+  const semCategoria = !categorias.length;
+  $('conteudo').innerHTML = `
+    <div class="card"><h2>🍻 Cardápio Zero Grau Cervejaria</h2>
+      <p class="obs">Cadastra os <b>49 itens</b> do cardápio nas 6 categorias
+        separadas como na foto — <b>Porções</b> (15, vão para a cozinha e
+        permitem meia porção), <b>Bebidas</b> (15), <b>Long Neck 330ml</b> (7),
+        <b>Cerveja 600ml</b> (6), <b>Cerveja Lata</b> (3) e <b>Outros</b> (3) —
+        na mesma ordem do cardápio. Rodar de novo não duplica: só atualiza
+        preço/categoria dos itens do cardápio, sem apagar produtos criados
+        manualmente e sem mexer no estoque.</p>
+      <button class="btn" onclick="importarCardapioZeroGrau()">
+        Importar cardápio Zero Grau</button>
+    </div>
+    <div class="card"><h2>${editando ? 'Editar produto' : 'Cadastrar produto'}</h2><div class="form">
+      <p class="obs">Aqui é o <b>cadastro do cardápio</b>: nome, preço, categoria,
+        meia porção e ativo/inativo. Saldo, custo e estoque mínimo ficam na tela
+        <b>Estoque</b>.</p>
+      <input id="p-nome" placeholder="Nome do produto" value="${editando ? esc(editando.nome) : ''}">
+      <div class="dupla"><input id="p-preco" placeholder="Preço venda" inputmode="decimal"
+          value="${editando ? editando.preco : ''}">
+        <select id="p-categoria" ${semCategoria ? 'disabled' : ''}>
+          ${semCategoria ? '<option value="">Cadastre uma categoria em Configurações</option>'
+            : categorias.map(c => `<option value="${esc(c.nome)}"
+                ${editando && editando.categoria.toLowerCase() === c.nome.toLowerCase() ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
+        </select></div>
+      ${editando
+          ? `<select id="p-ativo"><option value="1" ${editando.ativo ? 'selected' : ''}>Ativo</option>
+               <option value="0" ${editando.ativo ? '' : 'selected'}>Inativo</option></select>`
+          : '<p class="obs">Produto novo nasce ativo, com saldo zero; a contagem inicial é lançada na tela Estoque.</p>'}
+      <select id="p-meia"><option value="0" ${!editando || !editando.permite_meia ? 'selected' : ''}>Não permite meia porção</option>
+        <option value="1" ${editando && editando.permite_meia ? 'selected' : ''}>Permitido meia porção</option></select>
+      ${semCategoria ? '<p class="baixo">Nenhuma categoria cadastrada. Cadastre as categorias na tela Configurações para poder cadastrar produtos.</p>' : ''}
+      <button class="btn" ${semCategoria ? 'disabled style="opacity:.5"' : ''} onclick="salvarProduto()">
+        ${editando ? 'Salvar edição' : 'Cadastrar'}</button>
+      ${editando ? '<button class="btn sec" onclick="cancelarEdicaoProduto()">Cancelar edição</button>' : ''}
+      </div></div>
+    <div class="card"><h2>Produtos do cardápio</h2>
+      ${produtos.map(p => `<div class="linha"><div class="nome">${esc(p.nome)}
+        <div class="obs">${esc(p.categoria)}${p.ativo ? '' : ' · inativo'}${p.permite_meia ? ' · meia porção permitida' : ''}</div></div>
+        <div>${fmt(p.preco)}</div>
+        <button class="btn pequeno sec" onclick="editarProduto(${p.id})">Editar</button>
+        <button class="btn pequeno vermelho" onclick="excluirProduto(${p.id})">✕</button></div>`).join('')}
+    </div>`;
+}
+async function importarCardapioZeroGrau() {
+  if (!confirm('Importar o cardápio Zero Grau Cervejaria?\n\n' +
+      '• 49 itens em 6 categorias separadas, na ordem do cardápio\n' +
+      '• Porções vão para a cozinha e permitem meia porção\n' +
+      '• Item já cadastrado com o mesmo nome tem preço/categoria atualizados\n' +
+      '• Nada é apagado e o estoque não é alterado')) return;
+  const d = await api('/api/produtos/importar-cardapio-zero-grau', {});
+  if (!d.ok) return; // erro ja avisado
+  if (d.nome_bar) {
+    cfg.nome_bar = d.nome_bar;
+    $('titulo-bar').textContent = '🍻 ' + cfg.nome_bar + ' · v' + versao.split('.')[0];
+  }
+  const cats = (d.por_categoria || [])
+    .map(c => `${c.categoria}: ${c.itens}`).join(' · ');
+  let nomeMsg = '';
+  if (d.nome_bar_status === 'definido')
+    nomeMsg = '\nNome do bar definido como "Zero Grau Cervejaria".';
+  else if (d.nome_bar_status === 'mantido')
+    nomeMsg = `\nNome do bar mantido como "${d.nome_bar}" (não foi alterado).`;
+  alert(`Cardápio Zero Grau importado!\n\n` +
+    `${d.itens_criados} item(ns) criado(s), ${d.itens_atualizados} atualizado(s) ` +
+    `(total ${d.total_itens}).\n${cats}${nomeMsg}`);
+  telaProdutos();
+}
+async function salvarCategoria() {
+  const nome = $('cat-nome').value.trim();
+  if (!nome) { alert('Informe o nome da categoria.'); return; }
+  const enviar = $('cat-cozinha') ? $('cat-cozinha').value === '1' : true;
+  const d = await api('/api/categorias', { nome, enviar_cozinha: enviar });
+  if (d.id) { aviso('Categoria cadastrada!'); telaConfig(); }
+}
+async function alternarCozinhaCategoria(id, enviar) {
+  const d = await api('/api/categorias/cozinha', { id, enviar_cozinha: !!enviar });
+  if (d.ok) {
+    aviso(enviar ? `"${d.nome}" agora envia para a cozinha.`
+                 : `"${d.nome}" não envia mais para a cozinha.`);
+    telaConfig();
+  }
+}
+async function renomearCategoria(id) {
+  const c = categorias.find(x => x.id === id);
+  const nome = prompt('Novo nome da categoria (os produtos dela acompanham):', c.nome);
+  if (nome === null || !nome.trim()) return;
+  const d = await api('/api/categorias/editar', { id, nome: nome.trim() });
+  if (d.ok) { aviso('Categoria renomeada!'); telaConfig(); }
+}
+async function excluirCategoria(id) {
+  const c = categorias.find(x => x.id === id);
+  if (c.qtd_produtos) {
+    alert(`A categoria "${c.nome}" tem ${c.qtd_produtos} produto(s) e não pode ser excluída. ` +
+          'Mude a categoria desses produtos antes.');
+    return;
+  }
+  if (!confirm(`Excluir a categoria "${c.nome}"?`)) return;
+  const d = await api('/api/categorias/excluir', { id });
+  if (d.ok) { aviso('Categoria excluída.'); telaConfig(); }
+}
+async function salvarProduto() {
+  if (!$('p-nome').value.trim()) { alert('Informe o nome.'); return; }
+  if (!$('p-categoria').value) { alert('Cadastre uma categoria na tela Configurações primeiro.'); return; }
+  // so cadastro do cardapio; custo/saldo/minimo sao da tela Estoque
+  const dados = { nome: $('p-nome').value, preco: num($('p-preco').value),
+    categoria: $('p-categoria').value,
+    permite_meia: $('p-meia').value === '1' };
+  let d;
+  if (editandoProduto) {
+    d = await api('/api/produtos/editar',
+      { ...dados, id: editandoProduto, ativo: $('p-ativo').value === '1' });
+    if (d.ok) { editandoProduto = null; aviso('Produto atualizado!'); telaProdutos(); }
+  } else {
+    d = await api('/api/produtos', dados);
+    if (d.id) { aviso('Produto cadastrado! Lance o saldo inicial na tela Estoque.'); telaProdutos(); }
+  }
+}
+function editarProduto(id) {
+  editandoProduto = id; telaProdutos();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function cancelarEdicaoProduto() { editandoProduto = null; telaProdutos(); }
+async function excluirProduto(id) {
+  if (!confirm('Excluir este produto?')) return;
+  if (editandoProduto === id) editandoProduto = null;
+  await api('/api/produtos/excluir', { id }); telaProdutos();
+}
+/* ---------- Estoque ---------- */
+const TIPO_MOV = { entrada: 'Entrada', saida_venda: 'Saída (venda)', ajuste: 'Ajuste' };
+const SITUACAO_ESTOQUE = { ok: '✅ ok', baixo: '⚠️ baixo', zerado: '⛔ zerado',
+  negativo: '⛔ negativo', nao_controla: 'não controla' };
+let estoqueDados = null;
+let filtroEstoque = { busca: '', categoria: '', situacao: 'todos', ordem: 'nome' };
+let historicoEstoqueAberto = null;
+async function telaEstoque() {
+  estoqueDados = await api('/api/estoque');
+  if (!estoqueDados || !Array.isArray(estoqueDados.produtos)) {
+    // nunca "clicar e nada acontecer": mostra o erro com botao de tentar
+    $('conteudo').innerHTML = `<div class="card"><h2>📦 Estoque</h2>
+      <p class="baixo">Não consegui carregar o estoque agora.</p>
+      <p class="obs">Confira se o sistema está rodando no computador do bar e tente de novo.</p>
+      <button class="btn" onclick="telaEstoque()">Tentar de novo</button></div>`;
+    return;
+  }
+  alertasEstoque = estoqueDados.alertas || 0; montarMenu();
+  const r = estoqueDados.resumo || {};
+  const cats = [...new Set(estoqueDados.produtos.map(p => p.categoria))].sort();
+  $('conteudo').innerHTML = `
+    <div class="card"><h2>📦 Estoque ${estoqueDados.alertas ? `<span class="baixo">· ${estoqueDados.alertas} em alerta</span>` : ''}</h2>
+      <p class="obs" style="margin-bottom:10px">Aqui é a <b>quantidade</b>: saldo, estoque mínimo,
+        custo, valor em estoque, entrada/ajuste e movimentações. Nome, preço e categoria
+        são editados na tela <b>Produtos</b>.</p>
+      <div class="resumo-grid">
+        <div class="resumo-item"><b>${r.total_itens ?? 0}</b><span>itens (${r.controlados ?? 0} controlados)</span></div>
+        <div class="resumo-item"><b class="${r.alertas ? 'baixo' : ''}">${r.alertas ?? 0}</b><span>em alerta (baixo/zerado/neg.)</span></div>
+        <div class="resumo-item"><b>${r.itens_com_custo ? fmt(r.valor_estoque) : '—'}</b><span>valor em estoque (custo)</span></div>
+      </div>
+      <div class="form">
+        <input id="est-busca" placeholder="🔎 Buscar por nome..." value="${esc(filtroEstoque.busca)}"
+               oninput="filtroEstoque.busca = this.value; renderEstoqueLista()">
+        <div class="tripla">
+          <select id="est-categoria" onchange="filtroEstoque.categoria = this.value; renderEstoqueLista()">
+            <option value="">Todas as categorias</option>
+            ${cats.map(c => `<option value="${esc(c)}" ${filtroEstoque.categoria === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+          </select>
+          <select id="est-situacao" onchange="filtroEstoque.situacao = this.value; renderEstoqueLista()">
+            <option value="todos" ${filtroEstoque.situacao === 'todos' ? 'selected' : ''}>Toda situação</option>
+            <option value="baixo" ${filtroEstoque.situacao === 'baixo' ? 'selected' : ''}>⚠️ Baixo</option>
+            <option value="zerado" ${filtroEstoque.situacao === 'zerado' ? 'selected' : ''}>⛔ Zerado</option>
+            <option value="negativo" ${filtroEstoque.situacao === 'negativo' ? 'selected' : ''}>⛔ Negativo</option>
+            <option value="alerta" ${filtroEstoque.situacao === 'alerta' ? 'selected' : ''}>Todos em alerta</option>
+            <option value="ok" ${filtroEstoque.situacao === 'ok' ? 'selected' : ''}>✅ Ok</option>
+          </select>
+          <select id="est-ordem" onchange="filtroEstoque.ordem = this.value; renderEstoqueLista()">
+            <option value="nome" ${filtroEstoque.ordem === 'nome' ? 'selected' : ''}>Ordenar: nome</option>
+            <option value="saldo" ${filtroEstoque.ordem === 'saldo' ? 'selected' : ''}>Ordenar: menor saldo</option>
+            <option value="vendidos" ${filtroEstoque.ordem === 'vendidos' ? 'selected' : ''}>Ordenar: mais vendidos (30d)</option>
+          </select>
+        </div>
+      </div>
+      <div id="estoque-lista"></div>
+    </div>
+    <div class="card"><h2>Movimentações recentes</h2>
+      ${estoqueDados.movimentacoes.length ? estoqueDados.movimentacoes.map(m => `<div class="linha">
+        <div class="nome">${esc(m.nome)}<div class="obs">${TIPO_MOV[m.tipo] || m.tipo} · ${m.criado_em}
+        ${m.usuario ? ' · ' + esc(m.usuario) : ''}${m.obs ? ' · ' + esc(m.obs) : ''}</div></div>
+        <div>${m.qtd > 0 ? '+' : ''}${m.qtd} → ${m.saldo_apos}</div></div>`).join('')
+        : '<p>Nenhuma movimentação ainda.</p>'}
+    </div>`;
+  renderEstoqueLista();
+}
+function produtosEstoqueFiltrados() {
+  let lista = (estoqueDados ? estoqueDados.produtos : []).slice();
+  const busca = filtroEstoque.busca.trim().toLowerCase();
+  if (busca) lista = lista.filter(p => p.nome.toLowerCase().includes(busca));
+  if (filtroEstoque.categoria) lista = lista.filter(p => p.categoria === filtroEstoque.categoria);
+  if (filtroEstoque.situacao === 'alerta')
+    lista = lista.filter(p => ['baixo', 'zerado', 'negativo'].includes(p.situacao));
+  else if (filtroEstoque.situacao !== 'todos')
+    lista = lista.filter(p => p.situacao === filtroEstoque.situacao);
+  if (filtroEstoque.ordem === 'saldo')
+    lista.sort((a, b) => (a.estoque - b.estoque) || a.nome.localeCompare(b.nome));
+  else if (filtroEstoque.ordem === 'vendidos')
+    lista.sort((a, b) => (b.vendidos_30d - a.vendidos_30d) || a.nome.localeCompare(b.nome));
+  else
+    lista.sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nome.localeCompare(b.nome));
+  return lista;
+}
+function renderEstoqueLista() {
+  const el = $('estoque-lista');
+  if (!el) return;
+  const lista = produtosEstoqueFiltrados();
+  el.innerHTML = (lista.length ? lista.map(p => `
+    <div class="linha" style="flex-wrap:wrap">
+      <div class="nome">${esc(p.nome)} <span class="situacao ${p.situacao}">${SITUACAO_ESTOQUE[p.situacao] || p.situacao}</span>
+        <div class="obs">${esc(p.categoria)}${p.controla_estoque ? ` · mínimo ${p.estoque_minimo}` : ' · não controla estoque'}
+        · custo ${fmt(p.custo)}
+        ${p.vendidos_30d ? ` · vendidos 30d: ${p.vendidos_30d}` : ''}
+        ${p.valor_estoque !== null && p.valor_estoque !== undefined ? ` · valor em estoque ${fmt(p.valor_estoque)}` : ''}</div></div>
+      <div class="estoque-saldo ${p.estoque_baixo ? 'baixo' : ''}">${p.controla_estoque ? p.estoque : '—'}</div>
+      <div class="estoque-acoes">
+        <input id="est-qtd-${p.id}" placeholder="Qtd" inputmode="decimal">
+        <button class="btn pequeno verde" onclick="movEstoqueRapido(${p.id},'entrada')">+ Entrada</button>
+        <button class="btn pequeno sec" onclick="movEstoqueRapido(${p.id},'ajuste')">Ajustar saldo</button>
+        <button class="btn pequeno sec" onclick="historicoEstoque(${p.id})">Histórico</button>
+      </div>
+      <div class="estoque-acoes" style="width:100%">
+        <label class="obs">Custo <input id="est-custo-${p.id}" inputmode="decimal" value="${p.custo}"></label>
+        <label class="obs">Mínimo <input id="est-minimo-${p.id}" inputmode="decimal" value="${p.estoque_minimo}"></label>
+        <select id="est-controla-${p.id}" style="width:auto">
+          <option value="1" ${p.controla_estoque ? 'selected' : ''}>Controla estoque</option>
+          <option value="0" ${p.controla_estoque ? '' : 'selected'}>Não controla</option>
+        </select>
+        <button class="btn pequeno sec" onclick="salvarEstoqueItem(${p.id})">Salvar custo/mínimo</button>
+      </div>
+    </div>
+    <div id="est-hist-${p.id}">${historicoEstoqueAberto === p.id ? '<div class="historico-produto"><p class="obs">Carregando histórico...</p></div>' : ''}</div>`).join('')
+    : '<p style="padding:12px 0">Nenhum item encontrado com esses filtros.</p>');
+  if (historicoEstoqueAberto) carregarHistoricoEstoque(historicoEstoqueAberto);
+}
+async function movEstoqueRapido(id, tipo) {
+  const campo = $('est-qtd-' + id);
+  const valor = campo ? campo.value.trim() : '';
+  if (!valor) {
+    aviso(tipo === 'entrada' ? 'Digite a quantidade que entrou no campo Qtd.'
+                             : 'Digite o saldo correto (contagem) no campo Qtd.', true);
+    if (campo) campo.focus();
+    return;
+  }
+  const d = await api('/api/estoque/movimentar',
+    { produto_id: id, tipo, qtd: num(valor), obs: '' });
+  if (d.ok) { aviso('Estoque atualizado: ' + d.estoque); telaEstoque(); }
+}
+async function salvarEstoqueItem(id) {
+  const d = await api('/api/estoque/editar', { produto_id: id,
+    custo: num($('est-custo-' + id).value),
+    estoque_minimo: num($('est-minimo-' + id).value),
+    controla_estoque: $('est-controla-' + id).value === '1' });
+  if (d.ok) { aviso('Custo/mínimo salvos!'); telaEstoque(); }
+}
+async function historicoEstoque(id) {
+  historicoEstoqueAberto = historicoEstoqueAberto === id ? null : id;
+  renderEstoqueLista();
+}
+async function carregarHistoricoEstoque(id) {
+  const d = await api('/api/estoque/movimentacoes?produto_id=' + id);
+  const el = $('est-hist-' + id);
+  if (!el || historicoEstoqueAberto !== id) return;
+  el.innerHTML = '<div class="historico-produto">' +
+    (d.movimentacoes && d.movimentacoes.length ? d.movimentacoes.map(m => `<div class="linha">
+      <div class="nome">${TIPO_MOV[m.tipo] || m.tipo}
+        <div class="obs">${m.criado_em}${m.usuario ? ' · ' + esc(m.usuario) : ''}${m.obs ? ' · ' + esc(m.obs) : ''}</div></div>
+      <div>${m.qtd > 0 ? '+' : ''}${m.qtd} → ${m.saldo_apos}</div></div>`).join('')
+      : '<p class="obs" style="padding:8px 0">Sem movimentações deste produto ainda.</p>') +
+    '</div>';
+}
+/* ---------- Caixa ---------- */
+async function telaCaixa() {
+  const d = await api('/api/caixa');
+  const a = d.atual;
+  $('conteudo').innerHTML = (a ? `
+    <div class="card"><h2>Caixa aberto desde ${a.abertura}</h2>
+      <div class="linha"><div class="nome">Fundo de troco</div><div>${fmt(a.fundo)}</div></div>
+      ${Object.entries(a.por_forma_pagamento).map(([f, v]) =>
+        `<div class="linha"><div class="nome">${esc(f)}</div><div>${fmt(v)}</div></div>`).join('')}
+      <div class="linha"><div class="nome">Suprimentos</div><div>${fmt(a.suprimentos)}</div></div>
+      <div class="linha"><div class="nome">Sangrias</div><div>−${fmt(a.sangrias)}</div></div>
+      <div class="linha"><div class="nome"><b>Esperado (fundo + total recebido + suprimentos − sangrias)</b></div>
+        <div><b>${fmt(a.esperado_dinheiro)}</b></div></div>
+      <div class="total">Vendas: ${fmt(a.total_vendas)} (${a.comandas_fechadas} comandas)</div>
+      <div class="dupla">
+        <button class="btn sec" onclick="movCaixa('sangria')">Sangria (retirar)</button>
+        <button class="btn sec" onclick="movCaixa('suprimento')">Suprimento (colocar)</button>
+      </div>
+      <button class="btn" onclick="fecharCaixa(${a.esperado_dinheiro})">Fechar caixa</button>
+      ${a.movimentacoes.length ? '<h3>Movimentações</h3>' + a.movimentacoes.map(m =>
+        `<div class="linha"><div class="nome">${m.tipo === 'sangria' ? 'Sangria' : 'Suprimento'}
+         <div class="obs">${m.criado_em} · ${esc(m.usuario)}${m.obs ? ' · ' + esc(m.obs) : ''}</div></div>
+         <div>${m.tipo === 'sangria' ? '−' : '+'}${fmt(m.valor)}</div></div>`).join('') : ''}
+    </div>` : `
+    <div class="card"><h2>Caixa fechado</h2><div class="form">
+      <label>Fundo de troco (R$)</label>
+      <input id="caixa-fundo" inputmode="decimal" placeholder="Ex.: 200">
+      <button class="btn verde" onclick="abrirCaixa()">Abrir caixa</button></div></div>`) + `
+    <div class="card"><h2>Fechamentos anteriores</h2>
+      ${d.historico.length ? d.historico.map(c => `<div class="linha">
+        <div class="nome">${c.abertura} → ${c.fechamento}
+        <div class="obs">vendas ${fmt(c.total_vendas)} · esperado ${fmt(c.esperado_dinheiro)}
+        ${c.contado !== null ? ` · contado ${fmt(c.contado)} · diferença ${fmt(c.diferenca)}` : ''}</div></div>
+        </div>`).join('') : '<p>Nenhum fechamento ainda.</p>'}
+    </div>`;
+}
+async function abrirCaixa() {
+  const d = await api('/api/caixa/abrir', { fundo: num($('caixa-fundo').value) });
+  if (d.atual) { aviso('Caixa aberto!'); telaCaixa(); }
+}
+async function movCaixa(tipo) {
+  const valor = prompt(tipo === 'sangria' ? 'Valor da sangria (retirada):' : 'Valor do suprimento:');
+  if (valor === null) return;
+  const obs = prompt('Observação (opcional):', '') || '';
+  const d = await api('/api/caixa/movimentar', { tipo, valor: num(valor), obs });
+  if (d.atual) telaCaixa();
+}
+async function fecharCaixa(esperado) {
+  const contado = prompt(`Esperado: ${fmt(esperado)}\nQuanto foi conferido no total (contagem)? A quebra por forma de pagamento é pelo relatório da maquininha.`);
+  if (contado === null) return;
+  const d = await api('/api/caixa/fechar', { contado: num(contado) });
+  if (!d.atual) {
+    const dif = num(contado) - esperado;
+    aviso(`Caixa fechado. Diferença: ${fmt(dif)}${Math.abs(dif) < 0.01 ? ' — bateu certinho! ✅' : ''}`,
+          Math.abs(dif) >= 0.01);
+    telaCaixa();
+  }
+}
+/* ---------- Relatórios ---------- */
+async function telaRelatorios() {
+  const hoje = new Date().toISOString().slice(0, 10);
+  const ini = $('rel-inicio')?.value || hoje, fim = $('rel-fim')?.value || hoje;
+  const d = await api(`/api/relatorio?inicio=${ini}&fim=${fim}`);
+  const bar = await api('/api/bar');
+  const fechamentos = bar.historico || [];
+  $('conteudo').innerHTML = `
+    <div class="card"><h2>Relatório de vendas</h2>
+      <div class="tripla">
+        <div><label>De</label><input type="date" id="rel-inicio" value="${ini}"></div>
+        <div><label>Até</label><input type="date" id="rel-fim" value="${fim}"></div>
+        <button class="btn pequeno" style="align-self:end;padding:12px" onclick="telaRelatorios()">Buscar</button>
+      </div>
+      <div class="linha"><div class="nome">Comandas fechadas</div><div>${d.comandas_fechadas}</div></div>
+      <div class="linha"><div class="nome">Ticket médio</div><div>${fmt(d.ticket_medio)}</div></div>
+      ${Object.entries(d.por_forma_pagamento).map(([f, v]) =>
+        `<div class="linha"><div class="nome">${esc(f)}</div><div>${fmt(v)}</div></div>`).join('')}
+      ${d.por_tipo ? `<div class="linha"><div class="nome">Salão (${d.por_tipo.salao.comandas} comandas)</div><div>${fmt(d.por_tipo.salao.total)}</div></div>
+      <div class="linha"><div class="nome">🛵 Delivery (${d.por_tipo.delivery.comandas} comandas)</div><div>${fmt(d.por_tipo.delivery.total)}</div></div>` : ''}
+      <div class="total">Total: ${fmt(d.total_vendido)}</div>
+    </div>
+    <div class="card"><h2>Vendas por garçom</h2>
+      ${Object.entries(d.por_garcom).length ? Object.entries(d.por_garcom).map(([g, v]) =>
+        `<div class="linha"><div class="nome">${esc(g)}</div>
+         <div>${v.comandas} comandas · ${fmt(v.total)}</div></div>`).join('') : '<p>Sem vendas no período.</p>'}
+    </div>
+    <div class="card"><h2>Produtos mais vendidos</h2>
+      ${d.mais_vendidos.length ? d.mais_vendidos.map(p =>
+        `<div class="linha"><div class="nome">${esc(p.nome)}</div>
+         <div>${p.qtd} un · ${fmt(p.valor)}</div></div>`).join('') : '<p>Sem vendas no período.</p>'}
+    </div>
+    <div class="card"><h2>Comandas fechadas</h2>
+      ${d.comandas.length ? d.comandas.slice().reverse().map(c =>
+        `<div class="linha"><div class="nome">${c.tipo === 'delivery' ? '🛵 Delivery D' + c.mesa : 'Mesa ' + c.mesa}${c.forma_pagamento ? ' · ' + esc(c.forma_pagamento) : ''} · ${esc(c.garcom)}
+         <div class="obs">${c.fechamento}</div></div><div>${fmt(c.total)}</div></div>`).join('')
+        : '<p>Nenhuma comanda fechada no período.</p>'}
+    </div>
+    <div class="card"><h2>Fechamentos do bar (relatório do dia)</h2>
+      <div id="rel-fechamento-detalhe"></div>
+      ${fechamentos.length ? fechamentos.map(f =>
+        `<div class="linha"><div class="nome">${f.fechamento.slice(0, 10).split('-').reverse().join('/')}
+         ${f.abertura.slice(11, 16)} → ${f.fechamento.slice(11, 16)}
+         <div class="obs">vendeu ${fmt(f.relatorio.total_vendido)} · recebido ${fmt(f.relatorio.total_recebido)}
+         · ${f.relatorio.comandas_fechadas} comandas · fechou ${esc(f.usuario_fechamento)}</div></div>
+         <button class="btn pequeno sec" onclick="verFechamentoBar(${f.id})">Ver / imprimir</button></div>`).join('')
+        : '<p>Nenhum fechamento do bar ainda. Ao fechar o bar na tela de mesas, o relatório do dia fica guardado aqui.</p>'}
+    </div>`;
+  window._fechamentosBar = fechamentos;
+}
+function verFechamentoBar(id) {
+  const f = (window._fechamentosBar || []).find(x => x.id === id);
+  if (!f) return;
+  $('rel-fechamento-detalhe').innerHTML =
+    `<pre style="white-space:pre-wrap;background:#2a2a2a;padding:12px;border-radius:11px;overflow-x:auto">${esc(f.relatorio_texto)}</pre>
+     <button class="btn sec" onclick="imprimirNoNavegador(window._fechamentosBar.find(x => x.id === ${id}).relatorio_texto)">🖨️ Imprimir relatório completo</button>` +
+    (f.relatorio_estoque_texto
+      ? `<button class="btn sec" onclick="imprimirNoNavegador(window._fechamentosBar.find(x => x.id === ${id}).relatorio_estoque_texto)">🖨️ Imprimir só o estoque</button>`
+      : '');
+}
+/* ---------- Fornecedores e compras ---------- */
+let fornecedores = [];
+async function telaFornecedores() {
+  const d = await api('/api/fornecedores');
+  fornecedores = d.fornecedores;
+  produtos = (await api('/api/produtos')).produtos.filter(p => p.ativo);
+  $('conteudo').innerHTML = `
+    <div class="card"><h2>Registrar compra (dá entrada no estoque)</h2><div class="form">
+      <select id="c-fornecedor"><option value="">Fornecedor (opcional)</option>
+        ${fornecedores.filter(f => f.ativo).map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('')}</select>
+      <select id="c-produto">${produtos.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select>
+      <div class="dupla"><input id="c-qtd" placeholder="Quantidade" inputmode="decimal">
+        <input id="c-custo" placeholder="Custo por unidade" inputmode="decimal"></div>
+      <button class="btn verde" onclick="registrarCompra()">Registrar compra</button></div></div>
+    <div class="card"><h2>Cadastrar fornecedor</h2><div class="form">
+      <input id="f-nome" placeholder="Nome do fornecedor">
+      <div class="dupla"><input id="f-telefone" placeholder="Telefone">
+        <input id="f-obs" placeholder="Observação"></div>
+      <button class="btn" onclick="salvarFornecedor()">Cadastrar</button></div>
+      ${fornecedores.map(f => `<div class="linha"><div class="nome">${esc(f.nome)}
+        <div class="obs">${esc(f.telefone)}${f.obs ? ' · ' + esc(f.obs) : ''}${f.ativo ? '' : ' · inativo'}</div></div>
+        <button class="btn pequeno sec" onclick="editarFornecedor(${f.id})">Editar</button></div>`).join('')}
+    </div>
+    <div class="card"><h2>Compras recentes</h2>
+      ${d.compras.length ? d.compras.map(c => `<div class="linha">
+        <div class="nome">${c.qtd}x ${esc(c.nome)}<div class="obs">${c.criado_em}
+        ${c.fornecedor ? ' · ' + esc(c.fornecedor) : ''} · ${esc(c.usuario)}</div></div>
+        <div>${fmt(c.total)}</div></div>`).join('') : '<p>Nenhuma compra registrada.</p>'}
+    </div>`;
+}
+async function registrarCompra() {
+  const d = await api('/api/compras', { fornecedor_id: $('c-fornecedor').value || null,
+    produto_id: Number($('c-produto').value), qtd: num($('c-qtd').value),
+    custo_unit: num($('c-custo').value) });
+  if (d.id) { aviso('Compra registrada e estoque atualizado!'); telaFornecedores(); }
+}
+async function salvarFornecedor() {
+  if (!$('f-nome').value.trim()) { alert('Informe o nome.'); return; }
+  await api('/api/fornecedores', { nome: $('f-nome').value, telefone: $('f-telefone').value,
+    obs: $('f-obs').value });
+  aviso('Fornecedor cadastrado!'); telaFornecedores();
+}
+async function editarFornecedor(id) {
+  const f = fornecedores.find(x => x.id === id);
+  const nome = prompt('Nome:', f.nome); if (nome === null) return;
+  const telefone = prompt('Telefone:', f.telefone); if (telefone === null) return;
+  const obs = prompt('Observação:', f.obs); if (obs === null) return;
+  const ativo = confirm('Fornecedor ativo? OK = sim, Cancelar = inativo');
+  await api('/api/fornecedores', { id, nome, telefone, obs, ativo });
+  telaFornecedores();
+}
+/* ---------- Usuários ---------- */
+let usuarios = [];
+async function telaUsuarios() {
+  usuarios = (await api('/api/usuarios')).usuarios;
+  $('conteudo').innerHTML = `
+    <div class="card"><h2>Cadastrar usuário</h2><div class="form">
+      <input id="u-nome" placeholder="Nome (ex.: João)">
+      <div class="dupla"><input id="u-login" placeholder="Login (ex.: joao)">
+        <input id="u-senha" placeholder="Senha inicial"></div>
+      <select id="u-perfil"><option value="garcom">Garçom (só mesas e comandas)</option>
+        <option value="admin">Administrador (todas as telas)</option></select>
+      <button class="btn" onclick="salvarUsuario()">Cadastrar</button></div></div>
+    <div class="card"><h2>Usuários</h2>
+      ${usuarios.map(u => `<div class="linha"><div class="nome">${esc(u.nome)}
+        <div class="obs">login ${esc(u.login)} · ${u.perfil === 'admin' ? 'administrador' : 'garçom'}${u.ativo ? '' : ' · desativado'}</div></div>
+        <button class="btn pequeno sec" onclick="editarUsuario(${u.id})">Editar</button></div>`).join('')}
+    </div>`;
+}
+async function salvarUsuario() {
+  const d = await api('/api/usuarios', { nome: $('u-nome').value, login: $('u-login').value,
+    senha: $('u-senha').value, perfil: $('u-perfil').value });
+  if (d.id) { aviso('Usuário cadastrado!'); telaUsuarios(); }
+}
+async function editarUsuario(id) {
+  const u = usuarios.find(x => x.id === id);
+  const nome = prompt('Nome:', u.nome); if (nome === null) return;
+  const senha = prompt('Nova senha (deixe vazio para manter):', ''); if (senha === null) return;
+  const admin = confirm('É administrador? OK = admin, Cancelar = garçom');
+  const ativo = confirm('Usuário ativo? OK = sim, Cancelar = desativado');
+  const d = await api('/api/usuarios/editar', { id, nome, senha,
+    perfil: admin ? 'admin' : 'garcom', ativo });
+  if (d.ok) { aviso('Usuário atualizado!'); telaUsuarios(); }
+}
+/* ---------- Configurações ---------- */
+let pacoteAtualizacao = null; // { arquivo, versao_pacote, pode_atualizar }
+async function telaConfig() {
+  cfg = (await api('/api/config')).config;
+  categorias = (await api('/api/categorias')).categorias || [];
+  const atual = await api('/api/atualizacao');
+  const historicoAtual = atual.historico || [];
+  const backupsAtual = atual.backups || [];
+  const auto = atual.automatica || {};
+  $('conteudo').innerHTML = `
+    <div class="card"><h2>Categorias de produtos</h2>
+      <div class="form">
+        <div class="dupla"><input id="cat-nome" placeholder="Nova categoria (ex.: Bebidas)">
+          <select id="cat-cozinha">
+            <option value="1" selected>Enviar para a cozinha</option>
+            <option value="0">Não enviar para a cozinha</option>
+          </select></div>
+        <button class="btn" style="margin:0" onclick="salvarCategoria()">Cadastrar categoria</button>
+        <p class="obs">Só os itens de categorias marcadas "Enviar para a cozinha" entram no pedido da cozinha. Ex.: bebidas normalmente não precisam ir.</p>
+      </div>
+      ${categorias.length ? categorias.map(c => `<div class="linha">
+        <div class="nome">${esc(c.nome)}
+          <div class="obs">${c.qtd_produtos} produto(s)${c.qtd_produtos ? ' · em uso, não pode excluir' : ''} ·
+            ${c.enviar_cozinha ? '🍳 envia para a cozinha' : '🚫 não envia para a cozinha'}</div></div>
+        <button class="btn pequeno sec" onclick="alternarCozinhaCategoria(${c.id}, ${c.enviar_cozinha ? 0 : 1})">${c.enviar_cozinha ? 'Não enviar p/ cozinha' : 'Enviar p/ cozinha'}</button>
+        <button class="btn pequeno sec" onclick="renomearCategoria(${c.id})">Renomear</button>
+        <button class="btn pequeno vermelho" onclick="excluirCategoria(${c.id})">✕</button></div>`).join('')
+        : '<p>Nenhuma categoria cadastrada. Cadastre uma categoria acima para ela aparecer na lista suspensa da tela Produtos.</p>'}
+    </div>
+    <div class="card"><h2>Configurações</h2><div class="form">
+      <div><label>Nome do bar</label><input id="cfg-nome" value="${esc(cfg.nome_bar)}"></div>
+      <div class="dupla">
+        <div><label>Número de mesas do salão</label><input id="cfg-mesas" inputmode="numeric" value="${esc(cfg.num_mesas)}"></div>
+        <div><label>Número de mesas de delivery (D1, D2...)</label><input id="cfg-mesas-delivery" inputmode="numeric" value="${esc(cfg.num_mesas_delivery ?? 10)}"></div>
+        <div><label>Taxa de serviço padrão (%)</label><input id="cfg-taxa" inputmode="decimal" value="${esc(cfg.taxa_servico)}"></div>
+      </div>
+      <div class="dupla">
+        <div><label>IP da impressora da cozinha (vazio = imprimir pelo navegador)</label>
+          <input id="cfg-ip" placeholder="Ex.: 192.168.0.50" value="${esc(cfg.impressora_ip)}"></div>
+        <div><label>Porta da impressora</label><input id="cfg-porta" inputmode="numeric" value="${esc(cfg.impressora_porta)}"></div>
+      </div>
+      <button class="btn" onclick="salvarConfig()">Salvar</button>
+      <p class="obs">Sistema do bar — versão v${versao.split('.')[0]} (${versao}).</p>
+      <p class="obs">A impressora precisa ser térmica de rede (ESC/POS). Se o IP estiver
+      preenchido e ela não responder, o pedido fica pendente e o garçom é avisado.</p>
+    </div></div>
+    <div class="card"><h2>Atualização automática</h2><div class="form">
+      <p class="obs">Versão instalada: <strong>v${versao.split('.')[0]}</strong> (${versao}).
+      Com a chave ligada, o sistema verifica sozinho se há versão nova
+      (ao iniciar e a cada 6 horas), baixa e confere a assinatura dos
+      arquivos e <strong>só aplica com o bar fechado ou sem mesas
+      abertas</strong> — com mesas abertas, fica pendente e entra
+      automaticamente ao fechar o bar. Antes de aplicar ele faz backup
+      e preserva mesas, comandas, produtos e estoque.</p>
+      ${auto.pendente_versao ? `<p class="baixo">⬆️ Atualização v${esc(String(auto.pendente_versao).split('.')[0])}
+        baixada e validada, aguardando fechar o bar para aplicar.</p>` : ''}
+      ${auto.aplicada_versao === versao && auto.aplicada_em ? `<p>✅ Última atualização
+        automática: v${esc(String(auto.aplicada_versao).split('.')[0])} em ${esc(auto.aplicada_em)}.</p>` : ''}
+      <p class="obs">Última verificação: ${esc(auto.ultima_verificacao || 'ainda não verificou')}${auto.resultado ? ' — ' + esc(auto.resultado) : ''}</p>
+      ${auto.erro ? `<p class="baixo">⚠️ ${esc(auto.erro)}</p>` : ''}
+      ${auto.notas && auto.versao_disponivel ? `<p class="obs">Novidades da v${esc(String(auto.versao_disponivel).split('.')[0])}: ${esc(auto.notas)}</p>` : ''}
+      <div class="linha"><div class="nome">Atualização automática
+        <div class="obs">${auto.ligada ? 'Ligada' : 'Desligada'} — vale para as próximas verificações</div></div>
+        <button class="btn pequeno ${auto.ligada ? 'sec' : 'verde'}" onclick="alternarAutoAtualizacao(${auto.ligada ? 'false' : 'true'})">
+          ${auto.ligada ? 'Desligar' : 'Ligar'}</button></div>
+      <button class="btn" onclick="verificarAgora()">Verificar agora</button>
+      <div id="auto-resultado"></div>
+    </div></div>
+    <div class="card"><h2>Atualizar sistema</h2><div class="form">
+      <p class="obs">Versão instalada: <strong>v${versao.split('.')[0]}</strong> (${versao}).
+      Jeito manual: baixe o arquivo .zip da nova versão, escolha ele abaixo e confirme.
+      O sistema faz backup automático antes, troca só os arquivos do programa
+      (mesas, comandas, produtos e estoque são preservados) e reinicia sozinho.</p>
+      <div><label>Arquivo .zip da nova versão</label>
+        <input id="upd-arquivo" type="file" accept=".zip,application/zip"></div>
+      <button class="btn" onclick="verificarAtualizacao()">Verificar pacote</button>
+      <div id="upd-resultado"></div>
+      ${backupsAtual.length ? `<h3>Backups de atualização</h3>
+        ${backupsAtual.map(b => `<div class="linha">
+          <div class="nome">Versão v${esc((b.versao || '?').split('.')[0])}
+            <div class="obs">${esc(b.quando || '')} · ${esc(b.nome)}</div></div>
+          <button class="btn pequeno sec" onclick="restaurarBackup('${esc(b.nome)}')">Restaurar</button>
+        </div>`).join('')}
+        <p class="obs">Restaurar volta só os arquivos do programa daquela versão;
+        o banco de dados atual (vendas, mesas, estoque) é mantido.</p>` : ''}
+      ${historicoAtual.length ? `<h3>Histórico de atualizações</h3>
+        ${historicoAtual.map(h => `<div class="linha"><div class="nome">
+          v${esc((h.de_versao || '?').split('.')[0])} → v${esc((h.para_versao || '?').split('.')[0])}
+          <div class="obs">${esc(h.quando || '')} · ${esc(h.usuario || '')} · ${esc(h.status || '')}</div>
+        </div></div>`).join('')}` : ''}
+    </div></div>`;
+}
+async function alternarAutoAtualizacao(ligada) {
+  const d = await api('/api/atualizacao/automatica', { ligada });
+  if (!d.ok) return;
+  aviso(ligada ? 'Atualização automática ligada! Verificando se há versão nova…'
+               : 'Atualização automática desligada.');
+  telaConfig();
+}
+async function verificarAgora() {
+  const caixa = $('auto-resultado');
+  if (caixa) caixa.innerHTML = '<p>Verificando se há versão nova…</p>';
+  const d = await api('/api/atualizacao/verificar-agora', {});
+  if (caixa) caixa.innerHTML = d.mensagem
+    ? `<p>${d.status === 'erro' ? '⚠️ ' : ''}${esc(d.mensagem)}</p>` : '';
+  if (d.status === 'aplicada') {
+    aviso('Atualização aplicada! Reiniciando o sistema, aguarde…');
+    aguardarReinicio(d.versao_disponivel);
+    return;
+  }
+  if (d.status === 'pendente') {
+    atualizacaoAviso = { tipo: 'pendente', versao: d.versao_disponivel };
+    renderAvisoAtualizacao();
+  }
+  setTimeout(() => { if (tela === 'config') telaConfig(); }, 3500);
+}
+async function enviarZipAtualizacao(rota, arquivo) {
+  const r = await fetch(rota, { method: 'POST',
+    headers: { 'Content-Type': 'application/zip' }, body: arquivo });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) mostrarLogin();
+  if (!r.ok && d.erro) aviso(d.erro, true);
+  d._status = r.status;
+  return d;
+}
+async function verificarAtualizacao() {
+  const input = $('upd-arquivo');
+  const arquivo = input && input.files && input.files[0];
+  if (!arquivo) { aviso('Escolha primeiro o arquivo .zip da nova versão.', true); return; }
+  const d = await enviarZipAtualizacao('/api/atualizacao/verificar', arquivo);
+  const caixa = $('upd-resultado');
+  if (!d.versao_pacote) { pacoteAtualizacao = null; if (caixa) caixa.innerHTML = ''; return; }
+  pacoteAtualizacao = { arquivo, versao_pacote: d.versao_pacote,
+                        pode_atualizar: !!d.pode_atualizar };
+  if (!caixa) return;
+  caixa.innerHTML = `
+    <p>Pacote válido: <strong>v${esc(d.versao_atual.split('.')[0])} → v${esc(d.versao_pacote.split('.')[0])}</strong>
+    (${esc(d.arquivos.join(', '))}).</p>
+    ${d.aviso ? `<p class="baixo">⚠️ ${esc(d.aviso)}</p>` : ''}
+    <button class="btn" onclick="aplicarAtualizacao(${d.pode_atualizar ? 'false' : 'true'})">
+      ${d.pode_atualizar ? 'Atualizar agora' : 'Forçar mesmo assim'}</button>`;
+}
+async function aplicarAtualizacao(forcar) {
+  if (!pacoteAtualizacao) { aviso('Verifique o pacote antes de atualizar.', true); return; }
+  const destino = 'v' + pacoteAtualizacao.versao_pacote.split('.')[0];
+  if (!confirm(`Atualizar o sistema para a ${destino}?\n\n` +
+      'Será feito backup automático antes. Mesas abertas e dados são preservados. ' +
+      'O sistema reinicia e a tela recarrega sozinha em alguns segundos.')) return;
+  if (forcar && !confirm('Este pacote NÃO é mais novo que a versão instalada. ' +
+      'Forçar pode voltar o sistema para uma versão antiga. Tem certeza?')) return;
+  const caixa = $('upd-resultado');
+  if (caixa) caixa.innerHTML = '<p>Atualizando… não feche esta tela.</p>';
+  const d = await enviarZipAtualizacao(
+    '/api/atualizacao/aplicar' + (forcar ? '?forcar=1' : ''), pacoteAtualizacao.arquivo);
+  if (!d.ok) { if (caixa) caixa.innerHTML = ''; return; }
+  pacoteAtualizacao = null;
+  if (caixa) caixa.innerHTML = `<p>✅ Atualizado para a <strong>${destino}</strong> ` +
+    `(backup: ${esc(d.backup)}). Reiniciando o sistema, aguarde…</p>`;
+  aguardarReinicio(d.para_versao);
+}
+async function restaurarBackup(nome) {
+  if (!confirm('Restaurar os arquivos do programa deste backup?\n\n' +
+      'O banco de dados atual é mantido e um backup do estado atual é feito antes. ' +
+      'O sistema reinicia em seguida.')) return;
+  const d = await api('/api/atualizacao/restaurar', { backup: nome });
+  if (!d.ok) return;
+  aviso(`Backup restaurado (v${(d.para_versao || '?').split('.')[0]}). Reiniciando…`);
+  aguardarReinicio(d.para_versao);
+}
+function aguardarReinicio(versaoEsperada) {
+  let tentativas = 0;
+  const timer = setInterval(async () => {
+    tentativas++;
+    try {
+      const r = await fetch('/api/eu');
+      const d = await r.json().catch(() => ({}));
+      if (d.versao && (!versaoEsperada || d.versao === versaoEsperada)) {
+        clearInterval(timer); location.reload(); return;
+      }
+    } catch (e) { /* sistema ainda reiniciando */ }
+    if (tentativas >= 20) {
+      clearInterval(timer);
+      aviso('O sistema demorou para voltar. Feche e abra pelo atalho iniciar-bar.bat ' +
+            'no computador do bar e recarregue esta página.', true);
+    }
+  }, 1500);
+}
+async function salvarConfig() {
+  const d = await api('/api/config', { nome_bar: $('cfg-nome').value,
+    num_mesas: $('cfg-mesas').value, num_mesas_delivery: $('cfg-mesas-delivery').value,
+    taxa_servico: $('cfg-taxa').value,
+    impressora_ip: $('cfg-ip').value, impressora_porta: $('cfg-porta').value });
+  if (d.config) { cfg = d.config; $('titulo-bar').textContent = '🍻 ' + cfg.nome_bar + ' · v' + versao.split('.')[0]; aviso('Configurações salvas!'); }
+}
+iniciar();
+setInterval(() => { if (eu && tela === 'mesas') telaMesas(); }, 15000);
+</script>
+</body>
+</html>
