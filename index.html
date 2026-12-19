@@ -139,7 +139,27 @@
   .item-pagar .acoes-item .btn { width: auto; margin: 0; padding: 11px 14px; }
   .item-pagar .btn-passo { width: 46px; height: 46px; font-size: 25px; }
   .item-pagar .qtd-passo { min-width: 34px; font-size: 22px; }
-  .painel-dividir-item { background: #181818; border: 2px solid #e8a020; border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .painel-dividir-item { background: #181818; border: 2px solid #e8a020; border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+  /* v1.34: Pagar por item compacto no celular */
+  #sheet-pagar { max-height: 92dvh; }
+  #sheet-pagar .puxador { margin-bottom: 6px; }
+  .pagar-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .pagar-topo h2 { font-size: 21px; margin: 0; }
+  .pagar-saldo { color: #bbb; font-size: 14px; white-space: nowrap; }
+  .pagar-saldo b { color: #fff; }
+  .item-pagar { padding: 9px 11px; margin-top: 8px; }
+  .item-pagar .acoes-item { gap: 8px; margin-top: 7px; flex-wrap: nowrap; }
+  .item-pagar .btn-passo { width: 40px; height: 40px; font-size: 22px; }
+  .item-pagar .qtd-passo { min-width: 26px; font-size: 19px; }
+  .item-pagar .acoes-item .btn { padding: 9px 11px; font-size: 14px; }
+  .item-pagar .sel-valor { margin-left: auto; white-space: nowrap; }
+  .linha-passo { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+  .linha-passo .rotulo { flex: 1; color: #ddd; font-weight: 700; font-size: 15px; }
+  .linha-passo .btn-passo { width: 40px; height: 40px; font-size: 22px; }
+  .linha-passo .qtd-passo { min-width: 30px; font-size: 20px; }
+  .painel-dividir-item .btn { margin-top: 8px; padding: 12px; }
+  .total-pagar-itens .total { font-size: 19px; text-align: left; }
+  .total-pagar-itens .btn { margin-top: 8px; padding: 13px; }
   /* v1.29: folha Pagar por item com cabecalho e rodape fixos; so a
      lista de itens rola (total/Receber sempre visiveis, sem sobrepor) */
   #sheet-pagar { display: flex; flex-direction: column; overflow: hidden;
@@ -245,7 +265,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v1.33</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v1.34</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -266,7 +286,7 @@
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '1.33',
+    barEstado = { aberto: false, sessao: null }, versao = '1.34',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -1306,9 +1326,10 @@ function painelDividirItem(i) {
   const inicio = plano ? plano.pagas : 0;
   const cobrar = lista.slice(inicio, inicio + r.partes).reduce((a, b) => a + b, 0);
   const passo = (campo, rotulo, valor, menosOff, maisOff) => `
-    <div class="divisao-pessoas" style="margin:6px 0">
+    <div class="linha-passo">
+      <div class="rotulo">${rotulo}</div>
       <button class="btn-passo menos" onclick="mudarRascunhoDivisao(${i.id},'${campo}',-1)" ${menosOff ? 'disabled' : ''} aria-label="Menos">−</button>
-      <div><div class="qtd-passo">${valor}</div><div class="rotulo-pessoas">${rotulo}</div></div>
+      <div class="qtd-passo">${valor}</div>
       <button class="btn-passo mais" onclick="mudarRascunhoDivisao(${i.id},'${campo}',1)" ${maisOff ? 'disabled' : ''} aria-label="Mais">+</button>
     </div>`;
   return `<div class="painel-dividir-item">
@@ -1316,9 +1337,9 @@ function painelDividirItem(i) {
     <p class="obs">${plano
       ? `Já dividido entre ${plano.pessoas} pessoas: ${plano.pagas} parte(s) paga(s). Próxima parte: <b>${fmt(lista[plano.pagas] / 100)}</b>.`
       : `Dividindo ${r.unidades > 1 ? r.unidades + ' unidades' : '1 unidade'} (${fmt(baseCent / 100)}${comanda.taxa_percent ? ', já com a taxa' : ''}) entre as pessoas. Partes: ${lista.map(c => fmt(c / 100)).join(' · ')}.`}</p>
-    ${plano ? '' : passo('unidades', 'unidades a dividir', r.unidades, r.unidades <= 1, r.unidades >= i.qtd)}
-    ${plano ? '' : passo('pessoas', 'pessoas', r.pessoas, r.pessoas <= 2, r.pessoas >= 20)}
-    ${passo('partes', 'partes a pagar agora', r.partes, r.partes <= 1,
+    ${plano ? '' : passo('unidades', 'Unidades', r.unidades, r.unidades <= 1, r.unidades >= i.qtd)}
+    ${plano ? '' : passo('pessoas', 'Pessoas', r.pessoas, r.pessoas <= 2, r.pessoas >= 20)}
+    ${passo('partes', 'Partes agora', r.partes, r.partes <= 1,
             r.partes >= (plano ? plano.pessoas - plano.pagas : r.pessoas))}
     <button class="btn verde" onclick="confirmarDividirItem(${i.id})">Selecionar ${r.partes} parte(s) — ${fmt(cobrar / 100)}</button>
     <button class="btn sec" onclick="abrirDividirItem(${i.id})">Cancelar divisão</button>
@@ -1343,10 +1364,7 @@ function atualizarSheetPagar() {
   redesenharFolha(sheet, `
     <div class="pagar-cabecalho">
       <div class="puxador"></div>
-      <h2>🧾 Pagar por item</h2>
-      <p class="obs">Selecione o que o cliente vai pagar agora. Os valores
-        ${c.taxa_percent ? `já incluem a taxa de serviço de ${c.taxa_percent}% proporcional de cada item` : 'são os valores dos itens'}.
-        Saldo da mesa: <b>${fmt(c.saldo)}</b>. Fechar sem confirmar não altera nada.</p>
+      <div class="pagar-topo"><h2>🧾 Pagar por item</h2><div class="pagar-saldo">Saldo <b>${fmt(c.saldo)}</b>${c.taxa_percent ? ` · taxa ${c.taxa_percent}% incl.` : ''}</div></div>
     </div>
     <div class="pagar-lista">
     ${c.itens.map(i => {
@@ -1365,20 +1383,18 @@ function atualizarSheetPagar() {
           <button class="btn-passo menos" onclick="mudarUnidadesPagar(${i.id},-1)" ${sel && !sel.dividir ? '' : 'disabled'} aria-label="Menos uma unidade">−</button>
           <div class="qtd-passo">${sel && !sel.dividir ? sel.unidades : 0}</div>
           <button class="btn-passo mais" onclick="mudarUnidadesPagar(${i.id},1)" ${sel && !sel.dividir && sel.unidades >= i.qtd ? 'disabled' : ''} aria-label="Mais uma unidade">+</button>
-          <span class="obs">unidade(s)</span>
           <button class="btn sec" onclick="abrirDividirItem(${i.id})">👥 Dividir</button>
-          <button class="btn sec" onclick="limparSelecaoPagar(${i.id})" ${sel ? '' : 'disabled'}>Limpar</button>
-          <b>Selecionado: ${fmt(cobrar / 100)}</b>
+          ${cobrar ? `<b class="sel-valor">${fmt(cobrar / 100)}</b>` : ''}
         </div>
         ${pagamentoItens.dividirAberto === i.id ? painelDividirItem(i) : ''}`}
       </div>`;
     }).join('')}
     </div>
     <div class="total-pagar-itens">
-      <div class="total" style="margin-top:0">Total selecionado: ${fmt(cobrarCent / 100)}</div>
+      <div class="total" style="margin-top:0">Selecionado: ${fmt(cobrarCent / 100)}</div>
       ${acimaSaldo ? `<p class="obs" style="color:#ff8a7a">O valor selecionado passa do saldo da mesa (${fmt(c.saldo)}), porque já houve pagamento avulso. Selecione menos itens.</p>` : ''}
       ${cobreTudo && totalCent > c.saldo_cent ? `<p class="obs">Como já houve pagamento avulso, pagar todos os itens restantes cobra só o saldo de ${fmt(c.saldo)}.</p>` : ''}
-      <button class="btn verde" onclick="confirmarPagarItens()" ${totalCent > 0 && !acimaSaldo ? '' : 'disabled'}>💵 Receber ${fmt(cobrarCent / 100)} (mesa continua aberta)</button>
+      <button class="btn verde" onclick="confirmarPagarItens()" ${totalCent > 0 && !acimaSaldo ? '' : 'disabled'}>💵 Receber ${fmt(cobrarCent / 100)}</button>
       <button class="btn sec" onclick="fecharPagarItens()">Cancelar</button>
     </div>`, '.pagar-lista');
   fundo.classList.add('aberto');

@@ -1,21 +1,21 @@
 {
-  "versao": "1.33",
-  "notas": "v1.33: tela de lancar itens sem o texto de instrucoes. Removido o paragrafo explicativo abaixo de Lancar item na comanda; as categorias aparecem direto. Sem mudanca de funcao nem de valores.",
+  "versao": "1.34",
+  "notas": "v1.34: Pagar por item compacto no celular. Sem instrucoes, cabecalho com saldo, linhas enxutas, painel Dividir em linhas curtas rotulo a esquerda e -/+ a direita, sem total duplicado.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "92bf67e6fbd083bf185b190eea36ed1e6c8e359746c5fb8b38c5330c349bd7fe"
+      "sha256": "7475a2126d97f27b68969f9c5077c0712aef3a0d972272377f42410093939c44"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "885da7847ae766eaebc911eea24831e4536fe94ec08f7aeb040e36eed9f2d560"
+      "sha256": "8b49dc005573135b46a85aafd116fe294c1766115c6ba18c30c108a14d1c6f6e"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "7cf3264d8880f7e82224c8e45151adf68cc5325a109d9f6ac411da474b8d9665"
+      "sha256": "4f2cc858be12c56f51cc93f5464cad2d9c987360b2af553c69529fed1fb26138"
     },
     {
       "nome": "iniciar-bar.bat",
