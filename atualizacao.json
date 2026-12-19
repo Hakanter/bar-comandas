@@ -1,21 +1,21 @@
 {
-  "versao": "1.32",
-  "notas": "v1.32: Cadastro de Produtos legivel no celular. Lista por categoria expansivel na ordem do cardapio com busca por nome, linha enxuta com nome/meia/preco e selo so de atencao (inativo/acabou hoje), detalhe em folha ao tocar com Editar, Acabou hoje/Voltou, ativar/desativar e excluir. Importar cardapio e categorias na mesma tela, sem rolagem horizontal.",
+  "versao": "1.33",
+  "notas": "v1.33: tela de lancar itens sem o texto de instrucoes. Removido o paragrafo explicativo abaixo de Lancar item na comanda; as categorias aparecem direto. Sem mudanca de funcao nem de valores.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "a4bb453c80b21bbcb1564c08eb5b502707724dc1714d74d2f4e4690ae999e7fb"
+      "sha256": "92bf67e6fbd083bf185b190eea36ed1e6c8e359746c5fb8b38c5330c349bd7fe"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "10bef70b9a2a99485b00af99a6728b35bbc811a7533629dcb5f9297ec0354c2c"
+      "sha256": "885da7847ae766eaebc911eea24831e4536fe94ec08f7aeb040e36eed9f2d560"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "2ca0155855fab698f7edd1c453e2d4f0f55d5d7ca334fbc5c889a331a1ed74f7"
+      "sha256": "7cf3264d8880f7e82224c8e45151adf68cc5325a109d9f6ac411da474b8d9665"
     },
     {
       "nome": "iniciar-bar.bat",

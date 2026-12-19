@@ -245,7 +245,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v1.32</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v1.33</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -266,7 +266,7 @@
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '1.32',
+    barEstado = { aberto: false, sessao: null }, versao = '1.33',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -999,7 +999,6 @@ function renderComanda() {
       <button class="btn verde" id="btn-pendentes-cozinha" onclick="enviarCozinha()"${c.pendentes_cozinha ? '' : ' disabled title="Nenhum item pendente para a cozinha"'}>🖨️ Enviar pendentes para a cozinha${c.pendentes_cozinha ? ` (${c.pendentes_cozinha})` : ''}</button>
     </div>
     <div class="card"><h2>Lançar item</h2>
-      <p class="obs" style="margin-bottom:6px">Toque nos itens para selecionar: o cartão muda de cor e mostra a quantidade selecionada. Use o botão <b>−</b> para diminuir. <b>Porção inteira</b> é toque direto na seção da categoria (ex.: PORÇÕES); <b>meia porção</b> fica separada na seção <b>Meia porção</b>, montando <b>meia + meia</b> (duas metades completam uma porção). O número no cartão é só da <b>seleção em andamento</b> — os itens já lançados estão na lista da comanda, acima. Depois toque em <b>Confirmar e enviar para a cozinha</b>: lança na comanda e já manda os itens necessários para a cozinha. Item cinza com <b>acabou hoje</b> está esgotado do dia e não pode ser lançado.</p>
       ${seccoesLancamento()}
       ${(() => { const t = totalSelecao(); return t.itens ? `
       <div class="barra-selecao">
