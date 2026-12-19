@@ -265,7 +265,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v1.35</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v1.36</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -286,7 +286,7 @@
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '1.35',
+    barEstado = { aberto: false, sessao: null }, versao = '1.36',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -1034,7 +1034,8 @@ function renderComanda() {
       ${c.pagamentos && c.pagamentos.length ? c.pagamentos.map(pg =>
         `<div class="linha"><div class="nome">${pg.detalhe ? esc(pg.detalhe) : 'Pagamento parcial'}
          <div class="obs">${pg.criado_em}${pg.usuario ? ' · ' + esc(pg.usuario) : ''}</div></div>
-         <div>${fmt(pg.valor)}</div></div>`).join('') : ''}
+         <div>${fmt(pg.valor)}</div>
+         ${eu.perfil === 'admin' ? `<button class="btn pequeno vermelho" onclick="estornarPagamento(${pg.id}, ${pg.valor})">Estornar</button>` : ''}</div>`).join('') : ''}
       <div class="form" style="margin-top:10px">
         <div><label>Valor do pagamento parcial (R$)</label>
           <input id="pag-valor" inputmode="decimal" placeholder="Ex.: 50"></div>
@@ -1426,6 +1427,16 @@ async function confirmarPagarItens() {
 }
 
 let registrandoPagamento = false;
+async function estornarPagamento(pid, valor) {
+  if (!confirm(`Estornar o pagamento de ${fmt(valor)}? O saldo da mesa volta a incluir esse valor.`)) return;
+  const d = await api('/api/comandas/estornar-pagamento',
+    { comanda_id: comanda.id, pagamento_id: pid });
+  if (d.comanda) {
+    comanda = d.comanda;
+    aviso(`Pagamento de ${fmt(d.valor_estornado)} estornado. Saldo: ${fmt(comanda.saldo)}.`);
+    renderComandaMantendoRolagem();
+  }
+}
 async function pagamentoParcial() {
   if (registrandoPagamento) return;
   const valor = num($('pag-valor').value);

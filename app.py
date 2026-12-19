@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "1.35"
+VERSAO = "1.36"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -460,6 +460,9 @@ def init_db():
                 ("itens", "divisao_partes_pagas", "INTEGER NOT NULL DEFAULT 0"),
                 ("itens", "divisao_total_cent", "INTEGER NOT NULL DEFAULT 0"),
                 ("pagamentos_parciais", "detalhe", "TEXT DEFAULT ''"),
+                # v1.36: foto dos itens antes do pagamento por item,
+                # para estornar devolvendo pago/divisao como estavam
+                ("pagamentos_parciais", "itens_json", "TEXT DEFAULT ''"),
         ):
             _add_coluna(conn, _tabela, _coluna, _definicao)
         # v18: registro das atualizacoes feitas pelo atualizador
@@ -3847,12 +3850,19 @@ class Handler(BaseHTTPRequestHandler):
                         {"duplicado": True,
                          "comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
                 detalhe = "Por item: " + "; ".join(x[3] for x in calculadas)
+                itens_json = json.dumps([{
+                    "item_id": x[0]["id"],
+                    "antes": [int(x[0].get("pago_cent") or 0),
+                              int(x[0].get("divisao_pessoas") or 0),
+                              int(x[0].get("divisao_partes_pagas") or 0),
+                              int(x[0].get("divisao_total_cent") or 0)],
+                } for x in calculadas])
                 conn.execute(
                     "INSERT INTO pagamentos_parciais(comanda_id,valor,"
-                    "forma_pagamento,usuario,criado_em,detalhe)"
-                    " VALUES(?,?,?,?,?,?)",
+                    "forma_pagamento,usuario,criado_em,detalhe,itens_json)"
+                    " VALUES(?,?,?,?,?,?,?)",
                     (cid, cobrar_total / 100.0, "", nome_user, agora(),
-                     detalhe[:240]))
+                     detalhe[:240], itens_json))
                 for item, cobrar, plano, _rotulo in calculadas:
                     novo_pago = (item["valor_total_cent"]
                                  if quitar_selecionados
@@ -3882,6 +3892,68 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({
                     "comanda": comanda_dict(conn, row, taxa_padrao(cfg)),
                     "valor_pago": cobrar_total / 100.0})
+            if path == "/api/comandas/estornar-pagamento":
+                # v1.36: estorno de pagamento (admin, comanda aberta).
+                # Apaga o registro e, se foi por item, devolve pago/
+                # divisao dos itens ao estado de antes dele. Pagamento
+                # antigo sem foto: reduz o pago dos itens na proporcao.
+                if user["perfil"] != "admin":
+                    return self.send_json(
+                        {"erro": "So o administrador pode estornar."}, 403)
+                cid = dados.get("comanda_id")
+                try:
+                    pid = int(dados.get("pagamento_id"))
+                except (TypeError, ValueError):
+                    return self.send_json({"erro": "Pagamento invalido."}, 400)
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                if not row or row["status"] != "aberta":
+                    return self.send_json({"erro": "comanda nao esta aberta"}, 400)
+                pg = conn.execute(
+                    "SELECT * FROM pagamentos_parciais WHERE id=? AND comanda_id=?",
+                    (pid, cid)).fetchone()
+                if not pg:
+                    return self.send_json({"erro": "Pagamento nao encontrado."}, 400)
+                foto = []
+                try:
+                    foto = json.loads(pg["itens_json"] or "[]")
+                except Exception:
+                    foto = []
+                if foto:
+                    for reg in foto:
+                        antes = (list(reg.get("antes") or []) + [0, 0, 0, 0])[:4]
+                        conn.execute(
+                            "UPDATE itens SET pago_cent=?, divisao_pessoas=?,"
+                            " divisao_partes_pagas=?, divisao_total_cent=?"
+                            " WHERE id=? AND comanda_id=?",
+                            (*[int(x or 0) for x in antes],
+                             int(reg["item_id"]), cid))
+                elif (pg["detalhe"] or "").startswith("Por item"):
+                    # legado sem foto: tira o valor do pago dos itens,
+                    # do mais recente para o mais antigo
+                    falta = _centavos(pg["valor"])
+                    for it in conn.execute(
+                            "SELECT id,pago_cent FROM itens WHERE comanda_id=?"
+                            " AND pago_cent>0 ORDER BY id DESC", (cid,)).fetchall():
+                        if falta <= 0:
+                            break
+                        tira = min(int(it["pago_cent"]), falta)
+                        novo = int(it["pago_cent"]) - tira
+                        falta -= tira
+                        if novo <= 0:
+                            conn.execute(
+                                "UPDATE itens SET pago_cent=0, divisao_pessoas=0,"
+                                " divisao_partes_pagas=0, divisao_total_cent=0"
+                                " WHERE id=?", (it["id"],))
+                        else:
+                            conn.execute(
+                                "UPDATE itens SET pago_cent=? WHERE id=?",
+                                (novo, it["id"]))
+                conn.execute("DELETE FROM pagamentos_parciais WHERE id=?", (pid,))
+                conn.commit()
+                row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
+                return self.send_json({
+                    "comanda": comanda_dict(conn, row, taxa_padrao(cfg)),
+                    "valor_estornado": pg["valor"]})
             if path == "/api/comandas/transferir":
                 cid = dados.get("comanda_id")
                 row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()

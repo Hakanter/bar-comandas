@@ -1,21 +1,21 @@
 {
-  "versao": "1.35",
-  "notas": "v1.35: dividir item usa a quantidade ja selecionada. Botao Dividir so com 1+ selecionado, painel sem passo Unidades.",
+  "versao": "1.36",
+  "notas": "v1.36: estornar pagamento. Botao Estornar em cada pagamento (admin, comanda aberta), saldo volta e itens por item voltam ao estado anterior.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "4170cccf6ddf164d926ecb3be08bbbc4f58ced51ce4fe070e89201d9f5f7b52b"
+      "sha256": "47ae8f61e9524fa20d33d9d4c030652f19760b8514a555984dd6522710e6dae0"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "df4831f72c652f152088fc2b7874565cb34455d4b769cef91d7a8a5218fae6dd"
+      "sha256": "1fc000bf709afdc0c808cfe814072bc401b6c2cf1185f51dfc6a81b84bb05654"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "04ee8227b4d9daf7904316761ad9d6ba89f5822965e05787b33deab43b2d4dab"
+      "sha256": "36fd368c21773a859598e8eebdea82eeaf794b8e3248de47550b132493f4945f"
     },
     {
       "nome": "iniciar-bar.bat",

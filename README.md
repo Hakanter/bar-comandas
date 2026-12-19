@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.35
+# Sistema de Gestão do Bar — v1.36
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.35) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.36) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.36** — **estornar pagamento**: cada pagamento na seção Pagamento tem botão Estornar (só admin, comanda aberta, com confirmação); apaga o registro, o saldo volta e, se foi por item, os itens voltam ao estado de antes (pago/divisão). Conferência impressa fica desatualizada e pede reimpressão antes de fechar.
 
 - **v1.35** — **dividir item usa a quantidade já selecionada**: botão Dividir só libera com 1 ou mais unidades selecionadas no item, e o painel não tem mais o passo Unidades (só Pessoas e Partes agora).
 
