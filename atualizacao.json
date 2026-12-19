@@ -1,21 +1,21 @@
 {
-  "versao": "1.34",
-  "notas": "v1.34: Pagar por item compacto no celular. Sem instrucoes, cabecalho com saldo, linhas enxutas, painel Dividir em linhas curtas rotulo a esquerda e -/+ a direita, sem total duplicado.",
+  "versao": "1.35",
+  "notas": "v1.35: dividir item usa a quantidade ja selecionada. Botao Dividir so com 1+ selecionado, painel sem passo Unidades.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "7475a2126d97f27b68969f9c5077c0712aef3a0d972272377f42410093939c44"
+      "sha256": "4170cccf6ddf164d926ecb3be08bbbc4f58ced51ce4fe070e89201d9f5f7b52b"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "8b49dc005573135b46a85aafd116fe294c1766115c6ba18c30c108a14d1c6f6e"
+      "sha256": "df4831f72c652f152088fc2b7874565cb34455d4b769cef91d7a8a5218fae6dd"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "4f2cc858be12c56f51cc93f5464cad2d9c987360b2af553c69529fed1fb26138"
+      "sha256": "04ee8227b4d9daf7904316761ad9d6ba89f5822965e05787b33deab43b2d4dab"
     },
     {
       "nome": "iniciar-bar.bat",

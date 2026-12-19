@@ -265,7 +265,7 @@
         <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password"
                onkeydown="if(event.key==='Enter')entrar()">
         <button class="btn" onclick="entrar()">Entrar</button>
-        <p class="obs" style="text-align:center" id="versao-login">Versão v1.34</p>
+        <p class="obs" style="text-align:center" id="versao-login">Versão v1.35</p>
       </div></div>
   </section>
   <section id="conteudo" style="display:none"></section>
@@ -286,7 +286,7 @@
 <script>
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
-    barEstado = { aberto: false, sessao: null }, versao = '1.34',
+    barEstado = { aberto: false, sessao: null }, versao = '1.35',
     atualizacaoAviso = null,
     relatorioDia = null,
     diferencaRelogioServidor = 0, relogioMesas = null;
@@ -1268,25 +1268,29 @@ function mudarUnidadesPagar(id, delta) {
   if (!i || i.restante_cent <= 0) return;
   const atual = selecaoPagar(id);
   const n = Math.min(i.qtd, Math.max(0, (atual && !atual.dividir ? atual.unidades : 0) + delta));
-  if (n === 0) delete pagamentoItens.selecoes[id];
-  else pagamentoItens.selecoes[id] = { unidades: n };
+  if (n === 0) { delete pagamentoItens.selecoes[id];
+    if (pagamentoItens.dividirAberto === id) pagamentoItens.dividirAberto = null; }
+  else { pagamentoItens.selecoes[id] = { unidades: n };
+    if (pagamentoItens.rascunhoDivisao[id]) pagamentoItens.rascunhoDivisao[id].unidades = n; }
   atualizarSheetPagar();
 }
 function abrirDividirItem(id) {
   const i = comanda.itens.find(x => x.id === id);
   if (!i || i.restante_cent <= 0) return;
+  const selAtual = selecaoPagar(id);
+  if (!planoDivisaoItem(i) && !(selAtual && !selAtual.dividir && selAtual.unidades >= 1)
+      && pagamentoItens.dividirAberto !== id) return;
   if (pagamentoItens.dividirAberto === id) {
     pagamentoItens.dividirAberto = null;
   } else {
     pagamentoItens.dividirAberto = id;
-    if (!pagamentoItens.rascunhoDivisao[id]) {
-      const plano = planoDivisaoItem(i);
-      const sel = selecaoPagar(id);
-      pagamentoItens.rascunhoDivisao[id] = plano
-        ? { pessoas: plano.pessoas, partes: 1, unidades: 1 }
-        : { pessoas: 2, partes: 1,
-            unidades: sel && !sel.dividir ? sel.unidades : 1 };
-    }
+    const plano = planoDivisaoItem(i);
+    const sel = selecaoPagar(id);
+    const anterior = pagamentoItens.rascunhoDivisao[id] || {};
+    pagamentoItens.rascunhoDivisao[id] = plano
+      ? { pessoas: plano.pessoas, partes: anterior.partes || 1, unidades: 1 }
+      : { pessoas: anterior.pessoas || 2, partes: anterior.partes || 1,
+          unidades: sel && !sel.dividir ? sel.unidades : 1 };
   }
   atualizarSheetPagar();
 }
@@ -1337,7 +1341,6 @@ function painelDividirItem(i) {
     <p class="obs">${plano
       ? `Já dividido entre ${plano.pessoas} pessoas: ${plano.pagas} parte(s) paga(s). Próxima parte: <b>${fmt(lista[plano.pagas] / 100)}</b>.`
       : `Dividindo ${r.unidades > 1 ? r.unidades + ' unidades' : '1 unidade'} (${fmt(baseCent / 100)}${comanda.taxa_percent ? ', já com a taxa' : ''}) entre as pessoas. Partes: ${lista.map(c => fmt(c / 100)).join(' · ')}.`}</p>
-    ${plano ? '' : passo('unidades', 'Unidades', r.unidades, r.unidades <= 1, r.unidades >= i.qtd)}
     ${plano ? '' : passo('pessoas', 'Pessoas', r.pessoas, r.pessoas <= 2, r.pessoas >= 20)}
     ${passo('partes', 'Partes agora', r.partes, r.partes <= 1,
             r.partes >= (plano ? plano.pessoas - plano.pagas : r.pessoas))}
@@ -1383,7 +1386,7 @@ function atualizarSheetPagar() {
           <button class="btn-passo menos" onclick="mudarUnidadesPagar(${i.id},-1)" ${sel && !sel.dividir ? '' : 'disabled'} aria-label="Menos uma unidade">−</button>
           <div class="qtd-passo">${sel && !sel.dividir ? sel.unidades : 0}</div>
           <button class="btn-passo mais" onclick="mudarUnidadesPagar(${i.id},1)" ${sel && !sel.dividir && sel.unidades >= i.qtd ? 'disabled' : ''} aria-label="Mais uma unidade">+</button>
-          <button class="btn sec" onclick="abrirDividirItem(${i.id})">👥 Dividir</button>
+          <button class="btn sec" onclick="abrirDividirItem(${i.id})" ${plano || (sel && sel.unidades >= 1) ? '' : 'disabled title="Selecione a quantidade primeiro"'}>👥 Dividir</button>
           ${cobrar ? `<b class="sel-valor">${fmt(cobrar / 100)}</b>` : ''}
         </div>
         ${pagamentoItens.dividirAberto === i.id ? painelDividirItem(i) : ''}`}
