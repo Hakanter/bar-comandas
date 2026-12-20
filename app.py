@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "1.36"
+VERSAO = "1.37"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -547,6 +547,25 @@ def categorias_list(conn):
         " (SELECT COUNT(*) FROM produtos p WHERE p.categoria=c.nome COLLATE NOCASE)"
         " AS qtd_produtos FROM categorias c"
         " ORDER BY c.ordem, c.nome COLLATE NOCASE")]
+
+
+def _mover_na_ordem(conn, tabela, item_id, direcao, filtro_sql="", params=()):
+    """v1.37: sobe/desce um item na sequencia (categoria ou produto
+    dentro da categoria) e renumera 1..n, para a ordem escolhida no
+    cadastro ser exatamente a ordem de lancar nas mesas. Retorna
+    False se o item nao existe; nas pontas, nao muda nada."""
+    linhas = [r["id"] for r in conn.execute(
+        f"SELECT id FROM {tabela} {filtro_sql}"
+        " ORDER BY ordem, nome COLLATE NOCASE, id", params)]
+    if item_id not in linhas:
+        return False
+    i = linhas.index(item_id)
+    j = i + direcao
+    if 0 <= j < len(linhas):
+        linhas[i], linhas[j] = linhas[j], linhas[i]
+    for pos, lid in enumerate(linhas, start=1):
+        conn.execute(f"UPDATE {tabela} SET ordem=? WHERE id=?", (pos, lid))
+    return True
 
 
 # produtos na ordem do cardapio: categoria (ordem), item (ordem).
@@ -2892,9 +2911,12 @@ class Handler(BaseHTTPRequestHandler):
                 if categoria_canonica(conn, nome):
                     return self.send_json({"erro": "Ja existe uma categoria com esse nome."}, 400)
                 enviar = 1 if dados.get("enviar_cozinha", True) else 0
+                proxima = conn.execute(
+                    "SELECT COALESCE(MAX(ordem),0)+1 n FROM categorias"
+                ).fetchone()["n"]
                 cur = conn.execute(
-                    "INSERT INTO categorias(nome,enviar_cozinha) VALUES(?,?)",
-                    (nome, enviar))
+                    "INSERT INTO categorias(nome,enviar_cozinha,ordem)"
+                    " VALUES(?,?,?)", (nome, enviar, proxima))
                 conn.commit()
                 return self.send_json({"id": cur.lastrowid, "nome": nome,
                                        "enviar_cozinha": enviar})
@@ -2931,6 +2953,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "id": cat["id"],
                                        "nome": cat["nome"],
                                        "enviar_cozinha": enviar})
+            if path == "/api/categorias/ordenar":
+                # v1.37: ordem das categorias no lancar das mesas.
+                direcao = dados.get("direcao")
+                if direcao not in (-1, 1):
+                    return self.send_json({"erro": "direcao invalida"}, 400)
+                if not _mover_na_ordem(conn, "categorias",
+                                       dados.get("id"), direcao):
+                    return self.send_json(
+                        {"erro": "categoria nao encontrada"}, 404)
+                conn.commit()
+                return self.send_json({"ok": True})
             if path == "/api/categorias/excluir":
                 cat = conn.execute("SELECT * FROM categorias WHERE id=?",
                                    (dados.get("id"),)).fetchone()
@@ -2967,14 +3000,18 @@ class Handler(BaseHTTPRequestHandler):
                         {"erro": "Escolha uma categoria cadastrada. Se ainda nao houver"
                                  " nenhuma, cadastre a categoria primeiro."}, 400)
                 estoque_ini = _num(dados.get("estoque") or 0, 0, 1000000, "estoque")
+                proxima = conn.execute(
+                    "SELECT COALESCE(MAX(ordem),0)+1 n FROM produtos"
+                    " WHERE categoria=? COLLATE NOCASE", (categoria,)
+                ).fetchone()["n"]
                 cur = conn.execute(
                     "INSERT INTO produtos(nome,preco,categoria,custo,estoque_minimo,"
-                    "controla_estoque,permite_meia) VALUES(?,?,?,?,?,?,?)",
+                    "controla_estoque,permite_meia,ordem) VALUES(?,?,?,?,?,?,?,?)",
                     (nome, _num(dados.get("preco") or 0, 0, 1000000, "preco"), categoria,
                      _num(dados.get("custo") or 0, 0, 1000000, "custo"),
                      _num(dados.get("estoque_minimo") or 0, 0, 1000000, "estoque minimo"),
                      1 if dados.get("controla_estoque", True) else 0,
-                     1 if dados.get("permite_meia") else 0))
+                     1 if dados.get("permite_meia") else 0, proxima))
                 if estoque_ini:
                     prod = conn.execute("SELECT * FROM produtos WHERE id=?",
                                         (cur.lastrowid,)).fetchone()
@@ -3000,9 +3037,15 @@ class Handler(BaseHTTPRequestHandler):
                 nome_ed = _txt(dados.get("nome"), 120)
                 if not nome_ed:
                     return self.send_json({"erro": "nome obrigatorio"}, 400)
+                ordem_ed = atual_prod["ordem"]
+                if categoria.lower() != (atual_prod["categoria"] or "").lower():
+                    ordem_ed = conn.execute(
+                        "SELECT COALESCE(MAX(ordem),0)+1 n FROM produtos"
+                        " WHERE categoria=? COLLATE NOCASE", (categoria,)
+                    ).fetchone()["n"]
                 conn.execute(
                     "UPDATE produtos SET nome=?, preco=?, categoria=?, ativo=?, custo=?,"
-                    " estoque_minimo=?, controla_estoque=?, permite_meia=? WHERE id=?",
+                    " estoque_minimo=?, controla_estoque=?, permite_meia=?, ordem=? WHERE id=?",
                     (nome_ed, _num(dados.get("preco") or 0, 0, 1000000, "preco"),
                      categoria,
                      1 if dados.get("ativo", True) else 0,
@@ -3014,7 +3057,25 @@ class Handler(BaseHTTPRequestHandler):
                      (1 if dados.get("controla_estoque") else 0)
                      if "controla_estoque" in dados
                      else atual_prod["controla_estoque"],
-                     1 if dados.get("permite_meia") else 0, dados.get("id")))
+                     1 if dados.get("permite_meia") else 0, ordem_ed,
+                     dados.get("id")))
+                conn.commit()
+                return self.send_json({"ok": True})
+            if path == "/api/produtos/ordenar":
+                # v1.37: ordem do produto dentro da categoria, que e a
+                # sequencia de lancar nas mesas. Rota POST /api/produtos/*
+                # ja e admin-only (exige_login).
+                direcao = dados.get("direcao")
+                if direcao not in (-1, 1):
+                    return self.send_json({"erro": "direcao invalida"}, 400)
+                prod = conn.execute("SELECT * FROM produtos WHERE id=?",
+                                    (dados.get("id"),)).fetchone()
+                if not prod:
+                    return self.send_json(
+                        {"erro": "produto nao encontrado"}, 404)
+                _mover_na_ordem(conn, "produtos", prod["id"], direcao,
+                                "WHERE categoria=? COLLATE NOCASE",
+                                (prod["categoria"],))
                 conn.commit()
                 return self.send_json({"ok": True})
             if path == "/api/produtos/excluir":

@@ -74,6 +74,14 @@
     cursor: pointer; padding: 13px 12px; margin-top: 10px; font-size: 16px; font-weight: 800; }
   .estoque-categoria .nome { flex: 1; min-width: 0; overflow-wrap: break-word; }
   .estoque-categoria .seta { color: #e8a020; font-size: 15px; }
+  /* v1.37: modo ordenar produtos/categorias (setas subir/descer) */
+  .ordenar-setas { display: flex; gap: 6px; flex-shrink: 0; }
+  .ordenar-setas button { background: #333; color: #fff; border: 0;
+    width: 44px; height: 40px; border-radius: 9px; font-size: 18px;
+    font-weight: 800; cursor: pointer; }
+  .ordenar-setas button:disabled { opacity: .3; cursor: default; }
+  .ordenar-pos { color: #e8a020; font-weight: 800; min-width: 26px;
+    text-align: center; flex-shrink: 0; }
   .detalhe-estoque-saldo { font-size: 34px; font-weight: 900; text-align: center; margin: 6px 0 2px; }
   .historico-produto { background: #181818; border-radius: 11px; padding: 6px 12px; margin: 4px 0 10px; }
   .btn { background: #e8a020; color: #141414; border: 0; padding: 13px 18px; border-radius: 11px; font-size: 16px; font-weight: 800; cursor: pointer; width: 100%; margin-top: 10px; }
@@ -1561,9 +1569,13 @@ async function telaProdutos() {
       </div></div>
     <div class="card"><h2>Produtos do cardápio</h2>
       <p class="obs">Toque numa categoria para abrir os itens e num produto
-        para editar, marcar acabou hoje, ativar/desativar ou excluir.</p>
+        para editar, marcar acabou hoje, ativar/desativar ou excluir.
+        Em <b>↕ Ordenar</b>, use as setas para definir a sequência das
+        categorias e dos produtos ao lançar nas mesas.</p>
+      <button class="btn sec" id="btn-ordenar-produtos" style="margin-top:10px"
+        onclick="alternarModoOrdenarProdutos()">${modoOrdenarProdutos ? '✅ Concluir ordenação' : '↕ Ordenar sequência de lançamento'}</button>
       <input id="prod-busca" style="margin-top:10px" placeholder="🔎 Buscar por nome..."
-             value="${esc(buscaProdutos)}"
+             value="${esc(buscaProdutos)}" ${modoOrdenarProdutos ? 'disabled style="margin-top:10px;opacity:.4"' : ''}
              oninput="buscaProdutos = this.value; categoriasProdutosAbertas = {}; renderProdutosLista()">
       <div id="produtos-lista"></div>
     </div>
@@ -1578,6 +1590,7 @@ let buscaProdutos = '';
 let categoriasProdutosAbertas = {};  // categoria -> aberta? (undefined = automatico)
 let secoesProdutosAtual = [];
 let detalheProdutoId = null;
+let modoOrdenarProdutos = false;  // v1.37: setas de ordem na lista
 function selosProduto(p) {
   return (p.ativo ? '' : ' <span class="situacao inativo">inativo</span>')
     + (p.esgotado_hoje ? ' <span class="situacao esgotado">🚫 acabou hoje</span>' : '');
@@ -1596,7 +1609,7 @@ function alternarCategoriaProduto(indice) {
 function renderProdutosLista() {
   const el = $('produtos-lista');
   if (!el) return;
-  const busca = buscaProdutos.trim().toLowerCase();
+  const busca = modoOrdenarProdutos ? '' : buscaProdutos.trim().toLowerCase();
   const lista = busca
     ? produtos.filter(p => p.nome.toLowerCase().includes(busca)) : produtos;
   if (!lista.length) {
@@ -1617,6 +1630,28 @@ function renderProdutosLista() {
   });
   secoesProdutosAtual = secoes.map(x => x.categoria);
   el.innerHTML = secoes.map((secao, indice) => {
+    if (modoOrdenarProdutos) {
+      const cat = categorias.find(c => c.nome === secao.categoria);
+      const cab = `
+    <div class="estoque-categoria" style="cursor:default">
+      <span class="ordenar-pos">${indice + 1}</span>
+      <span class="nome">${esc(secao.categoria)}
+        <span class="obs">${secao.itens.length} ${secao.itens.length === 1 ? 'item' : 'itens'}</span></span>
+      <span class="ordenar-setas">
+        <button ${!cat || indice === 0 ? 'disabled' : ''} onclick="moverCategoriaOrdem(${cat ? cat.id : 0}, -1)" aria-label="Subir categoria">↑</button>
+        <button ${!cat || indice === secoes.length - 1 ? 'disabled' : ''} onclick="moverCategoriaOrdem(${cat ? cat.id : 0}, 1)" aria-label="Descer categoria">↓</button>
+      </span>
+    </div>`;
+      return cab + secao.itens.map((p, i) => `
+    <div class="estoque-linha" style="cursor:default">
+      <span class="ordenar-pos">${i + 1}</span>
+      <span class="nome">${esc(p.nome)}${selosProduto(p)}</span>
+      <span class="ordenar-setas">
+        <button ${i === 0 ? 'disabled' : ''} onclick="moverProdutoOrdem(${p.id}, -1)" aria-label="Subir produto">↑</button>
+        <button ${i === secao.itens.length - 1 ? 'disabled' : ''} onclick="moverProdutoOrdem(${p.id}, 1)" aria-label="Descer produto">↓</button>
+      </span>
+    </div>`).join('');
+    }
     const aberta = categoriaProdutoAberta(secao.categoria);
     const atencao = secao.itens.filter(p => !p.ativo || p.esgotado_hoje).length;
     const cabecalho = `
@@ -1633,6 +1668,25 @@ function renderProdutosLista() {
       <span class="estoque-saldo">${fmt(p.preco)}</span>
     </button>`).join('');
   }).join('');
+}
+function alternarModoOrdenarProdutos() {
+  modoOrdenarProdutos = !modoOrdenarProdutos;
+  if (modoOrdenarProdutos) buscaProdutos = '';
+  telaProdutos();
+}
+async function recarregarProdutosLista() {
+  const d = await api('/api/produtos');
+  if (!d.produtos) return;
+  produtos = d.produtos; categorias = d.categorias || [];
+  renderProdutosLista();  // so a lista: mantem a rolagem da tela
+}
+async function moverProdutoOrdem(id, direcao) {
+  const d = await api('/api/produtos/ordenar', { id, direcao });
+  if (d.ok) recarregarProdutosLista();
+}
+async function moverCategoriaOrdem(id, direcao) {
+  const d = await api('/api/categorias/ordenar', { id, direcao });
+  if (d.ok) recarregarProdutosLista();
 }
 function abrirDetalheProduto(id) {
   detalheProdutoId = id;

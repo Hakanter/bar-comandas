@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.36
+# Sistema de Gestão do Bar — v1.37
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.36) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.37) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.37** — **ordenar a sequência de lançamento**: em Cadastros → Produtos, o botão "↕ Ordenar sequência de lançamento" abre o modo de ordenação com setas ↑/↓ nas categorias e nos produtos dentro de cada categoria; a ordem definida é a que aparece ao lançar itens nas mesas (e no Estoque). Produto/categoria novos entram no fim da sua lista; trocar um produto de categoria o coloca no fim da nova. Reimportar o cardápio Zero Grau volta à ordem do cardápio.
 
 - **v1.36** — **estornar pagamento**: cada pagamento na seção Pagamento tem botão Estornar (só admin, comanda aberta, com confirmação); apaga o registro, o saldo volta e, se foi por item, os itens voltam ao estado de antes (pago/divisão). Conferência impressa fica desatualizada e pede reimpressão antes de fechar.
 

@@ -1,21 +1,21 @@
 {
-  "versao": "1.36",
-  "notas": "v1.36: estornar pagamento. Botao Estornar em cada pagamento (admin, comanda aberta), saldo volta e itens por item voltam ao estado anterior.",
+  "versao": "1.37",
+  "notas": "v1.37: ordenar a sequencia de lancamento. Em Cadastros > Produtos, botao Ordenar com setas nas categorias e nos produtos; a ordem definida e a que aparece ao lancar nas mesas.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "47ae8f61e9524fa20d33d9d4c030652f19760b8514a555984dd6522710e6dae0"
+      "sha256": "efd2c24f1a22062edf3b8f7782acc9fc4aebf394f7c68101ff32fb562e50847c"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "1fc000bf709afdc0c808cfe814072bc401b6c2cf1185f51dfc6a81b84bb05654"
+      "sha256": "c368b7ce3dec85207bb326399051e6f9caa0e9072537c62bb290d90eb7deb272"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "36fd368c21773a859598e8eebdea82eeaf794b8e3248de47550b132493f4945f"
+      "sha256": "45d9a7339f508c63f070be274f7a452f40c711114b45cbea62ec8dae6f8f715c"
     },
     {
       "nome": "iniciar-bar.bat",
