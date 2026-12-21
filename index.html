@@ -2,10 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Gestão do Bar</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* v1.39: sem zoom ao tocar rapido (double-tap) nem pinca; rolagem normal */
+  html, body { touch-action: pan-x pan-y; }
   body { font-family: system-ui, -apple-system, sans-serif; background: #141414; color: #f2f2f2; }
   header { background: #1f1f1f; padding: 10px 14px; position: sticky; top: 0; z-index: 10; }
   header .topo { display: flex; align-items: center; gap: 10px; }
@@ -292,6 +294,8 @@
 </div>
 <div id="impressao"></div>
 <script>
+/* v1.39: iPhone ignora user-scalable=no; bloqueia o gesto de pinca */
+document.addEventListener('gesturestart', e => e.preventDefault());
 let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
     barEstado = { aberto: false, sessao: null }, versao = '1.36',

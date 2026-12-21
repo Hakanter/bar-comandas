@@ -1,10 +1,10 @@
 {
-  "versao": "1.38",
-  "notas": "v1.38: comanda abre no comeco. Ao abrir uma mesa, a tela vai para o topo da comanda, sem herdar a rolagem da grade de mesas.",
+  "versao": "1.39",
+  "notas": "v1.39: sem zoom na pagina. Tocar rapido nao aplica zoom e a pinca fica bloqueada; rolagem normal.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "4772ae5ead9a0672515e6f70a2e96836854a2725aee449a46493ecf153768240"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "6a7caac072af476cbd26653a3e0a58162972cbccb02de52229084e39510c8fa3"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "bc4370d2399eafe2a1c790387a7f681b442865f72810044f71d0ff82557e4a8f"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "487370a622ea0ce068bae70a43d98c99994194c8a765ad944291f40c44f316df"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "c9c7dc941927b2147634de615bdd82f111f83a92c147e2b07e0851d85bc1aca0"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "eac5004650a0db299416673ecf5a2aef5fc6ba43f14abff37351774e9e178b6b"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

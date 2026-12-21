@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.38
+# Sistema de Gestão do Bar — v1.39
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.38) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.39) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.39** — **sem zoom na página**: tocar rápido nos botões não aplica mais zoom (double-tap) e a pinça também fica bloqueada; rolagem continua normal. Campos já tinham fonte de 16px, que evita o zoom automático ao focar no iPhone.
 
 - **v1.38** — **comanda abre no começo**: ao abrir uma mesa, a tela vai para o topo da comanda, sem herdar a rolagem da grade de mesas (que deixava a tela no meio do menu de lançar itens).
 
