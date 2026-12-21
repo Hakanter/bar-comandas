@@ -1054,8 +1054,8 @@ function renderComanda() {
          ${eu.perfil === 'admin' ? `<button class="btn pequeno vermelho" onclick="estornarPagamento(${pg.id}, ${pg.valor})">Estornar</button>` : ''}</div>`).join('') : ''}
       <div class="form" style="margin-top:10px">
         <div><label>Valor do pagamento parcial (R$)</label>
-          <input id="pag-valor" inputmode="decimal" placeholder="Ex.: 50"></div>
-        <button class="btn sec" onclick="pagamentoParcial()">💵 Registrar pagamento parcial (mesa continua aberta)</button>
+          <input id="pag-valor" inputmode="decimal" placeholder="Ex.: 50"${c.saldo > 0 ? '' : ' disabled style="opacity:.45"'}></div>
+        <button class="btn sec" onclick="pagamentoParcial()"${c.saldo > 0 ? '' : ' disabled title="Saldo zerado"'}>💵 Registrar pagamento parcial${c.saldo > 0 ? ' (mesa continua aberta)' : ' — saldo zerado'}</button>
         <button class="btn sec" onclick="abrirPagarItens()"${c.saldo > 0 && c.itens.length ? '' : ' disabled title="Sem saldo ou sem itens"'}>🧾 Pagar por item</button>
         <button class="btn sec" onclick="abrirDivisao()"${c.saldo > 0 ? '' : ' disabled title="Sem saldo para dividir"'}>👥 Dividir conta${c.saldo > 0 ? ' — saldo de ' + fmt(c.saldo) : ' — sem saldo'}</button>
         ${painelDivisao(c)}

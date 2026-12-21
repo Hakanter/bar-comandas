@@ -1,10 +1,10 @@
 {
-  "versao": "1.40",
-  "notas": "v1.40: dividir item sem listar as partes. O painel Dividir nao mostra mais o valor de cada parte; o valor a selecionar continua no botao verde.",
+  "versao": "1.41",
+  "notas": "v1.41: pagamento parcial desativado com saldo zerado. Botao e campo de valor ficam cinza e sem funcao quando o saldo e R$ 0,00.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "db37cfba7607ce9364bd0ed9c6c17860bc0df215ec27e24ad11b94145c9e8fd8"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "e7165b837babe25b8e9c6b6f154522cc208d1eeca7b4652962809f9af1028d54"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "6dda196f6fd6503330dc76fc717f934c16baafac27a052599574e09586a77387"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "bd5eaecbf8cb4bf92caf41628e11639900f517e380bbdd577e3cd2d2f3c6b07e"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "2f19ead8fb259c5c0c9f57f1391af7115c6a39a38cfef22736d30ff307abe6c1"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "1e0ea42623143e0c4d2c1f7ba880bbfd7a9110bfb78f443927137284354f4d33"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

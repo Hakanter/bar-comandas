@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.40
+# Sistema de Gestão do Bar — v1.41
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.40) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.41) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.41** — **pagamento parcial desativado com saldo zerado**: o botão "Registrar pagamento parcial" e o campo de valor ficam cinza e sem função quando o saldo é R$ 0,00, igual ao Pagar por item e ao Dividir conta.
 
 - **v1.40** — **dividir item sem listar as partes**: o painel Dividir do Pagar por item não mostra mais a lista com o valor de cada parte (poluía a tela com muitas pessoas); o valor a selecionar continua no botão verde.
 
