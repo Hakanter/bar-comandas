@@ -1,10 +1,10 @@
 {
-  "versao": "1.45",
-  "notas": "v1.45: impressoras por categoria. Cadastro de Impressoras em Cadastros e destino de impressao em cada categoria (Cozinha, Bar, Churrascaria ou nao imprimir).",
+  "versao": "1.46",
+  "notas": "v1.46: impressora da conferencia nas Configuracoes. Escolha em qual impressora do cadastro a conferencia imprime; sem escolha, principal.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "ead9bbc6043f223c12cb370d4bc255da0ca1c2e1f1ef3c6a3e97d9d318988f8b"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "c78195d4046a5fbbe18d970670af56883644a443573e1b680b34697ecb8fa9a6"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "b2c5a1f0739a91920acc4f5f1c51002e450c7b688bc01311718b468a7011928f"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "be79e9d49a60dc38b407034f971a523a59975aafc0038286286af80005683989"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "9f8520eeef76b5084a756a9893679f093ef48af0638d6104a8214549ac4e2aad"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "a4f28e457078fb41eac852dd1b3e6f11b043d8ee518446261881db11ff58906d"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.45
+# Sistema de Gestão do Bar — v1.46
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.45) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.46) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.46** — **impressora da conferência nas Configurações**: em Configurações, "Impressora da conferência (pré-conta do cliente)" escolhe em qual impressora do cadastro a conferência imprime; sem escolha, sai na principal (caixa), como antes. O relatório do fechamento continua na principal. Excluir a impressora escolhida volta a conferência para a principal.
 
 - **v1.45** — **impressoras por categoria**: novo **Cadastros → Cadastro de Impressoras** (cadastrar/editar/excluir, nome do local + IP/porta, testar, marcar a principal do caixa) e, em **Categorias de produtos**, cada categoria escolhe **não imprimir** ou **imprimir em** uma impressora — ex.: Porções na Cozinha, Bebidas no Bar, Espetinhos na Churrascaria. O pedido sai agrupado por destino, com o nome do local no topo; impressora que não responde deixa só os itens dela pendentes. A impressora única anterior vira a "Cozinha" principal (conferência e relatório do dia) e as categorias que enviavam para a cozinha já apontam para ela: nada muda até o admin cadastrar outros pontos. Excluir uma impressora: categorias dela passam a não imprimir e pendentes vão para a principal. Reimportar o cardápio não apaga o destino configurado.
 

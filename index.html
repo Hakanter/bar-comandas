@@ -2492,6 +2492,7 @@ async function excluirImpressora(id) {
 }
 async function telaConfig() {
   cfg = (await api('/api/config')).config;
+  impressoras = (await api('/api/impressoras')).impressoras || [];
   const atual = await api('/api/atualizacao');
   const historicoAtual = atual.historico || [];
   const backupsAtual = atual.backups || [];
@@ -2504,6 +2505,11 @@ async function telaConfig() {
         <div><label>Número de mesas de delivery (D1, D2...)</label><input id="cfg-mesas-delivery" inputmode="numeric" value="${esc(cfg.num_mesas_delivery ?? 10)}"></div>
         <div><label>Taxa de serviço padrão (%)</label><input id="cfg-taxa" inputmode="decimal" value="${esc(cfg.taxa_servico)}"></div>
       </div>
+      <div><label>Impressora da conferência (pré-conta do cliente)</label>
+        <select id="cfg-conferencia-impressora">
+          <option value="" ${!cfg.conferencia_impressora_id ? 'selected' : ''}>⭐ Principal (a do caixa)</option>
+          ${impressoras.map(i => `<option value="${i.id}" ${String(cfg.conferencia_impressora_id) === String(i.id) ? 'selected' : ''}>🖨️ ${esc(i.nome)}${i.principal ? ' (principal)' : ''}</option>`).join('')}
+        </select></div>
       <button class="btn" onclick="salvarConfig()">Salvar</button>
       <p class="obs">Sistema do bar — versão v${exibirVersao(versao)}.</p>
       <p class="obs">Impressoras (Cozinha, Bar, Churrascaria...) ficam em
@@ -2656,7 +2662,8 @@ function aguardarReinicio(versaoEsperada) {
 async function salvarConfig() {
   const d = await api('/api/config', { nome_bar: $('cfg-nome').value,
     num_mesas: $('cfg-mesas').value, num_mesas_delivery: $('cfg-mesas-delivery').value,
-    taxa_servico: $('cfg-taxa').value });
+    taxa_servico: $('cfg-taxa').value,
+    conferencia_impressora_id: $('cfg-conferencia-impressora').value });
   if (d.config) { cfg = d.config; $('titulo-bar').textContent = '🍻 ' + cfg.nome_bar + ' · v' + exibirVersao(versao); aviso('Configurações salvas!'); }
 }
 iniciar();

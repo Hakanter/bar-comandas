@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "1.45"
+VERSAO = "1.46"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -63,6 +63,9 @@ CONFIG_PADRAO = {
     # v19: auto-atualizacao ligada por padrao (admin desliga em
     # Configuracoes; fica salvo no banco)
     "atualizacao_automatica": "1",
+    # v1.46: impressora da conferencia (id do cadastro; vazio =
+    # impressora principal)
+    "conferencia_impressora_id": "",
 }
 
 # v17: cardapio da Zero Grau Cervejaria, transcrito da foto enviada
@@ -2003,15 +2006,28 @@ def imprimir_texto(cfg, texto, impressora=None):
 
 
 def _imprimir_principal(conn, cfg, texto):
-    """Conferencia e relatorio do dia saem na impressora principal
-    (a do caixa). Retorna (impresso, tem_ip): tem_ip sem imprimir =
-    a principal nao respondeu."""
+    """Relatorio do dia sai na impressora principal (a do caixa).
+    Retorna (impresso, tem_ip): tem_ip sem imprimir = nao respondeu."""
     principal = impressora_principal(conn)
     if principal:
         return (imprimir_texto(cfg, texto, principal),
                 bool((principal.get("ip") or "").strip()))
     return (imprimir_texto(cfg, texto),
             bool((cfg.get("impressora_ip") or "").strip()))
+
+
+def _imprimir_conferencia(conn, cfg, texto):
+    """Conferencia sai na impressora escolhida em Configuracoes
+    (v1.46); sem escolha (ou impressora excluida), na principal."""
+    imp_id = (cfg.get("conferencia_impressora_id") or "").strip()
+    if imp_id:
+        row = conn.execute("SELECT * FROM impressoras WHERE id=?",
+                           (imp_id,)).fetchone()
+        if row:
+            imp = dict(row)
+            return (imprimir_texto(cfg, texto, imp),
+                    bool((imp.get("ip") or "").strip()))
+    return _imprimir_principal(conn, cfg, texto)
 
 
 def _rotulo_mesa_cozinha(mesa, delivery=False):
@@ -3130,6 +3146,8 @@ class Handler(BaseHTTPRequestHandler):
                     "UPDATE categorias SET impressora_id=NULL, enviar_cozinha=0"
                     " WHERE impressora_id=?", (imp["id"],))
                 conn.execute("DELETE FROM impressoras WHERE id=?", (imp["id"],))
+                if (config(conn).get("conferencia_impressora_id") or "") == str(imp["id"]):
+                    _set_config(conn, "conferencia_impressora_id", "")
                 if imp["principal"]:
                     conn.execute(
                         "UPDATE impressoras SET principal=1 WHERE id="
@@ -3962,12 +3980,12 @@ class Handler(BaseHTTPRequestHandler):
                         {"erro": "Nada lancado na mesa ainda: lance um item "
                                  "antes de imprimir a conferencia."}, 400)
                 texto = texto_conferencia(cfg, c)
-                impresso, tem_ip = _imprimir_principal(conn, cfg, texto)
+                impresso, tem_ip = _imprimir_conferencia(conn, cfg, texto)
                 if tem_ip and not impresso:
                     return self.send_json({
                         "ok": False, "impresso": False, "erro_impressora": True,
                         "texto": texto, "mesa": row["mesa"],
-                        "mensagem": "A impressora principal nao respondeu. "
+                        "mensagem": "A impressora da conferencia nao respondeu. "
                                     "Confira se ela esta ligada e tente de "
                                     "novo — a comanda continua aberta, sem "
                                     "alteracao."})
