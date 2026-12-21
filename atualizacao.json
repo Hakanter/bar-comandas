@@ -1,10 +1,10 @@
 {
-  "versao": "1.41",
-  "notas": "v1.41: pagamento parcial desativado com saldo zerado. Botao e campo de valor ficam cinza e sem funcao quando o saldo e R$ 0,00.",
+  "versao": "1.42",
+  "notas": "v1.42: saldo zerado pergunta se fecha a mesa. Vale para pagamento parcial, por item e dividir conta; no nao, a mesa continua aberta.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "bd5eaecbf8cb4bf92caf41628e11639900f517e380bbdd577e3cd2d2f3c6b07e"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "2f19ead8fb259c5c0c9f57f1391af7115c6a39a38cfef22736d30ff307abe6c1"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "1e0ea42623143e0c4d2c1f7ba880bbfd7a9110bfb78f443927137284354f4d33"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "1d76804247c4e43490b19c4e892aa17a623783ff8cefae980fe1d4e31116"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "e7b0fd102727434d7f6d1efab9ea2e4e1027db0ef9253314aa60370a857d4fed"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "b2f37d7bdbec27485f11e35cbea9b63cd27de47e61c9aebfaad620d96bca68d"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

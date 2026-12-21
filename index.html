@@ -1215,6 +1215,7 @@ async function receberParteDivisao(i) {
     aviso(r.duplicado ? `Parte ${i + 1} já estava registrada. Saldo: ${fmt(comanda.saldo)}.`
       : `Parte ${i + 1} de ${fmt(valor)} recebida. Saldo: ${fmt(comanda.saldo)} — mesa continua aberta.`);
     renderComandaMantendoRolagem();
+    if (!r.duplicado) perguntarFecharSeZerou();
   }
 }
 
@@ -1439,6 +1440,7 @@ async function confirmarPagarItens() {
     aviso(d.duplicado ? 'Esse pagamento já estava registrado.'
       : `Pagamento por item de ${fmt(d.valor_pago)} registrado. Saldo: ${fmt(comanda.saldo)} — mesa continua aberta.`);
     renderComandaMantendoRolagem();
+    if (!d.duplicado) perguntarFecharSeZerou();
   }
 }
 
@@ -1453,6 +1455,16 @@ async function estornarPagamento(pid, valor) {
     renderComandaMantendoRolagem();
   }
 }
+/* v1.42: pagamento que zera o saldo pergunta se ja fecha a mesa
+   (vale p/ parcial, por item e dividir conta; fecharConta cuida da
+   conferencia impressa e da confirmacao final) */
+function perguntarFecharSeZerou() {
+  if (!comanda || comanda.saldo > 0) return;
+  const rotulo = comanda.tipo === 'delivery'
+    ? 'o delivery ' + comanda.rotulo : 'a mesa ' + comanda.mesa;
+  if (confirm(`Saldo zerado! Deseja fechar ${rotulo} agora?`))
+    fecharConta();
+}
 async function pagamentoParcial() {
   if (registrandoPagamento) return;
   const valor = num($('pag-valor').value);
@@ -1466,6 +1478,7 @@ async function pagamentoParcial() {
     comanda = d.comanda;
     aviso(`Pagamento de ${fmt(valor)} registrado. Saldo: ${fmt(comanda.saldo)} — mesa continua aberta.`);
     atualizarComanda();
+    perguntarFecharSeZerou();
   }
 }
 let fechandoConta = false;
