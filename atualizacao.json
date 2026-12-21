@@ -1,26 +1,10 @@
 {
-  "versao": "1.37",
-  "notas": "v1.37: ordenar a sequencia de lancamento. Em Cadastros > Produtos, botao Ordenar com setas nas categorias e nos produtos; a ordem definida e a que aparece ao lancar nas mesas.",
+  "versao": "1.38",
+  "notas": "v1.38: comanda abre no comeco. Ao abrir uma mesa, a tela vai para o topo da comanda, sem herdar a rolagem da grade de mesas.",
   "arquivos": [
-    {
-      "nome": "app.py",
-      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "efd2c24f1a22062edf3b8f7782acc9fc4aebf394f7c68101ff32fb562e50847c"
-    },
-    {
-      "nome": "index.html",
-      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "c368b7ce3dec85207bb326399051e6f9caa0e9072537c62bb290d90eb7deb272"
-    },
-    {
-      "nome": "README.md",
-      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "45d9a7339f508c63f070be274f7a452f40c711114b45cbea62ec8dae6f8f715c"
-    },
-    {
-      "nome": "iniciar-bar.bat",
-      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat",
-      "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"
-    }
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "4772ae5ead9a0672515e6f70a2e96836854a2725aee449a46493ecf153768240"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "6a7caac072af476cbd26653a3e0a58162972cbccb02de52229084e39510c8fa3"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "bc4370d2399eafe2a1c790387a7f681b442865f72810044f71d0ff82557e4a8f"},
+    {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

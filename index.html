@@ -1000,6 +1000,10 @@ async function abrirMesa(mesa, tipo) {
   produtos = (dp.produtos || []).filter(p => p.ativo);
   categorias = dp.categorias || [];
   renderComanda();
+  // v1.38: comanda sempre abre no comeco (a rolagem da grade de
+  // mesas nao pode deixar a tela no meio do menu de lancar itens)
+  window.scrollTo(0, 0);
+  requestAnimationFrame(() => window.scrollTo(0, 0));
 }
 function renderComanda() {
   const c = comanda;
