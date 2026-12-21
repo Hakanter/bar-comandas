@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "1.43"
+VERSAO = "1.44"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3662,6 +3662,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not row or row["status"] not in ("aberta", "fechada"):
                     return self.send_json({"erro": "comanda nao encontrada ou encerrada"}, 400)
                 c = comanda_dict(conn, row, taxa_padrao(cfg))
+                if row["status"] == "aberta" and not c["itens"]:
+                    return self.send_json(
+                        {"erro": "Nada lancado na mesa ainda: lance um item "
+                                 "antes de imprimir a conferencia."}, 400)
                 texto = texto_conferencia(cfg, c)
                 impresso = imprimir_texto(cfg, texto)
                 if (cfg.get("impressora_ip") or "").strip() and not impresso:
@@ -3696,6 +3700,10 @@ class Handler(BaseHTTPRequestHandler):
                 # conferencia (hash) e exige imprimir de novo. O bloqueio
                 # e no servidor: tela antiga/outro aparelho nao fecha.
                 c = comanda_dict(conn, row, taxa_padrao(cfg))
+                if not c["itens"]:
+                    return self.send_json(
+                        {"erro": "Nada lancado na mesa ainda: lance um item "
+                                 "antes de fechar, ou cancele a comanda."}, 400)
                 if not c["conferencia_atualizada"]:
                     return self.send_json(
                         {"erro": "Imprima a conferência antes de fechar a mesa.",

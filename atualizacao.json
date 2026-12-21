@@ -1,10 +1,10 @@
 {
-  "versao": "1.43",
-  "notas": "v1.43: cancelar desativado com pagamento parcial. O botao Cancelar comanda fica cinza e sem funcao havendo pagamento parcial.",
+  "versao": "1.44",
+  "notas": "v1.44: conferencia e fechamento desativados sem itens. Com nada lancado, os dois botoes ficam cinza; liberam ao lancar um item.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "42cfc7075cf1c74b9c19581fee4ce29d6a59a9295c90da2e66a2538097e1914d"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "8e4c54ffe187b2fd435c965756c54bb254e59ea56e9254aab546328ef9d8f343"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "3c5081cbffa9300a726a6cf6802fa65457a3c653ce8a7cb4c2c5bcad0fba82bc"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "9bdd3e9fb3e6a30642d3ca0f2ef1fe6cabc4bcec052bf2d28867cde4518180a7"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "fb1417cabe5114b756b6dba3e61c93b2810c8c5432a3685c304c703d424dfeb7"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "ea11d484088cf0f70dc11374a75e48995944fc8a38c6afbcf7eb0272db6f21d3"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

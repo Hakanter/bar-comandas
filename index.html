@@ -1062,15 +1062,17 @@ function renderComanda() {
       </div>
     </div>
     <div class="card"><h2>Fechamento de mesa</h2>
-      <p class="obs" style="margin:0 0 10px">${c.conferencia_atualizada
+      <p class="obs" style="margin:0 0 10px">${!c.itens.length
+        ? 'Nada lançado na mesa ainda — lance um item para liberar a conferência e o fechamento.'
+        : c.conferencia_atualizada
         ? '✓ Conferência impressa' + (c.conferencia_em ? ' às ' + c.conferencia_em.slice(11, 16) : '') +
           (c.conferencia_usuario ? ' por ' + esc(c.conferencia_usuario) : '') + ' — pode fechar a mesa.'
         : (c.conferencia_em
           ? '⚠️ Conferência desatualizada: houve alteração depois da impressão. Imprima de novo para fechar.'
           : '🧾 Conferência ainda não impressa: imprima a conferência antes de fechar a mesa.')}</p>
       <div class="acoes-comanda">
-        <button class="btn sec" onclick="imprimirConferencia()">🧾 Imprimir conferência (pré-conta do cliente)</button>
-        <button class="btn" onclick="fecharConta()">Fechar conta — cobrar saldo de ${fmt(c.saldo)}</button>
+        <button class="btn sec" onclick="imprimirConferencia()"${c.itens.length ? '' : ' disabled title="Nada lançado na mesa"'}>🧾 Imprimir conferência${c.itens.length ? ' (pré-conta do cliente)' : ' — nada lançado'}</button>
+        <button class="btn" onclick="fecharConta()"${c.itens.length ? '' : ' disabled title="Nada lançado na mesa"'}>Fechar conta${c.itens.length ? ' — cobrar saldo de ' + fmt(c.saldo) : ' — nada lançado'}</button>
         <div class="destrutiva">
           <button class="btn vermelho" onclick="cancelarComanda()"${c.pagamentos && c.pagamentos.length ? ' disabled title="Comanda com pagamento parcial não pode ser cancelada"' : ''}>Cancelar comanda${c.pagamentos && c.pagamentos.length ? ' — há pagamento parcial' : ''}</button>
         </div>

@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.43
+# Sistema de Gestão do Bar — v1.44
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.43) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.44) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.44** — **conferência e fechamento desativados sem itens**: com nada lançado na mesa, os botões "Imprimir conferência" e "Fechar conta" ficam cinza e sem função (o servidor também recusa); liberam assim que um item é lançado. Mesa vazia se encerra pelo Cancelar comanda.
 
 - **v1.43** — **cancelar desativado com pagamento parcial**: havendo qualquer pagamento parcial na comanda, o botão "Cancelar comanda" fica cinza e sem função (o servidor já recusava o cancelamento; agora a tela mostra isso antes do toque). Para cancelar, estorne os pagamentos primeiro (admin).
 
