@@ -1357,7 +1357,7 @@ function painelDividirItem(i) {
     <b>👥 Dividir ${esc(nomeItem(i))}</b>
     <p class="obs">${plano
       ? `Já dividido entre ${plano.pessoas} pessoas: ${plano.pagas} parte(s) paga(s). Próxima parte: <b>${fmt(lista[plano.pagas] / 100)}</b>.`
-      : `Dividindo ${r.unidades > 1 ? r.unidades + ' unidades' : '1 unidade'} (${fmt(baseCent / 100)}${comanda.taxa_percent ? ', já com a taxa' : ''}) entre as pessoas. Partes: ${lista.map(c => fmt(c / 100)).join(' · ')}.`}</p>
+      : `Dividindo ${r.unidades > 1 ? r.unidades + ' unidades' : '1 unidade'} (${fmt(baseCent / 100)}${comanda.taxa_percent ? ', já com a taxa' : ''}) entre as pessoas.`}</p>
     ${plano ? '' : passo('pessoas', 'Pessoas', r.pessoas, r.pessoas <= 2, r.pessoas >= 20)}
     ${passo('partes', 'Partes agora', r.partes, r.partes <= 1,
             r.partes >= (plano ? plano.pessoas - plano.pagas : r.pessoas))}

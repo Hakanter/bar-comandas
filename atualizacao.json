@@ -1,10 +1,10 @@
 {
-  "versao": "1.39",
-  "notas": "v1.39: sem zoom na pagina. Tocar rapido nao aplica zoom e a pinca fica bloqueada; rolagem normal.",
+  "versao": "1.40",
+  "notas": "v1.40: dividir item sem listar as partes. O painel Dividir nao mostra mais o valor de cada parte; o valor a selecionar continua no botao verde.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "487370a622ea0ce068bae70a43d98c99994194c8a765ad944291f40c44f316df"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "c9c7dc941927b2147634de615bdd82f111f83a92c147e2b07e0851d85bc1aca0"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "eac5004650a0db299416673ecf5a2aef5fc6ba43f14abff37351774e9e178b6b"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "db37cfba7607ce9364bd0ed9c6c17860bc0df215ec27e24ad11b94145c9e8fd8"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "e7165b837babe25b8e9c6b6f154522cc208d1eeca7b4652962809f9af1028d54"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "6dda196f6fd6503330dc76fc717f934c16baafac27a052599574e09586a77387"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }
