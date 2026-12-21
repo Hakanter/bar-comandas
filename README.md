@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.42
+# Sistema de Gestão do Bar — v1.43
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.42) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.43) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.43** — **cancelar desativado com pagamento parcial**: havendo qualquer pagamento parcial na comanda, o botão "Cancelar comanda" fica cinza e sem função (o servidor já recusava o cancelamento; agora a tela mostra isso antes do toque). Para cancelar, estorne os pagamentos primeiro (admin).
 
 - **v1.42** — **saldo zerado pergunta se fecha a mesa**: quando um pagamento parcial, por item ou parte da divisão zera o saldo, o sistema pergunta "Saldo zerado! Deseja fechar a mesa agora?" e, no sim, segue o fechamento normal (conferência impressa e confirmação). No não, a mesa continua aberta.
 

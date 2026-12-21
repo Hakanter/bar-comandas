@@ -1,10 +1,10 @@
 {
-  "versao": "1.42",
-  "notas": "v1.42: saldo zerado pergunta se fecha a mesa. Vale para pagamento parcial, por item e dividir conta; no nao, a mesa continua aberta.",
+  "versao": "1.43",
+  "notas": "v1.43: cancelar desativado com pagamento parcial. O botao Cancelar comanda fica cinza e sem funcao havendo pagamento parcial.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "1d76804247c4e43490b19c4e892aa17a623783ff8cefae980fe1d4e31116"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "e7b0fd102727434d7f6d1efab9ea2e4e1027db0ef9253314aa60370a857d4fed"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "b2f37d7bdbec27485f11e35cbea9b63cd27de47e61c9aebfaad620d96bca68d"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "42cfc7075cf1c74b9c19581fee4ce29d6a59a9295c90da2e66a2538097e1914d"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "8e4c54ffe187b2fd435c965756c54bb254e59ea56e9254aab546328ef9d8f343"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "3c5081cbffa9300a726a6cf6802fa65457a3c653ce8a7cb4c2c5bcad0fba82bc"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

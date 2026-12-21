@@ -1072,7 +1072,7 @@ function renderComanda() {
         <button class="btn sec" onclick="imprimirConferencia()">🧾 Imprimir conferência (pré-conta do cliente)</button>
         <button class="btn" onclick="fecharConta()">Fechar conta — cobrar saldo de ${fmt(c.saldo)}</button>
         <div class="destrutiva">
-          <button class="btn vermelho" onclick="cancelarComanda()">Cancelar comanda</button>
+          <button class="btn vermelho" onclick="cancelarComanda()"${c.pagamentos && c.pagamentos.length ? ' disabled title="Comanda com pagamento parcial não pode ser cancelada"' : ''}>Cancelar comanda${c.pagamentos && c.pagamentos.length ? ' — há pagamento parcial' : ''}</button>
         </div>
       </div>
     </div>`;
