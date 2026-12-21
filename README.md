@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.44
+# Sistema de Gestão do Bar — v1.45
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.44) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.45) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.45** — **impressoras por categoria**: novo **Cadastros → Cadastro de Impressoras** (cadastrar/editar/excluir, nome do local + IP/porta, testar, marcar a principal do caixa) e, em **Categorias de produtos**, cada categoria escolhe **não imprimir** ou **imprimir em** uma impressora — ex.: Porções na Cozinha, Bebidas no Bar, Espetinhos na Churrascaria. O pedido sai agrupado por destino, com o nome do local no topo; impressora que não responde deixa só os itens dela pendentes. A impressora única anterior vira a "Cozinha" principal (conferência e relatório do dia) e as categorias que enviavam para a cozinha já apontam para ela: nada muda até o admin cadastrar outros pontos. Excluir uma impressora: categorias dela passam a não imprimir e pendentes vão para a principal. Reimportar o cardápio não apaga o destino configurado.
 
 - **v1.44** — **conferência e fechamento desativados sem itens**: com nada lançado na mesa, os botões "Imprimir conferência" e "Fechar conta" ficam cinza e sem função (o servidor também recusa); liberam assim que um item é lançado. Mesa vazia se encerra pelo Cancelar comanda.
 
@@ -459,11 +461,11 @@ toque em **Abrir o bar** para começar o dia.
   categorias cadastradas no card **Categorias de produtos**, nesta
   mesma tela — ali dá para cadastrar, renomear (os produtos da categoria
   acompanham) e excluir categorias, e marcar cada categoria como
-  **"Enviar para a cozinha"** ou **"Não enviar para a cozinha"**: só os
-  itens de categorias que enviam entram no pedido da cozinha (ex.:
-  bebidas normalmente não vão) e contam como pendentes; os demais
-  aparecem na comanda como "não vai p/ cozinha". Categorias existentes
-  entram como "enviar" até o admin mudar. Categoria com produtos não pode ser
+  **"Não imprimir"** ou **"Imprimir em ..."** numa das impressoras do
+  **Cadastro de Impressoras** (v1.45): os itens saem agrupados por
+  destino (ex.: Porções na Cozinha, Bebidas no Bar) e contam como
+  pendentes até imprimir; os demais aparecem na comanda como
+  "não imprime". Categoria com produtos não pode ser
   excluída: primeiro mude a categoria desses produtos. As categorias que
   já estavam nos produtos entram no cadastro automaticamente na
   atualização. Na lista de produtos fica o botão **🚫 Acabou hoje**
@@ -510,23 +512,27 @@ toque em **Abrir o bar** para começar o dia.
   manutenção dos itens já cadastrados.
 - **Configurações** (admin): exclusiva para configurações do sistema —
   nome do
-  bar, número de mesas do salão e de delivery, taxa de serviço padrão e IP/porta da impressora
-  da cozinha (salvos no banco, sem precisar de variável de ambiente);
+  bar, número de mesas do salão e de delivery e taxa de serviço padrão
+  (salvos no banco); impressoras ficam em Cadastros;
   card **Atualização automática** (v19: versão instalada, última
   verificação/resultado, **Verificar agora** e chave liga/desliga) e
   card **Atualizar sistema** (manual por `.zip`, backups e histórico).
 
-## Impressora da cozinha
+## Impressoras
 
-Configure o IP na tela **Configurações** (impressora térmica de rede,
-ESC/POS, porta 9100). O pedido sai no modelo de bobina: nome do bar e
-"Cozinha" centralizados, no mesmo tamanho, **MESA** em negrito (mesas
-juntas mostram "MESAS 6 + 7"; no delivery, "*** DELIVERY ***",
-"*** PARA ENTREGA ***" e "DELIVERY D1" no mesmo tamanho) e itens em
-maiúsculas, grandes e espaçados, entre separadores. Sem IP, o pedido abre na tela de impressão do navegador de
-quem enviou, com o mesmo visual. Se o IP estiver configurado e a impressora não
-responder (desligada, sem papel, fora da rede), o pedido **continua
-pendente** e o garçom é avisado — nada se perde.
+Cadastre cada ponto em **Cadastros → Cadastro de Impressoras** (nome do
+local, IP e porta; térmica de rede ESC/POS, porta 9100) e escolha o
+destino de cada categoria em **Cadastro de Produtos → Categorias**.
+A impressora **principal** (⭐, a do caixa) imprime a conferência e o
+relatório do fechamento. O pedido sai no modelo de bobina: nome do bar
+e nome do destino (Cozinha, Bar, Churrascaria...) centralizados, no
+mesmo tamanho, **MESA** em negrito (mesas juntas mostram "MESAS 6 + 7";
+no delivery, "*** DELIVERY ***", "*** PARA ENTREGA ***" e "DELIVERY D1"
+no mesmo tamanho) e itens em maiúsculas, grandes e espaçados, entre
+separadores. Impressora sem IP imprime pela tela do navegador de quem
+enviou, com o mesmo visual. Se uma impressora com IP não responder
+(desligada, sem papel, fora da rede), só os itens dela **continuam
+pendentes** e o garçom é avisado — nada se perde.
 
 ## Proteções
 

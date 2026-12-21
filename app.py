@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "1.44"
+VERSAO = "1.45"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -143,15 +143,18 @@ def importar_cardapio_zero_grau(conn):
                     "UPDATE produtos SET categoria=?"
                     " WHERE categoria=? COLLATE NOCASE",
                     (categoria, cat["nome"]))
+            # v1.45: reimportar nao mexe no destino de impressao que
+            # o admin configurou (ex.: Bebidas -> impressora do Bar)
             conn.execute(
-                "UPDATE categorias SET nome=?, enviar_cozinha=?, ordem=?"
-                " WHERE id=?",
-                (categoria, enviar_cozinha, ordem_cat, cat["id"]))
+                "UPDATE categorias SET nome=?, ordem=? WHERE id=?",
+                (categoria, ordem_cat, cat["id"]))
             resumo["categorias_atualizadas"] += 1
         else:
             conn.execute(
-                "INSERT INTO categorias(nome,enviar_cozinha,ordem)"
-                " VALUES(?,?,?)", (categoria, enviar_cozinha, ordem_cat))
+                "INSERT INTO categorias(nome,enviar_cozinha,ordem,impressora_id)"
+                " VALUES(?,?,?, CASE WHEN ? THEN (SELECT id FROM impressoras"
+                " WHERE principal=1 ORDER BY id LIMIT 1) END)",
+                (categoria, enviar_cozinha, ordem_cat, enviar_cozinha))
             resumo["categorias_criadas"] += 1
         permite_meia = 1 if categoria == "Porções" else 0
         for ordem_item, (nome, preco) in enumerate(itens, start=1):
@@ -312,6 +315,13 @@ def init_db():
             nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
             enviar_cozinha INTEGER NOT NULL DEFAULT 1
         );
+        CREATE TABLE IF NOT EXISTS impressoras(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            ip TEXT NOT NULL DEFAULT '',
+            porta INTEGER NOT NULL DEFAULT 9100,
+            principal INTEGER NOT NULL DEFAULT 0
+        );
         CREATE TABLE IF NOT EXISTS comandas(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             mesa INTEGER NOT NULL,
@@ -441,6 +451,11 @@ def init_db():
                 # v23: "acabou hoje" (esgotado do dia; volta ao fechar o bar)
                 ("produtos", "esgotado_hoje", "INTEGER NOT NULL DEFAULT 0"),
                 ("categorias", "ordem", "INTEGER NOT NULL DEFAULT 999"),
+                # v1.45: destino de impressao da categoria (NULL = nao
+                # imprime) e foto do destino no item lancado
+                ("categorias", "impressora_id", "INTEGER"),
+                ("itens", "impressora_id", "INTEGER"),
+                ("itens", "impressora_nome", "TEXT"),
                 ("itens", "meia", "INTEGER NOT NULL DEFAULT 0"),
                 ("itens", "produto2_id", "INTEGER"),
                 ("itens", "nome2", "TEXT DEFAULT ''"),
@@ -501,6 +516,33 @@ def init_db():
         for chave, valor in CONFIG_PADRAO.items():
             conn.execute("INSERT OR IGNORE INTO config(chave,valor) VALUES(?,?)",
                          (chave, str(valor)))
+        # v1.45: cadastro de impressoras. A impressora unica das
+        # versoes anteriores (config impressora_ip) vira a impressora
+        # "Cozinha", principal (conferencia e relatorio do dia), e as
+        # categorias marcadas "enviar para a cozinha" passam a apontar
+        # para ela. Nada muda para quem nao mexer no cadastro.
+        if conn.execute("SELECT COUNT(*) c FROM impressoras").fetchone()["c"] == 0:
+            cfg_ini = config(conn)
+            try:
+                porta_ini = int(cfg_ini.get("impressora_porta") or 9100)
+            except ValueError:
+                porta_ini = 9100
+            conn.execute(
+                "INSERT INTO impressoras(nome,ip,porta,principal)"
+                " VALUES('Cozinha',?,?,1)",
+                ((cfg_ini.get("impressora_ip") or "").strip(), porta_ini))
+        if not conn.execute(
+                "SELECT 1 FROM impressoras WHERE principal=1").fetchone():
+            conn.execute(
+                "UPDATE impressoras SET principal=1 WHERE id="
+                "(SELECT MIN(id) FROM impressoras)")
+        conn.execute(
+            "UPDATE categorias SET impressora_id="
+            "(SELECT id FROM impressoras WHERE principal=1 ORDER BY id LIMIT 1)"
+            " WHERE enviar_cozinha=1 AND impressora_id IS NULL")
+        conn.execute(
+            "UPDATE categorias SET enviar_cozinha="
+            "CASE WHEN impressora_id IS NULL THEN 0 ELSE 1 END")
         if conn.execute("SELECT COUNT(*) c FROM produtos").fetchone()["c"] == 0:
             # instalacao nova/banco vazio: ja nasce com o cardapio
             # Zero Grau cadastrado (49 itens, 6 categorias). Em banco
@@ -511,6 +553,22 @@ def init_db():
                      " WHERE categoria IS NULL OR trim(categoria)=''")
         for r in conn.execute("SELECT DISTINCT trim(categoria) AS nome FROM produtos"):
             conn.execute("INSERT OR IGNORE INTO categorias(nome) VALUES(?)", (r["nome"],))
+        conn.execute(
+            "UPDATE categorias SET impressora_id="
+            "(SELECT id FROM impressoras WHERE principal=1 ORDER BY id LIMIT 1),"
+            " enviar_cozinha=1 WHERE enviar_cozinha=1 AND impressora_id IS NULL")
+        # itens lancados antes da v1.45 ganham o destino atual da
+        # categoria (nome vazio = nao imprime, como lancado agora)
+        for r in conn.execute(
+                "SELECT i.id, c.impressora_id, imp.nome AS imp_nome"
+                " FROM itens i"
+                " LEFT JOIN produtos p ON p.id=i.produto_id"
+                " LEFT JOIN categorias c ON c.nome=p.categoria COLLATE NOCASE"
+                " LEFT JOIN impressoras imp ON imp.id=c.impressora_id"
+                " WHERE i.impressora_nome IS NULL").fetchall():
+            conn.execute(
+                "UPDATE itens SET impressora_id=?, impressora_nome=? WHERE id=?",
+                (r["impressora_id"], r["imp_nome"] or "", r["id"]))
         if conn.execute("SELECT COUNT(*) c FROM usuarios").fetchone()["c"] == 0:
             conn.execute(
                 "INSERT INTO usuarios(nome,login,senha_hash,perfil,criado_em) VALUES(?,?,?,?,?)",
@@ -543,10 +601,46 @@ def categorias_list(conn):
     # v17: ordem do cardapio primeiro (Porcoes, Bebidas, Long Neck
     # 330ml, Cerveja 600ml, Cerveja Lata, Outros); demais no fim
     return [dict(r) for r in conn.execute(
-        "SELECT c.id, c.nome, c.enviar_cozinha, c.ordem,"
+        "SELECT c.id, c.nome, c.enviar_cozinha, c.ordem, c.impressora_id,"
+        " imp.nome AS impressora_nome,"
         " (SELECT COUNT(*) FROM produtos p WHERE p.categoria=c.nome COLLATE NOCASE)"
         " AS qtd_produtos FROM categorias c"
+        " LEFT JOIN impressoras imp ON imp.id=c.impressora_id"
         " ORDER BY c.ordem, c.nome COLLATE NOCASE")]
+
+
+def impressoras_list(conn):
+    return [dict(r) for r in conn.execute(
+        "SELECT imp.*, (SELECT COUNT(*) FROM categorias c"
+        " WHERE c.impressora_id=imp.id) AS qtd_categorias"
+        " FROM impressoras imp ORDER BY imp.principal DESC, imp.nome COLLATE NOCASE")]
+
+
+def impressora_principal(conn):
+    r = conn.execute(
+        "SELECT * FROM impressoras WHERE principal=1 ORDER BY id LIMIT 1"
+    ).fetchone()
+    return dict(r) if r else None
+
+
+def _destino_categoria(conn, categoria):
+    """Impressora da categoria (dict) ou None = nao imprime."""
+    r = conn.execute(
+        "SELECT imp.* FROM categorias c"
+        " JOIN impressoras imp ON imp.id=c.impressora_id"
+        " WHERE c.nome=? COLLATE NOCASE", (categoria or "",)).fetchone()
+    return dict(r) if r else None
+
+
+def _destino_item(conn, prod, prod2):
+    """Destino de impressao do item: o da primeira metade que imprime
+    (meia+meia sai como um item so, numa impressora so)."""
+    for p in (prod, prod2):
+        if p is not None:
+            destino = _destino_categoria(conn, p["categoria"])
+            if destino:
+                return destino
+    return None
 
 
 def _mover_na_ordem(conn, tabela, item_id, direcao, filtro_sql="", params=()):
@@ -1546,15 +1640,13 @@ def _hash_conferencia(c):
 
 
 def comanda_dict(conn, row, taxa=None):
-    # vai_cozinha segue a configuracao ATUAL da categoria do produto;
-    # item sem produto/categoria cadastrada vai para a cozinha (padrao antigo)
+    # vai_cozinha = o item tem destino de impressao (foto gravada no
+    # lancamento; mudar a categoria depois nao muda item ja lancado)
     itens = [dict(r) for r in conn.execute(
-        "SELECT i.*, CASE WHEN COALESCE(c.enviar_cozinha, 1)=1"
-        " OR (i.produto2_id IS NOT NULL AND COALESCE(c2.enviar_cozinha, 1)=1)"
-        " THEN 1 ELSE 0 END AS vai_cozinha"
-        " FROM itens i"
-        + _JOIN_ITENS_COZINHA
-        + " WHERE i.comanda_id=? ORDER BY i.id", (row["id"],))]
+        "SELECT i.*, CASE WHEN i.impressora_id IS NOT NULL"
+        " OR COALESCE(i.impressora_nome,'')<>'' THEN 1 ELSE 0 END"
+        " AS vai_cozinha FROM itens i"
+        " WHERE i.comanda_id=? ORDER BY i.id", (row["id"],))]
     pagamentos = [dict(r) for r in conn.execute(
         "SELECT * FROM pagamentos_parciais WHERE comanda_id=? ORDER BY id", (row["id"],))]
     subtotal = sum(i["preco"] * i["qtd"] for i in itens)
@@ -1878,15 +1970,22 @@ def texto_relatorio_estoque(cfg, rel):
     return "\n".join(linhas) + "\n"
 
 
-def _enviar_bytes(cfg, dados):
-    """Envia bytes ESC/POS para a impressora termica de rede.
-    Retorna True se imprimiu; False se nao ha impressora ou ela nao respondeu."""
-    ip = (cfg.get("impressora_ip") or "").strip()
+def _enviar_bytes(cfg, dados, impressora=None):
+    """Envia bytes ESC/POS para uma impressora termica de rede do
+    cadastro (v1.45); sem impressora informada, usa o IP legado das
+    configuracoes. Retorna True se imprimiu; False se nao ha IP ou
+    ela nao respondeu."""
+    if impressora is not None:
+        ip = (impressora.get("ip") or "").strip()
+        porta_bruta = impressora.get("porta") or 9100
+    else:
+        ip = (cfg.get("impressora_ip") or "").strip()
+        porta_bruta = cfg.get("impressora_porta") or 9100
     if not ip:
         return False
     try:
-        porta = int(cfg.get("impressora_porta") or 9100)
-    except ValueError:
+        porta = int(porta_bruta)
+    except (TypeError, ValueError):
         porta = 9100
     try:
         with socket.create_connection((ip, porta), timeout=5) as s:
@@ -1896,11 +1995,23 @@ def _enviar_bytes(cfg, dados):
         return False
 
 
-def imprimir_texto(cfg, texto):
+def imprimir_texto(cfg, texto, impressora=None):
     """Envia texto para a impressora termica de rede (ESC/POS, bobina).
-    Retorna True se imprimiu; False se nao ha impressora ou ela nao respondeu."""
+    Retorna True se imprimiu; False se nao ha IP ou ela nao respondeu."""
     dados = b"\x1b\x40" + texto.encode("cp850", errors="replace") + b"\x1d\x56\x00"
-    return _enviar_bytes(cfg, dados)
+    return _enviar_bytes(cfg, dados, impressora)
+
+
+def _imprimir_principal(conn, cfg, texto):
+    """Conferencia e relatorio do dia saem na impressora principal
+    (a do caixa). Retorna (impresso, tem_ip): tem_ip sem imprimir =
+    a principal nao respondeu."""
+    principal = impressora_principal(conn)
+    if principal:
+        return (imprimir_texto(cfg, texto, principal),
+                bool((principal.get("ip") or "").strip()))
+    return (imprimir_texto(cfg, texto),
+            bool((cfg.get("impressora_ip") or "").strip()))
 
 
 def _rotulo_mesa_cozinha(mesa, delivery=False):
@@ -1945,7 +2056,7 @@ def nome_item_cozinha(i):
     return "MEIA " + nome if i.get("meia") else nome
 
 
-def texto_cozinha(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente=None):
+def texto_pedido(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente=None, destino="Cozinha"):
     """Pedido da cozinha em texto de bobina (32 colunas), no modelo:
     nome do bar e 'Cozinha' centralizados, MESA em destaque, itens em
     maiusculas espacados, separadores '='. E o texto do fallback e a
@@ -1956,7 +2067,7 @@ def texto_cozinha(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente
     linhas = ["=" * L]
     for parte in textwrap.wrap(nome_bar, L):
         linhas.append(parte.center(L))
-    linhas.append("Cozinha".center(L))
+    linhas.append(str(destino).center(L))
     linhas.append("=" * L)
     if delivery:
         linhas.append("*** DELIVERY ***".center(L))
@@ -1986,8 +2097,8 @@ def texto_cozinha(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente
     return "\n".join(linhas) + "\n"
 
 
-def bytes_cozinha(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente=None):
-    """Mesmo layout de texto_cozinha, com comandos ESC/POS: centralizacao,
+def bytes_pedido(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente=None, destino="Cozinha"):
+    """Mesmo layout de texto_pedido, com comandos ESC/POS: centralizacao,
     nome do bar e 'Cozinha' em tamanho normal, informativo de delivery e
     MESA/DELIVERY Dn em tamanho normal negrito (mesmo tamanho), itens em
     altura dupla."""
@@ -2007,8 +2118,8 @@ def bytes_cozinha(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente
     linha("=" * L)
     for parte in textwrap.wrap(nome_bar, L):
         linha(parte)
-    # "Cozinha" em tamanho normal: mesmo tamanho do nome do bar
-    linha("Cozinha")
+    # destino (Cozinha/Bar/...) em tamanho normal: mesmo tamanho do nome do bar
+    linha(str(destino))
     linha("=" * L)
     if delivery:
         # DELIVERY, PARA ENTREGA e DELIVERY Dn todos em tamanho
@@ -2048,55 +2159,79 @@ def bytes_cozinha(cfg, mesa, garcom, itens, quando=None, delivery=False, cliente
     return bytes(dados)
 
 
-def imprimir_cozinha(cfg, mesa, garcom, itens, delivery=False, cliente=None):
-    return _enviar_bytes(cfg, bytes_cozinha(cfg, mesa, garcom, itens,
-                                            delivery=delivery, cliente=cliente))
+def imprimir_pedido(cfg, mesa, garcom, itens, impressora=None,
+                    delivery=False, cliente=None, destino="Cozinha"):
+    return _enviar_bytes(cfg, bytes_pedido(cfg, mesa, garcom, itens,
+                                           delivery=delivery, cliente=cliente,
+                                           destino=destino), impressora)
 
 
-def enviar_itens_cozinha(conn, cfg, row, itens):
-    """Imprime/envia os itens dados para a cozinha (modelo atual) e, em
-    caso de sucesso, marca todos como enviados. Sem impressora de rede
-    configurada, o sucesso e a tela de impressao do navegador (a tela
-    recebe os itens e imprime). Se a impressora configurada nao
-    responder, NADA e marcado: os itens continuam pendentes para
-    reenvio manual pelo botao de pendentes."""
+def enviar_itens_impressoras(conn, cfg, row, itens):
+    """Imprime os itens agrupados pela impressora de destino de cada
+    um (foto gravada no lancamento: Cozinha, Bar, Churrascaria...).
+    Cada grupo que imprime (rede) ou sai pela tela do navegador
+    (impressora sem IP) e marcado como enviado; grupo cuja impressora
+    nao responde continua pendente, sem segurar os outros destinos."""
     c = comanda_dict(conn, row, taxa_padrao(cfg))
     rotulo = rotulo_mesas(c)
     delivery = c["tipo"] == "delivery"
     cliente = {"nome": c.get("cliente_nome") or "",
                "telefone": c.get("cliente_telefone") or "",
                "entrega_obs": c.get("entrega_obs") or ""} if delivery else None
-    texto = texto_cozinha(cfg, rotulo, row["garcom"], itens,
-                          delivery=delivery, cliente=cliente)
-    try:
-        impresso = imprimir_cozinha(cfg, rotulo, row["garcom"], itens,
-                                    delivery=delivery, cliente=cliente)
-    except Exception:
-        impresso = False
-    if (cfg.get("impressora_ip") or "").strip() and not impresso:
-        return {
-            "ok": False, "impresso": False, "erro_impressora": True,
-            "itens": [], "mesa": row["mesa"],
-            "mensagem": "A impressora da cozinha nao respondeu. "
-                        "Confira se ela esta ligada e tente enviar de novo — "
-                        "o pedido continua pendente."}
-    ids = [i["id"] for i in itens]
-    conn.execute(
-        "UPDATE itens SET enviado_cozinha=1 WHERE id IN (%s)"
-        % ",".join("?" * len(ids)), ids)
+    grupos = {}
+    for i in itens:
+        chave = (i.get("impressora_id"), i.get("impressora_nome") or "Cozinha")
+        grupos.setdefault(chave, []).append(i)
+    enviados, falhas, grupos_resp = [], [], []
+    for (imp_id, imp_nome), grupo in grupos.items():
+        impressora = None
+        if imp_id:
+            r = conn.execute("SELECT * FROM impressoras WHERE id=?",
+                             (imp_id,)).fetchone()
+            impressora = dict(r) if r else None
+        destino = (impressora or {}).get("nome") or imp_nome
+        texto = texto_pedido(cfg, rotulo, row["garcom"], grupo,
+                             delivery=delivery, cliente=cliente, destino=destino)
+        tem_ip = bool(impressora and (impressora.get("ip") or "").strip())
+        try:
+            impresso = imprimir_pedido(cfg, rotulo, row["garcom"], grupo,
+                                       impressora=impressora, delivery=delivery,
+                                       cliente=cliente, destino=destino)
+        except Exception:
+            impresso = False
+        if tem_ip and not impresso:
+            falhas.append(destino)
+            continue
+        ids = [i["id"] for i in grupo]
+        conn.execute(
+            "UPDATE itens SET enviado_cozinha=1 WHERE id IN (%s)"
+            % ",".join("?" * len(ids)), ids)
+        itens_resp = [dict(i, nome_cozinha=nome_item_cozinha(i)) for i in grupo]
+        enviados += itens_resp
+        grupos_resp.append({
+            "nome": destino, "impresso": impresso, "texto": texto,
+            "itens": itens_resp, "delivery": delivery, "cliente": cliente,
+            "mesa": row["mesa"], "garcom": row["garcom"],
+            "nome_bar": _nome_bar(cfg),
+            "rotulo_mesa": _rotulo_mesa_cozinha(rotulo, delivery),
+            "data_hora": datetime.now().strftime("%d/%m %H:%M")})
     conn.commit()
+    mensagem = ""
+    if falhas:
+        mensagem = ("A impressora " + ", ".join(falhas) + " nao respondeu. "
+                    "Confira se ela esta ligada e toque em \"Enviar pendentes "
+                    "para impressao\" — o pedido continua pendente.")
     return {
-        "ok": True, "impresso": impresso, "delivery": delivery,
-        "cliente": cliente,
-        "mesa": row["mesa"], "garcom": row["garcom"],
-        # nome ja identificado pelo servidor (meia porcao incluida):
-        # a tela nao precisa remontar e nao perde a identificacao
-        "itens": [dict(i, nome_cozinha=nome_item_cozinha(i)) for i in itens],
-        "texto": texto,
+        "ok": not falhas, "impresso": bool(grupos_resp) and all(
+            g["impresso"] for g in grupos_resp),
+        "erro_impressora": bool(falhas), "falhas": falhas,
+        "mensagem": mensagem, "delivery": delivery, "cliente": cliente,
+        "mesa": row["mesa"], "garcom": row["garcom"], "itens": enviados,
+        "grupos": grupos_resp,
+        "texto": "\n".join(g["texto"] for g in grupos_resp),
         "nome_bar": _nome_bar(cfg),
         "rotulo_mesa": _rotulo_mesa_cozinha(rotulo, delivery),
         "data_hora": datetime.now().strftime("%d/%m %H:%M")}
-
 
 def _reais(v):
     return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
@@ -2401,6 +2536,7 @@ def texto_relatorio_dia(cfg, rel):
 ROTAS_ADMIN = (
     "/api/estoque", "/api/usuarios", "/api/caixa", "/api/relatorio",
     "/api/fornecedores", "/api/compras", "/api/config", "/api/categorias",
+    "/api/impressoras",
     "/api/bar", "/api/atualizacao",
 )
 
@@ -2586,7 +2722,9 @@ class Handler(BaseHTTPRequestHandler):
                     "delivery": grade("delivery", num_mesas_delivery(cfg)),
                     "taxa_padrao": taxa_padrao(cfg),
                     "bar": bar_estado(conn),
-                    "impressora": bool((cfg.get("impressora_ip") or "").strip())})
+                    "impressora": bool(conn.execute(
+                        "SELECT 1 FROM impressoras WHERE trim(ip)<>''"
+                    ).fetchone())})
             if path == "/api/produtos":
                 rows = [dict(r) for r in conn.execute(
                     "SELECT p.* FROM produtos p" + _ORDEM_PRODUTOS)]
@@ -2596,10 +2734,15 @@ class Handler(BaseHTTPRequestHandler):
                         for campo in ("custo", "estoque", "estoque_minimo",
                                       "controla_estoque"):
                             r.pop(campo, None)
-                return self.send_json({"produtos": rows,
-                                       "categorias": categorias_list(conn)})
+                return self.send_json({
+                    "produtos": rows, "categorias": categorias_list(conn),
+                    # IPs das impressoras so para o admin (garcom nao ve)
+                    "impressoras": (impressoras_list(conn)
+                                    if user["perfil"] == "admin" else [])})
             if path == "/api/categorias":
                 return self.send_json({"categorias": categorias_list(conn)})
+            if path == "/api/impressoras":
+                return self.send_json({"impressoras": impressoras_list(conn)})
             if path == "/api/estoque":
                 rows = [dict(r) for r in conn.execute(
                     "SELECT p.* FROM produtos p" + _JOIN_CATEGORIA
@@ -2903,6 +3046,131 @@ class Handler(BaseHTTPRequestHandler):
             cfg = config(conn)
             nome_user = user["nome"]
 
+            # ---- impressoras (admin) ----
+            def _dados_impressora():
+                nome = _txt(dados.get("nome"), 60)
+                ip = _txt(dados.get("ip"), 60)
+                if not nome:
+                    return None, "Informe o nome da impressora (ex.: Cozinha, Bar)."
+                if ip and not all(ch.isalnum() or ch in ".-" for ch in ip):
+                    return None, "IP da impressora invalido."
+                try:
+                    porta = int(dados.get("porta") or 9100)
+                except (TypeError, ValueError):
+                    return None, "Porta da impressora invalida."
+                if not 1 <= porta <= 65535:
+                    return None, "Porta da impressora invalida."
+                return (nome, ip, porta, 1 if dados.get("principal") else 0), None
+
+            if path == "/api/impressoras":
+                vals, erro_imp = _dados_impressora()
+                if erro_imp:
+                    return self.send_json({"erro": erro_imp}, 400)
+                if conn.execute("SELECT 1 FROM impressoras WHERE nome=?"
+                                " COLLATE NOCASE", (vals[0],)).fetchone():
+                    return self.send_json(
+                        {"erro": "Ja existe uma impressora com esse nome."}, 400)
+                if vals[3]:
+                    conn.execute("UPDATE impressoras SET principal=0")
+                cur = conn.execute(
+                    "INSERT INTO impressoras(nome,ip,porta,principal)"
+                    " VALUES(?,?,?,?)", vals)
+                if not conn.execute("SELECT 1 FROM impressoras"
+                                    " WHERE principal=1").fetchone():
+                    conn.execute("UPDATE impressoras SET principal=1 WHERE id=?",
+                                 (cur.lastrowid,))
+                conn.commit()
+                return self.send_json({"ok": True, "id": cur.lastrowid,
+                                       "impressoras": impressoras_list(conn)})
+            if path == "/api/impressoras/editar":
+                imp = conn.execute("SELECT * FROM impressoras WHERE id=?",
+                                   (dados.get("id"),)).fetchone()
+                if not imp:
+                    return self.send_json({"erro": "impressora nao encontrada"}, 404)
+                vals, erro_imp = _dados_impressora()
+                if erro_imp:
+                    return self.send_json({"erro": erro_imp}, 400)
+                existente = conn.execute(
+                    "SELECT id FROM impressoras WHERE nome=? COLLATE NOCASE",
+                    (vals[0],)).fetchone()
+                if existente and existente["id"] != imp["id"]:
+                    return self.send_json(
+                        {"erro": "Ja existe uma impressora com esse nome."}, 400)
+                if vals[3]:
+                    conn.execute("UPDATE impressoras SET principal=0")
+                conn.execute(
+                    "UPDATE impressoras SET nome=?, ip=?, porta=?, principal=?"
+                    " WHERE id=?", (*vals, imp["id"]))
+                if not conn.execute("SELECT 1 FROM impressoras"
+                                    " WHERE principal=1").fetchone():
+                    conn.execute("UPDATE impressoras SET principal=1 WHERE id=?",
+                                 (imp["id"],))
+                conn.commit()
+                return self.send_json({"ok": True,
+                                       "impressoras": impressoras_list(conn)})
+            if path == "/api/impressoras/principal":
+                imp = conn.execute("SELECT * FROM impressoras WHERE id=?",
+                                   (dados.get("id"),)).fetchone()
+                if not imp:
+                    return self.send_json({"erro": "impressora nao encontrada"}, 404)
+                conn.execute("UPDATE impressoras SET principal=0")
+                conn.execute("UPDATE impressoras SET principal=1 WHERE id=?",
+                             (imp["id"],))
+                conn.commit()
+                return self.send_json({"ok": True,
+                                       "impressoras": impressoras_list(conn)})
+            if path == "/api/impressoras/excluir":
+                imp = conn.execute("SELECT * FROM impressoras WHERE id=?",
+                                   (dados.get("id"),)).fetchone()
+                if not imp:
+                    return self.send_json({"erro": "impressora nao encontrada"}, 404)
+                # categorias dela passam a nao imprimir; itens pendentes
+                # vao para a principal restante (nada se perde)
+                conn.execute(
+                    "UPDATE categorias SET impressora_id=NULL, enviar_cozinha=0"
+                    " WHERE impressora_id=?", (imp["id"],))
+                conn.execute("DELETE FROM impressoras WHERE id=?", (imp["id"],))
+                if imp["principal"]:
+                    conn.execute(
+                        "UPDATE impressoras SET principal=1 WHERE id="
+                        "(SELECT MIN(id) FROM impressoras)")
+                principal = impressora_principal(conn)
+                if principal:
+                    conn.execute(
+                        "UPDATE itens SET impressora_id=?, impressora_nome=?"
+                        " WHERE impressora_id=? AND enviado_cozinha=0",
+                        (principal["id"], principal["nome"], imp["id"]))
+                else:
+                    conn.execute(
+                        "UPDATE itens SET impressora_id=NULL"
+                        " WHERE impressora_id=? AND enviado_cozinha=0",
+                        (imp["id"],))
+                conn.commit()
+                return self.send_json({"ok": True,
+                                       "impressoras": impressoras_list(conn)})
+            if path == "/api/impressoras/testar":
+                imp = conn.execute("SELECT * FROM impressoras WHERE id=?",
+                                   (dados.get("id"),)).fetchone()
+                if not imp:
+                    return self.send_json({"erro": "impressora nao encontrada"}, 404)
+                imp = dict(imp)
+                texto = ("=" * 32 + "\n" + _nome_bar(cfg).center(32) + "\n"
+                         + imp["nome"].center(32) + "\n" + "=" * 32 + "\n"
+                         + "TESTE DE IMPRESSAO".center(32) + "\n"
+                         + datetime.now().strftime("%d/%m %H:%M").center(32)
+                         + "\n" + "=" * 32 + "\n\n\n")
+                impresso = imprimir_texto(cfg, texto, imp)
+                tem_ip = bool((imp.get("ip") or "").strip())
+                return self.send_json({
+                    "ok": impresso or not tem_ip, "impresso": impresso,
+                    "texto": texto, "nome": imp["nome"],
+                    "mensagem": (f"Teste impresso em {imp['nome']}! 🖨️" if impresso
+                                 else f"A impressora {imp['nome']} nao respondeu. "
+                                      "Confira o IP, se ela esta ligada e na "
+                                      "mesma rede." if tem_ip else
+                                      f"{imp['nome']} esta sem IP: o teste "
+                                      "saiu pela tela de impressao do navegador.")})
+
             # ---- categorias (admin) ----
             if path == "/api/categorias":
                 nome = _txt(dados.get("nome"), 60)
@@ -2910,16 +3178,22 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"erro": "Informe o nome da categoria."}, 400)
                 if categoria_canonica(conn, nome):
                     return self.send_json({"erro": "Ja existe uma categoria com esse nome."}, 400)
-                enviar = 1 if dados.get("enviar_cozinha", True) else 0
+                imp_id = dados.get("impressora_id")
+                if imp_id in (None, "", 0, "0"):
+                    imp_id = None
+                elif not conn.execute("SELECT 1 FROM impressoras WHERE id=?",
+                                      (imp_id,)).fetchone():
+                    return self.send_json({"erro": "impressora nao encontrada"}, 400)
                 proxima = conn.execute(
                     "SELECT COALESCE(MAX(ordem),0)+1 n FROM categorias"
                 ).fetchone()["n"]
                 cur = conn.execute(
-                    "INSERT INTO categorias(nome,enviar_cozinha,ordem)"
-                    " VALUES(?,?,?)", (nome, enviar, proxima))
+                    "INSERT INTO categorias(nome,enviar_cozinha,ordem,impressora_id)"
+                    " VALUES(?,?,?,?)",
+                    (nome, 1 if imp_id else 0, proxima, imp_id))
                 conn.commit()
                 return self.send_json({"id": cur.lastrowid, "nome": nome,
-                                       "enviar_cozinha": enviar})
+                                       "impressora_id": imp_id})
             if path == "/api/categorias/editar":
                 cat = conn.execute("SELECT * FROM categorias WHERE id=?",
                                    (dados.get("id"),)).fetchone()
@@ -2931,28 +3205,50 @@ class Handler(BaseHTTPRequestHandler):
                 existente = categoria_canonica(conn, nome)
                 if existente and existente.lower() != cat["nome"].lower():
                     return self.send_json({"erro": "Ja existe uma categoria com esse nome."}, 400)
-                enviar = cat["enviar_cozinha"]
-                if "enviar_cozinha" in dados:
-                    enviar = 1 if dados.get("enviar_cozinha") else 0
-                conn.execute("UPDATE categorias SET nome=?, enviar_cozinha=? WHERE id=?",
-                             (nome, enviar, cat["id"]))
+                imp_id = cat["impressora_id"]
+                if "impressora_id" in dados:
+                    imp_id = dados.get("impressora_id")
+                    if imp_id in (None, "", 0, "0"):
+                        imp_id = None
+                    elif not conn.execute(
+                            "SELECT 1 FROM impressoras WHERE id=?",
+                            (imp_id,)).fetchone():
+                        return self.send_json(
+                            {"erro": "impressora nao encontrada"}, 400)
+                conn.execute(
+                    "UPDATE categorias SET nome=?, enviar_cozinha=?,"
+                    " impressora_id=? WHERE id=?",
+                    (nome, 1 if imp_id else 0, imp_id, cat["id"]))
                 conn.execute("UPDATE produtos SET categoria=?"
                              " WHERE categoria=? COLLATE NOCASE", (nome, cat["nome"]))
                 conn.commit()
                 return self.send_json({"ok": True, "nome": nome,
-                                       "enviar_cozinha": enviar})
-            if path == "/api/categorias/cozinha":
+                                       "impressora_id": imp_id})
+            if path == "/api/categorias/impressora":
                 cat = conn.execute("SELECT * FROM categorias WHERE id=?",
                                    (dados.get("id"),)).fetchone()
                 if not cat:
                     return self.send_json({"erro": "categoria nao encontrada"}, 404)
-                enviar = 1 if dados.get("enviar_cozinha") else 0
-                conn.execute("UPDATE categorias SET enviar_cozinha=? WHERE id=?",
-                             (enviar, cat["id"]))
+                imp_id = dados.get("impressora_id")
+                imp_nome = None
+                if imp_id in (None, "", 0, "0"):
+                    imp_id = None
+                else:
+                    imp = conn.execute(
+                        "SELECT nome FROM impressoras WHERE id=?",
+                        (imp_id,)).fetchone()
+                    if not imp:
+                        return self.send_json(
+                            {"erro": "impressora nao encontrada"}, 400)
+                    imp_nome = imp["nome"]
+                conn.execute(
+                    "UPDATE categorias SET impressora_id=?, enviar_cozinha=?"
+                    " WHERE id=?", (imp_id, 1 if imp_id else 0, cat["id"]))
                 conn.commit()
                 return self.send_json({"ok": True, "id": cat["id"],
                                        "nome": cat["nome"],
-                                       "enviar_cozinha": enviar})
+                                       "impressora_id": imp_id,
+                                       "impressora_nome": imp_nome})
             if path == "/api/categorias/ordenar":
                 # v1.37: ordem das categorias no lancar das mesas.
                 direcao = dados.get("direcao")
@@ -3418,9 +3714,8 @@ class Handler(BaseHTTPRequestHandler):
                     and _comparar_versoes(pendente_auto, VERSAO) > 0
                     and _auto_ligada(conn)
                     and os.path.isdir(_pasta_pendente()))
-                impresso = imprimir_texto(cfg, texto)
-                erro_impressora = bool(
-                    (cfg.get("impressora_ip") or "").strip() and not impresso)
+                impresso, tem_ip = _imprimir_principal(conn, cfg, texto)
+                erro_impressora = bool(tem_ip and not impresso)
                 if aplicar_pendente:
                     aplicar_pendente_ao_fechar_bar()
                 return self.send_json({
@@ -3565,32 +3860,35 @@ class Handler(BaseHTTPRequestHandler):
                         {"ok": True, "duplicado": True,
                          "comanda": comanda_dict(conn, row, taxa_padrao(cfg)),
                          "lancados": {"itens": 0, "valor": 0},
-                         "cozinha": {"ok": True, "impresso": False, "itens": []}})
+                         "impressao": {"ok": True, "impresso": False,
+                                       "itens": [], "grupos": []}})
                 novos_ids = []
                 for prod, preco, qtd, meia, obs, prod2 in validados:
+                    destino = _destino_item(conn, prod, prod2)
                     cur = conn.execute(
                         "INSERT INTO itens(comanda_id,produto_id,nome,preco,qtd,obs,meia,"
-                        "produto2_id,nome2,criado_em) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                        "produto2_id,nome2,criado_em,impressora_id,impressora_nome)"
+                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                         (cid, prod["id"], prod["nome"], preco, qtd, obs,
                          meia, prod2["id"] if prod2 else None,
-                         prod2["nome"] if prod2 else "", agora()))
+                         prod2["nome"] if prod2 else "", agora(),
+                         destino["id"] if destino else None,
+                         destino["nome"] if destino else ""))
                     novos_ids.append(cur.lastrowid)
                 conn.commit()  # lancado antes de imprimir: nada se perde
                 novos = [dict(r) for r in conn.execute(
-                    "SELECT i.*, CASE WHEN COALESCE(c.enviar_cozinha, 1)=1"
-                    " OR (i.produto2_id IS NOT NULL"
-                    "     AND COALESCE(c2.enviar_cozinha, 1)=1)"
-                    " THEN 1 ELSE 0 END AS vai_cozinha"
-                    " FROM itens i"
-                    + _JOIN_ITENS_COZINHA
-                    + " WHERE i.id IN (%s) ORDER BY i.id"
+                    "SELECT i.*, CASE WHEN i.impressora_id IS NOT NULL"
+                    " OR COALESCE(i.impressora_nome,'')<>'' THEN 1 ELSE 0 END"
+                    " AS vai_cozinha FROM itens i"
+                    " WHERE i.id IN (%s) ORDER BY i.id"
                     % ",".join("?" * len(novos_ids)), novos_ids)]
-                para_cozinha = [i for i in novos if i["vai_cozinha"]]
-                if para_cozinha:
-                    cozinha = enviar_itens_cozinha(conn, cfg, row, para_cozinha)
+                para_imprimir = [i for i in novos if i["vai_cozinha"]]
+                if para_imprimir:
+                    impressao = enviar_itens_impressoras(
+                        conn, cfg, row, para_imprimir)
                 else:
-                    cozinha = {"ok": True, "impresso": False, "itens": [],
-                               "sem_cozinha": True}
+                    impressao = {"ok": True, "impresso": False, "itens": [],
+                                 "grupos": [], "sem_impressao": True}
                 row = conn.execute("SELECT * FROM comandas WHERE id=?",
                                    (cid,)).fetchone()
                 return self.send_json({
@@ -3600,7 +3898,7 @@ class Handler(BaseHTTPRequestHandler):
                         "itens": sum(i["qtd"] for i in novos),
                         "valor": round(sum(i["preco"] * i["qtd"]
                                            for i in novos), 2)},
-                    "cozinha": cozinha})
+                    "impressao": impressao})
             if path == "/api/comandas/item/remover":
                 if not conn.execute("SELECT 1 FROM comandas WHERE id=? AND status='aberta'",
                                     (dados.get("comanda_id"),)).fetchone():
@@ -3633,15 +3931,13 @@ class Handler(BaseHTTPRequestHandler):
                 row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
                 if not row or row["status"] != "aberta":
                     return self.send_json({"erro": "Esta comanda já foi fechada ou cancelada."}, 400)
-                # so itens de categorias marcadas "enviar para a cozinha"
-                # (configuracao atual da categoria do produto)
+                # pendentes = itens com destino de impressao ainda nao
+                # enviados (foto do lancamento, por impressora)
                 pendentes = [dict(r) for r in conn.execute(
                     "SELECT i.* FROM itens i"
-                    + _JOIN_ITENS_COZINHA
-                    + " WHERE i.comanda_id=? AND i.enviado_cozinha=0"
-                    " AND (COALESCE(c.enviar_cozinha, 1)=1"
-                    "      OR (i.produto2_id IS NOT NULL"
-                    "          AND COALESCE(c2.enviar_cozinha, 1)=1))"
+                    " WHERE i.comanda_id=? AND i.enviado_cozinha=0"
+                    " AND (i.impressora_id IS NOT NULL"
+                    "      OR COALESCE(i.impressora_nome,'')<>'')"
                     " ORDER BY i.id", (cid,))]
                 if not pendentes:
                     tem_item = conn.execute(
@@ -3649,13 +3945,12 @@ class Handler(BaseHTTPRequestHandler):
                         (cid,)).fetchone()["c"]
                     return self.send_json({
                         "ok": True, "impresso": False, "itens": [],
-                        "mensagem": ("Não há itens para a cozinha nesta comanda."
+                        "grupos": [],
+                        "mensagem": ("Não há itens para impressão nesta comanda."
                                      if tem_item else
                                      "nenhum item novo para enviar")})
-                # botao manual de pendentes (reenvio/correcoes): mesmo
-                # envio usado pelo lancamento automatico da v11
                 return self.send_json(
-                    enviar_itens_cozinha(conn, cfg, row, pendentes))
+                    enviar_itens_impressoras(conn, cfg, row, pendentes))
             if path == "/api/comandas/conferencia":
                 cid = dados.get("comanda_id")
                 row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
@@ -3667,14 +3962,15 @@ class Handler(BaseHTTPRequestHandler):
                         {"erro": "Nada lancado na mesa ainda: lance um item "
                                  "antes de imprimir a conferencia."}, 400)
                 texto = texto_conferencia(cfg, c)
-                impresso = imprimir_texto(cfg, texto)
-                if (cfg.get("impressora_ip") or "").strip() and not impresso:
+                impresso, tem_ip = _imprimir_principal(conn, cfg, texto)
+                if tem_ip and not impresso:
                     return self.send_json({
                         "ok": False, "impresso": False, "erro_impressora": True,
                         "texto": texto, "mesa": row["mesa"],
-                        "mensagem": "A impressora nao respondeu. Confira se ela "
-                                    "esta ligada e tente de novo — a comanda "
-                                    "continua aberta, sem alteracao."})
+                        "mensagem": "A impressora principal nao respondeu. "
+                                    "Confira se ela esta ligada e tente de "
+                                    "novo — a comanda continua aberta, sem "
+                                    "alteracao."})
                 # registra a conferencia realizada (termica impressa ou
                 # tela de impressao do navegador aberta). Se a termica
                 # configurada falhou, cai no retorno acima e NAO registra.
@@ -4151,9 +4447,12 @@ def main():
         raise SystemExit(f"Nao consegui abrir a porta {PORT} (outro sistema rodando?).")
     print(f"Sistema do bar v{VERSAO} rodando em http://localhost:{PORT}")
     print(f"Nos celulares (mesma rede Wi-Fi): http://IP-DESTE-COMPUTADOR:{PORT}")
+    with db() as conn:
+        imps = impressoras_list(conn)
     print(f"Mesas: {num_mesas(cfg)} + {num_mesas_delivery(cfg)} delivery | "
-          f"Taxa de servico padrao: {taxa_padrao(cfg)}% | "
-          f"Impressora cozinha: {(cfg.get('impressora_ip') or '').strip() or 'nao configurada (imprime pelo navegador)'}")
+          f"Taxa de servico padrao: {taxa_padrao(cfg)}% | Impressoras: "
+          + (", ".join(f"{i['nome']} ({i['ip'] or 'navegador'})" for i in imps)
+             or "nenhuma"))
     # v19: verificacao automatica ao iniciar + a cada 6 horas
     threading.Thread(target=_thread_auto_atualizacao, daemon=True).start()
     try:

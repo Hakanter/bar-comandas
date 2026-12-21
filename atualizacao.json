@@ -1,10 +1,10 @@
 {
-  "versao": "1.44",
-  "notas": "v1.44: conferencia e fechamento desativados sem itens. Com nada lancado, os dois botoes ficam cinza; liberam ao lancar um item.",
+  "versao": "1.45",
+  "notas": "v1.45: impressoras por categoria. Cadastro de Impressoras em Cadastros e destino de impressao em cada categoria (Cozinha, Bar, Churrascaria ou nao imprimir).",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "9bdd3e9fb3e6a30642d3ca0f2ef1fe6cabc4bcec052bf2d28867cde4518180a7"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "fb1417cabe5114b756b6dba3e61c93b2810c8c5432a3685c304c703d424dfeb7"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "ea11d484088cf0f70dc11374a75e48995944fc8a38c6afbcf7eb0272db6f21d3"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "ead9bbc6043f223c12cb370d4bc255da0ca1c2e1f1ef3c6a3e97d9d318988f8b"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "c78195d4046a5fbbe18d970670af56883644a443573e1b680b34697ecb8fa9a6"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "b2c5a1f0739a91920acc4f5f1c51002e450c7b688bc01311718b468a7011928f"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

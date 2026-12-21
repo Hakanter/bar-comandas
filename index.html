@@ -296,7 +296,7 @@
 <script>
 /* v1.39: iPhone ignora user-scalable=no; bloqueia o gesto de pinca */
 document.addEventListener('gesturestart', e => e.preventDefault());
-let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], mesasEstado = [],
+let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = null, produtos = [], categorias = [], impressoras = [], mesasEstado = [],
     editandoProduto = null, alertasEstoque = 0, modoMesas = null,
     barEstado = { aberto: false, sessao: null }, versao = '1.36',
     atualizacaoAviso = null,
@@ -377,22 +377,26 @@ function precoCombinacao(c) {
 function combosComProduto(id) {
   return combinacoesSelecao.filter(c => c.a === id || c.b === id).length;
 }
-function produtoVaiCozinha(p) {
+function destinoProduto(p) {
   const cat = categorias.find(c =>
     String(c.nome).toLowerCase() === String(p.categoria || '').toLowerCase());
-  return !cat || !!cat.enviar_cozinha;
+  return cat ? (cat.impressora_nome || null) : 'Cozinha';
 }
 function totalSelecao() {
-  let itens = 0, valor = 0, cozinha = 0;
+  let itens = 0, valor = 0;
+  const destinos = {};
   for (const p of produtos) { const q = qtdInteira(p.id);
     itens += q; valor += q * p.preco;
-    if (q && produtoVaiCozinha(p)) cozinha += q; }
+    const dest = q && destinoProduto(p);
+    if (dest) destinos[dest] = (destinos[dest] || 0) + q; }
   for (const c of combinacoesSelecao) {
     itens += 1; valor += precoCombinacao(c);
     const a = produtoPorId(c.a), b = produtoPorId(c.b);
-    if ((a && produtoVaiCozinha(a)) || (b && produtoVaiCozinha(b))) cozinha += 1;
+    const dest = (a && destinoProduto(a)) || (b && destinoProduto(b));
+    if (dest) destinos[dest] = (destinos[dest] || 0) + 1;
   }
-  return { itens, valor, cozinha };
+  const imprimir = Object.values(destinos).reduce((s, q) => s + q, 0);
+  return { itens, valor, imprimir, destinos };
 }
 function limparSelecao() {
   selecaoLancamento = {}; combinacoesSelecao = []; pilhaSelecao = [];
@@ -577,40 +581,43 @@ async function confirmarLancamento() {
     comanda = d.comanda;
     limparSelecao(); montandoMeia = null;
     renderComanda(); window.scrollTo({ top: 0, behavior: 'smooth' });
-    const coz = d.cozinha || {};
+    const imp = d.impressao || {};
     const lancados = d.lancados || total;
-    if (coz.erro_impressora) {
-      aviso(`${lancados.itens} item(ns) lançado(s) na comanda, mas a impressora da cozinha não respondeu. ` +
-        'O pedido ficou pendente: confira a impressora e toque em "Enviar pendentes para a cozinha".', true);
-    } else if (coz.itens && coz.itens.length) {
-      const qtdCozinha = coz.itens.reduce((soma, i) => soma + i.qtd, 0);
+    if (imp.grupos && imp.grupos.some(g => !g.impresso))
+      imprimirPedidosNoNavegador(imp);
+    if (imp.erro_impressora) {
+      aviso(`${lancados.itens} item(ns) lançado(s), mas ${imp.mensagem}`, true);
+    } else if (imp.itens && imp.itens.length) {
+      const destinos = [...new Set((imp.grupos || []).map(g => g.nome))];
       aviso(`${lancados.itens} item(ns) lançado(s): ${fmt(lancados.valor)}. ` +
-        `${qtdCozinha} enviado(s) para a cozinha! 🍳`);
-      if (!coz.impresso) imprimirCozinhaNoNavegador(coz);
+        `Pedido enviado para ${destinos.join(', ')}! 🖨️`);
     } else {
       aviso(`${lancados.itens} item(ns) lançado(s) na comanda: ${fmt(lancados.valor)}.`);
     }
   } finally { confirmandoLancamento = false; }
 }
-function imprimirCozinhaNoNavegador(d) {
-  // fallback sem impressora: mesmo visual da bobina (centralizado,
-  // mesa em negrito e itens grandes, separadores)
+function imprimirPedidosNoNavegador(d) {
+  // fallback sem IP: um pedido por impressora de destino, mesmo
+  // visual da bobina (centralizado, mesa em negrito, itens grandes)
   const sep = '<div class="imp-sep">' + '='.repeat(32) + '</div>';
-  $('impressao').innerHTML = '<div class="imp-cozinha">' + sep +
-    `<div class="imp-bar">${esc(d.nome_bar || 'Meu Bar')}</div>` +
-    '<div class="imp-titulo">Cozinha</div>' + sep +
-    (d.delivery ? '<div class="imp-delivery">*** DELIVERY ***</div>' +
+  const grupos = (d.grupos && d.grupos.length ? d.grupos : [d])
+    .filter(g => !g.impresso);
+  $('impressao').innerHTML = grupos.map(g =>
+    '<div class="imp-cozinha">' + sep +
+    `<div class="imp-bar">${esc(g.nome_bar || d.nome_bar || 'Meu Bar')}</div>` +
+    `<div class="imp-titulo">${esc(g.nome || 'Cozinha')}</div>` + sep +
+    (g.delivery ? '<div class="imp-delivery">*** DELIVERY ***</div>' +
       '<div class="imp-entrega">*** PARA ENTREGA ***</div>' : '') +
-    `<div class="imp-mesa"${(d.rotulo_mesa || '').length > 20 ? ' style="font-size:15px"' : ''}>${esc(d.rotulo_mesa || ('MESA ' + d.mesa))}</div>` +
-    (d.garcom ? `<div class="imp-garcom">Garçom: ${esc(d.garcom)}</div>` : '') +
-    (d.cliente && d.cliente.nome ? `<div class="imp-cliente">Cliente: ${esc(d.cliente.nome)}</div>` : '') +
-    (d.cliente && d.cliente.telefone ? `<div class="imp-cliente">Telefone: ${esc(d.cliente.telefone)}</div>` : '') +
-    (d.cliente && d.cliente.entrega_obs ? `<div class="imp-cliente">Entrega: ${esc(d.cliente.entrega_obs)}</div>` : '') + sep +
-    d.itens.map(i => `<div class="imp-item">${i.qtd}x ${esc(i.nome_cozinha || nomeItemCozinha(i))}</div>` +
+    `<div class="imp-mesa"${(g.rotulo_mesa || '').length > 20 ? ' style="font-size:15px"' : ''}>${esc(g.rotulo_mesa || ('MESA ' + g.mesa))}</div>` +
+    (g.garcom ? `<div class="imp-garcom">Garçom: ${esc(g.garcom)}</div>` : '') +
+    (g.cliente && g.cliente.nome ? `<div class="imp-cliente">Cliente: ${esc(g.cliente.nome)}</div>` : '') +
+    (g.cliente && g.cliente.telefone ? `<div class="imp-cliente">Telefone: ${esc(g.cliente.telefone)}</div>` : '') +
+    (g.cliente && g.cliente.entrega_obs ? `<div class="imp-cliente">Entrega: ${esc(g.cliente.entrega_obs)}</div>` : '') + sep +
+    (g.itens || []).map(i => `<div class="imp-item">${i.qtd}x ${esc(i.nome_cozinha || nomeItemCozinha(i))}</div>` +
       (i.obs ? `<div class="imp-obs">OBS: ${esc(i.obs)}</div>` : '')).join('') +
     sep +
-    `<div class="imp-rodape">${esc(d.data_hora || '')}</div>` +
-    '</div>';
+    `<div class="imp-rodape">${esc(g.data_hora || '')}</div>` +
+    '</div>').join('<div style="page-break-after:always"></div>');
   window.print();
   setTimeout(() => { $('impressao').innerHTML = ''; }, 1000);
 }
@@ -892,7 +899,7 @@ function botaoMesa(m) {
     (grupo.length > 1 ? `<small><span class="grupo">🔗 ${grupo.join(' + ')}</span></small>` : '') +
     (m.tipo === 'delivery' && m.comanda.cliente_nome ? `<small>${esc(m.comanda.cliente_nome)}</small>` : '') +
     `<small>${m.comanda.total_pago ? 'saldo ' + fmt(m.comanda.saldo) : fmt(m.comanda.total_calculado)}</small><small>${esc(m.comanda.garcom)}</small>` +
-    (m.comanda.pendentes_cozinha ? `<small><span class="pendente">${m.comanda.pendentes_cozinha} p/ cozinha</span></small>` : '') +
+    (m.comanda.pendentes_cozinha ? `<small><span class="pendente">${m.comanda.pendentes_cozinha} p/ imprimir</span></small>` : '') +
     htmlTempoMesa(m.comanda) + '</button>';
 }
 function renderMesas() {
@@ -1024,7 +1031,7 @@ function renderComanda() {
         <button class="btn sec" style="margin:0" onclick="salvarCliente()">Salvar dados da entrega</button>
       </div>` : ''}
       ${c.itens.length ? c.itens.map(i => `
-        <div class="linha"><div class="nome">${i.qtd}x ${esc(nomeItem(i))} ${i.enviado_cozinha ? '✓' : (i.vai_cozinha ? '🕐' : '<span class="obs">· não vai p/ cozinha</span>')}${i.restante_cent === 0 && i.valor_total_cent > 0 ? ' <span class="obs">· ✓ pago</span>' : (i.pago_cent > 0 ? ` <span class="obs">· pago ${fmt(i.pago_valor)} de ${fmt(i.valor_total)}</span>` : '')}
+        <div class="linha"><div class="nome">${i.qtd}x ${esc(nomeItem(i))} ${i.vai_cozinha ? (i.enviado_cozinha ? '✓ ' + esc(i.impressora_nome || '') : '🕐 ' + esc(i.impressora_nome || '')) : '<span class="obs">· não imprime</span>'}${i.restante_cent === 0 && i.valor_total_cent > 0 ? ' <span class="obs">· ✓ pago</span>' : (i.pago_cent > 0 ? ` <span class="obs">· pago ${fmt(i.pago_valor)} de ${fmt(i.valor_total)}</span>` : '')}
           ${i.obs ? `<div class="obs">${esc(i.obs)}</div>` : ''}</div>
           <div>${fmt(i.preco * i.qtd)}</div>
           <button class="btn pequeno vermelho" onclick="removerItem(${i.id}, ${i.enviado_cozinha})">✕</button></div>`).join('')
@@ -1032,15 +1039,15 @@ function renderComanda() {
       <div class="resumo">Subtotal: ${fmt(c.subtotal)}<br>Taxa de serviço (${c.taxa_percent}%): ${fmt(c.taxa_valor)}
       ${c.desconto ? `<br>Desconto: −${fmt(c.desconto)}` : ''}</div>
       <div class="total">Total: ${fmt(c.total_calculado)}</div>
-      <button class="btn verde" id="btn-pendentes-cozinha" onclick="enviarCozinha()"${c.pendentes_cozinha ? '' : ' disabled title="Nenhum item pendente para a cozinha"'}>🖨️ Enviar pendentes para a cozinha${c.pendentes_cozinha ? ` (${c.pendentes_cozinha})` : ''}</button>
+      <button class="btn verde" id="btn-pendentes-cozinha" onclick="enviarCozinha()"${c.pendentes_cozinha ? '' : ' disabled title="Nenhum item pendente para impressão"'}>🖨️ Enviar pendentes para impressão${c.pendentes_cozinha ? ` (${c.pendentes_cozinha})` : ''}</button>
     </div>
     <div class="card"><h2>Lançar item</h2>
       ${seccoesLancamento()}
       ${(() => { const t = totalSelecao(); return t.itens ? `
       <div class="barra-selecao">
-        <div class="resumo-sel">Selecionado (ainda não lançado): ${t.itens} item(ns) · ${fmt(t.valor)}${t.cozinha ? ` · ${t.cozinha} p/ cozinha` : ''}</div>
+        <div class="resumo-sel">Selecionado (ainda não lançado): ${t.itens} item(ns) · ${fmt(t.valor)}${t.imprimir ? ' · ' + Object.entries(t.destinos).map(([n, q]) => `${q} p/ ${esc(n)}`).join(' · ') : ''}</div>
         <div class="acoes-sel">
-          <button class="btn verde" onclick="confirmarLancamento()">${t.cozinha ? '🍳 Confirmar e enviar para a cozinha' : '✓ Confirmar lançamento'}</button>
+          <button class="btn verde" onclick="confirmarLancamento()">${t.imprimir ? '🖨️ Confirmar e imprimir pedidos' : '✓ Confirmar lançamento'}</button>
           <button class="btn sec" onclick="limparSelecao(); renderComandaMantendoRolagem()">Limpar seleção</button>
         </div>
       </div>` : ''; })()}
@@ -1088,7 +1095,7 @@ function tocarProduto(id, modo) {
   } else selecionarItem(id);
 }
 async function removerItem(itemId, enviado) {
-  if (!confirm(enviado ? 'Este item já foi enviado à cozinha. Remover mesmo assim?' : 'Remover este item?')) return;
+  if (!confirm(enviado ? 'Este item já foi impresso no destino dele. Remover mesmo assim?' : 'Remover este item?')) return;
   const d = await api('/api/comandas/item/remover', { comanda_id: comanda.id, item_id: itemId });
   if (d.comanda) { comanda = d.comanda; renderComanda(); }
 }
@@ -1103,10 +1110,11 @@ async function enviarCozinha() {
   // tela antiga/desatualizada
   if (!comanda || !comanda.pendentes_cozinha) return;
   const d = await api('/api/comandas/enviar-cozinha', { comanda_id: comanda.id });
-  if (d.erro_impressora) { aviso(d.mensagem, true); return; }
-  if (!d.itens || !d.itens.length) { if (!d.erro) aviso(d.mensagem || 'Nenhum item novo para enviar.'); return; }
-  if (d.impresso) aviso('Pedido impresso na cozinha! 🖨️');
-  else imprimirCozinhaNoNavegador(d);
+  if (d.grupos && d.grupos.some(g => !g.impresso)) imprimirPedidosNoNavegador(d);
+  if (d.erro_impressora) aviso(d.mensagem, true);
+  else if (!d.itens || !d.itens.length) { if (!d.erro) aviso(d.mensagem || 'Nenhum item novo para enviar.'); }
+  else aviso('Pedido enviado para ' +
+    [...new Set((d.grupos || []).map(g => g.nome))].join(', ') + '! 🖨️');
   const m = await api('/api/mesas'); registrarHorarioServidor(m);
   mesasEstado = (m.mesas || []).concat(m.delivery || []);
   comanda = mesasEstado.find(x => x.ocupada && x.comanda.id === comanda.id).comanda;
@@ -1496,7 +1504,7 @@ async function fecharConta() {
   const rotulo = c.tipo === 'delivery' ? 'Delivery ' + c.rotulo : 'Mesa ' + c.mesa;
   let pergunta = `Fechar a ${rotulo}? Saldo a cobrar: ${fmt(c.saldo)}`;
   if (c.pendentes_cozinha)
-    pergunta += `\n\nHá ${c.pendentes_cozinha} item(ns) não enviado(s) à cozinha.`;
+    pergunta += `\n\nHá ${c.pendentes_cozinha} item(ns) pendente(s) de impressão.`;
   if (!confirm(pergunta)) return;
   fechandoConta = true;
   try {
@@ -1522,13 +1530,14 @@ async function cancelarComanda() {
   const d = await api('/api/comandas/cancelar', { comanda_id: comanda.id });
   if (d.ok) { divisaoConta = null; mostrar('mesas'); }
 }
-/* ---------- Cadastros (Produtos, Compras, Fornecedores, Usuários) ---------- */
+/* ---------- Cadastros (Produtos, Compras, Fornecedores, Usuários, Impressoras) ---------- */
 let cadastroAtual = 'produtos';
 const CADASTROS = [
   ['produtos', 'Cadastro de Produtos', telaProdutos],
   ['compras', 'Cadastro de Compras', telaCompras],
   ['fornecedores', 'Cadastro de Fornecedores', telaFornecedores],
   ['usuarios', 'Cadastro de Usuários', telaUsuarios],
+  ['impressoras', 'Cadastro de Impressoras', telaImpressoras],
 ];
 function telaCadastros() {
   $('conteudo').innerHTML = `
@@ -1551,6 +1560,7 @@ function renderCadastro(html) {
 async function telaProdutos() {
   const d = await api('/api/produtos');
   produtos = d.produtos || []; categorias = d.categorias || [];
+  impressoras = d.impressoras || impressoras;
   const editando = produtos.find(p => p.id === editandoProduto) || null;
   if (editandoProduto && !editando) editandoProduto = null;
   const semCategoria = !categorias.length;
@@ -1701,6 +1711,7 @@ async function recarregarProdutosLista() {
   const d = await api('/api/produtos');
   if (!d.produtos) return;
   produtos = d.produtos; categorias = d.categorias || [];
+  impressoras = d.impressoras || impressoras;
   renderProdutosLista();  // so a lista: mantem a rolagem da tela
 }
 async function moverProdutoOrdem(id, direcao) {
@@ -1756,22 +1767,26 @@ async function alternarAtivoProduto(id) {
     telaProdutos();  // recarrega lista e detalhe com o estado novo
   }
 }
+function opcoesImpressora(selecionada) {
+  return `<option value="" ${!selecionada ? 'selected' : ''}>🚫 Não imprimir</option>` +
+    impressoras.map(i => `<option value="${i.id}" ${selecionada === i.id ? 'selected' : ''}>🖨️ Imprimir em ${esc(i.nome)}${i.principal ? ' (principal)' : ''}</option>`).join('');
+}
 function htmlCategorias() {
+  const principal = impressoras.find(i => i.principal);
   return `<div class="card"><h2>Categorias de produtos</h2>
       <div class="form">
-        <div class="dupla"><input id="cat-nome" placeholder="Nova categoria (ex.: Bebidas)">
-          <select id="cat-cozinha">
-            <option value="1" selected>Enviar para a cozinha</option>
-            <option value="0">Não enviar para a cozinha</option>
-          </select></div>
+        <div class="dupla"><input id="cat-nome" placeholder="Nova categoria (ex.: Espetinhos)">
+          <select id="cat-impressora">${opcoesImpressora(principal ? principal.id : null)}</select></div>
         <button class="btn" style="margin:0" onclick="salvarCategoria()">Cadastrar categoria</button>
-        <p class="obs">Só os itens de categorias marcadas "Enviar para a cozinha" entram no pedido da cozinha. Ex.: bebidas normalmente não precisam ir.</p>
+        <p class="obs">Cada categoria diz se os itens dela imprimem e onde:
+          ex.: Porções na Cozinha, Bebidas no Bar, Espetinhos na Churrascaria.
+          As impressoras ficam em <b>Cadastros → Cadastro de Impressoras</b>.</p>
       </div>
       ${categorias.length ? categorias.map(c => `<div class="linha" style="flex-wrap:wrap">
         <div class="nome" style="flex:1 1 100%">${esc(c.nome)}
           <div class="obs">${c.qtd_produtos} produto(s)${c.qtd_produtos ? ' · em uso, não pode excluir' : ''} ·
-            ${c.enviar_cozinha ? '🍳 envia para a cozinha' : '🚫 não envia para a cozinha'}</div></div>
-        <button class="btn pequeno sec" onclick="alternarCozinhaCategoria(${c.id}, ${c.enviar_cozinha ? 0 : 1})">${c.enviar_cozinha ? 'Não enviar p/ cozinha' : 'Enviar p/ cozinha'}</button>
+            ${c.impressora_nome ? '🖨️ imprime em ' + esc(c.impressora_nome) : '🚫 não imprime'}</div></div>
+        <select style="flex:1 1 180px" onchange="definirImpressoraCategoria(${c.id}, this.value)">${opcoesImpressora(c.impressora_id)}</select>
         <button class="btn pequeno sec" onclick="renomearCategoria(${c.id})">Renomear</button>
         <button class="btn pequeno vermelho" onclick="excluirCategoria(${c.id})">✕</button></div>`).join('')
         : '<p>Nenhuma categoria cadastrada. Cadastre uma categoria acima para ela aparecer na lista suspensa do cadastro de produtos.</p>'}
@@ -1804,15 +1819,18 @@ async function importarCardapioZeroGrau() {
 async function salvarCategoria() {
   const nome = $('cat-nome').value.trim();
   if (!nome) { alert('Informe o nome da categoria.'); return; }
-  const enviar = $('cat-cozinha') ? $('cat-cozinha').value === '1' : true;
-  const d = await api('/api/categorias', { nome, enviar_cozinha: enviar });
+  const imp = $('cat-impressora') ? $('cat-impressora').value : '';
+  const d = await api('/api/categorias',
+    { nome, impressora_id: imp ? Number(imp) : null });
   if (d.id) { aviso('Categoria cadastrada!'); telaProdutos(); }
 }
-async function alternarCozinhaCategoria(id, enviar) {
-  const d = await api('/api/categorias/cozinha', { id, enviar_cozinha: !!enviar });
+async function definirImpressoraCategoria(id, impId) {
+  const d = await api('/api/categorias/impressora',
+    { id, impressora_id: impId ? Number(impId) : null });
   if (d.ok) {
-    aviso(enviar ? `"${d.nome}" agora envia para a cozinha.`
-                 : `"${d.nome}" não envia mais para a cozinha.`);
+    aviso(d.impressora_nome
+      ? `"${d.nome}" agora imprime em ${d.impressora_nome}.`
+      : `"${d.nome}" não imprime mais.`);
     telaProdutos();
   }
 }
@@ -2395,6 +2413,83 @@ async function editarUsuario(id) {
 }
 /* ---------- Configurações ---------- */
 let pacoteAtualizacao = null; // { arquivo, versao_pacote, pode_atualizar }
+/* ---------- Cadastro de Impressoras ---------- */
+let editandoImpressora = null;
+async function telaImpressoras() {
+  const d = await api('/api/impressoras');
+  impressoras = d.impressoras || [];
+  const editando = impressoras.find(i => i.id === editandoImpressora) || null;
+  if (editandoImpressora && !editando) editandoImpressora = null;
+  renderCadastro(`
+    <div class="card"><h2>🖨️ ${editando ? 'Editar impressora' : 'Cadastrar impressora'}</h2>
+      <div class="form">
+        <p class="obs">Um cadastro para cada ponto de impressão do bar —
+          ex.: <b>Cozinha</b>, <b>Bar</b>, <b>Churrascaria</b>. Depois, em
+          <b>Cadastro de Produtos → Categorias</b>, escolha em qual impressora
+          cada categoria imprime (ou não imprime). A impressora
+          <b>principal</b> é a do caixa: nela saem a conferência e o
+          relatório do fechamento. IP vazio = imprimir pela tela do navegador.</p>
+        <div class="dupla">
+          <div><label>Nome (local)</label><input id="imp-nome" placeholder="Ex.: Churrascaria"
+            value="${editando ? esc(editando.nome) : ''}"></div>
+          <div><label>IP na rede (vazio = navegador)</label><input id="imp-ip"
+            placeholder="Ex.: 192.168.0.51" value="${editando ? esc(editando.ip) : ''}"></div>
+        </div>
+        <div class="dupla">
+          <div><label>Porta</label><input id="imp-porta" inputmode="numeric"
+            value="${editando ? editando.porta : 9100}"></div>
+          <div><label>Principal (caixa)?</label><select id="imp-principal">
+            <option value="0" ${!editando || !editando.principal ? 'selected' : ''}>Não</option>
+            <option value="1" ${editando && editando.principal ? 'selected' : ''}>Sim — conferência e relatório</option>
+          </select></div>
+        </div>
+        <button class="btn" style="margin:0" onclick="salvarImpressora()">
+          ${editando ? 'Salvar edição' : 'Cadastrar impressora'}</button>
+        ${editando ? '<button class="btn sec" style="margin:0" onclick="editandoImpressora = null; telaImpressoras()">Cancelar edição</button>' : ''}
+      </div></div>
+    <div class="card"><h2>Impressoras do bar</h2>
+      ${impressoras.length ? impressoras.map(i => `<div class="linha" style="flex-wrap:wrap">
+        <div class="nome" style="flex:1 1 100%">🖨️ ${esc(i.nome)}${i.principal ? ' ⭐ principal (caixa)' : ''}
+          <div class="obs">${i.ip ? esc(i.ip) + ':' + i.porta : 'sem IP — imprime pelo navegador'} ·
+            ${i.qtd_categorias} categoria(s) imprimindo nela</div></div>
+        <button class="btn pequeno sec" onclick="testarImpressora(${i.id})">Testar</button>
+        ${i.principal ? '' : `<button class="btn pequeno sec" onclick="tornarPrincipal(${i.id})">Tornar principal</button>`}
+        <button class="btn pequeno sec" onclick="editandoImpressora = ${i.id}; telaImpressoras()">Editar</button>
+        <button class="btn pequeno vermelho" onclick="excluirImpressora(${i.id})">✕</button>
+      </div>`).join('')
+        : '<p>Nenhuma impressora cadastrada.</p>'}
+      <p class="obs">Excluir uma impressora: as categorias dela passam a
+        não imprimir e pedidos pendentes dela vão para a principal.</p>
+    </div>`);
+}
+async function salvarImpressora() {
+  const nome = $('imp-nome').value.trim();
+  if (!nome) { alert('Informe o nome da impressora (ex.: Bar).'); return; }
+  const dados = { nome, ip: $('imp-ip').value.trim(),
+    porta: Number($('imp-porta').value) || 9100,
+    principal: $('imp-principal').value === '1' };
+  const d = editandoImpressora
+    ? await api('/api/impressoras/editar', { ...dados, id: editandoImpressora })
+    : await api('/api/impressoras', dados);
+  if (d.ok) { editandoImpressora = null; aviso('Impressora salva! 🖨️'); telaImpressoras(); }
+}
+async function testarImpressora(id) {
+  const d = await api('/api/impressoras/testar', { id });
+  if (d.texto && !d.impresso && d.ok) imprimirNoNavegador(d.texto);
+  if (d.mensagem) aviso(d.mensagem, !d.ok);
+}
+async function tornarPrincipal(id) {
+  const d = await api('/api/impressoras/principal', { id });
+  if (d.ok) { aviso('Impressora principal atualizada! ⭐'); telaImpressoras(); }
+}
+async function excluirImpressora(id) {
+  const i = impressoras.find(x => x.id === id);
+  if (!confirm(`Excluir a impressora "${i.nome}"?\n\n` +
+      'As categorias dela passam a não imprimir e pedidos pendentes ' +
+      'dela vão para a impressora principal.')) return;
+  const d = await api('/api/impressoras/excluir', { id });
+  if (d.ok) { aviso('Impressora excluída.'); telaImpressoras(); }
+}
 async function telaConfig() {
   cfg = (await api('/api/config')).config;
   const atual = await api('/api/atualizacao');
@@ -2409,15 +2504,13 @@ async function telaConfig() {
         <div><label>Número de mesas de delivery (D1, D2...)</label><input id="cfg-mesas-delivery" inputmode="numeric" value="${esc(cfg.num_mesas_delivery ?? 10)}"></div>
         <div><label>Taxa de serviço padrão (%)</label><input id="cfg-taxa" inputmode="decimal" value="${esc(cfg.taxa_servico)}"></div>
       </div>
-      <div class="dupla">
-        <div><label>IP da impressora da cozinha (vazio = imprimir pelo navegador)</label>
-          <input id="cfg-ip" placeholder="Ex.: 192.168.0.50" value="${esc(cfg.impressora_ip)}"></div>
-        <div><label>Porta da impressora</label><input id="cfg-porta" inputmode="numeric" value="${esc(cfg.impressora_porta)}"></div>
-      </div>
       <button class="btn" onclick="salvarConfig()">Salvar</button>
       <p class="obs">Sistema do bar — versão v${exibirVersao(versao)}.</p>
-      <p class="obs">A impressora precisa ser térmica de rede (ESC/POS). Se o IP estiver
-      preenchido e ela não responder, o pedido fica pendente e o garçom é avisado.</p>
+      <p class="obs">Impressoras (Cozinha, Bar, Churrascaria...) ficam em
+      <b>Cadastros → Cadastro de Impressoras</b>; em <b>Cadastro de Produtos →
+      Categorias</b> você escolhe onde cada categoria imprime. Precisam ser
+      térmicas de rede (ESC/POS); se uma não responder, o pedido dela fica
+      pendente e o garçom é avisado.</p>
     </div></div>
     <div class="card"><h2>Atualização automática</h2><div class="form">
       <p class="obs">Versão instalada: <strong>v${exibirVersao(versao)}</strong>.
@@ -2563,8 +2656,7 @@ function aguardarReinicio(versaoEsperada) {
 async function salvarConfig() {
   const d = await api('/api/config', { nome_bar: $('cfg-nome').value,
     num_mesas: $('cfg-mesas').value, num_mesas_delivery: $('cfg-mesas-delivery').value,
-    taxa_servico: $('cfg-taxa').value,
-    impressora_ip: $('cfg-ip').value, impressora_porta: $('cfg-porta').value });
+    taxa_servico: $('cfg-taxa').value });
   if (d.config) { cfg = d.config; $('titulo-bar').textContent = '🍻 ' + cfg.nome_bar + ' · v' + exibirVersao(versao); aviso('Configurações salvas!'); }
 }
 iniciar();
