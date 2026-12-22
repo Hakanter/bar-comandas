@@ -2476,7 +2476,7 @@ const RELATORIOS = [
   ['VENDAS', [['diarias', 'Vendas diárias'], ['contas', 'Todas as contas (livro diário)'],
     ['item', 'Vendas por item'], ['categoria', 'Vendas por categoria'],
     ['populares', 'Itens populares'], ['pouca', 'Itens com pouca saída']]],
-  ['ANÁLISES', [['pico', 'Horários de pico']]],
+  ['ANÁLISES', [['pico', 'Horários de pico'], ['pico-cozinha', 'Horário de pico na cozinha']]],
   ['EQUIPE', [['funcionario', 'Vendas por funcionário']]],
   ['FECHAMENTOS', [['diarios', 'Fechamentos diários']]],
 ];
@@ -2563,6 +2563,8 @@ function htmlRelatorio(d) {
     d.pouca_saida.map(x => [esc(x.nome), esc(x.categoria), x.qtd]));
   if (relatorioAtual === 'pico') return tabelaRelatorio(['Hora de abertura', 'Comandas', 'Total'],
     d.horarios_pico.map(x => [x.hora, x.comandas, fmt(x.total)]));
+  if (relatorioAtual === 'pico-cozinha') return tabelaRelatorio(['Hora do pedido', 'Pedidos p/ cozinha', 'Itens'],
+    d.horarios_pico_cozinha.map(x => [x.hora, x.pedidos, x.itens]));
   return tabelaRelatorio(['Funcionário', 'Comandas', 'Total'],
     Object.entries(d.por_garcom).map(([g, v]) => [esc(g), v.comandas, fmt(v.total)]));
 }
