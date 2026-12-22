@@ -1,10 +1,10 @@
 {
-  "versao": "1.48",
-  "notas": "v1.48: barra de teste sem cobrir o cabecalho ao rolar a tela.",
+  "versao": "1.49",
+  "notas": "v1.49: opcao de importar cardapio retirada da tela de Produtos. Cardapio segue semeado em instalacao limpa.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "ad43e3e401892b20d841fe1258b8e75bfa8615a3fe556649d42fcb841d862ed4"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "ad2aeb7c6093f52009452ea61758c9855902663c4ce3e714d8180d5df2f9c50b"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "ca24036c54e3ccd5224086a21d1af5636a3f4f673835119bfeb5f29f6bc6c8be"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "4e7f35e079066ed45768a63f836a5552775be507f5af9cf83b01af3e04a8af10"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "58cd75606e96376528c8555a0a5faee78cf1b2110a8dd47f2c669714fab0b06f"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "0379def6486278828122f4332dde63e7f567f72ff5a8ac0f6283345048bc238a"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

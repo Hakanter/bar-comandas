@@ -1572,17 +1572,6 @@ async function telaProdutos() {
   if (editandoProduto && !editando) editandoProduto = null;
   const semCategoria = !categorias.length;
   renderCadastro(`
-    <div class="card"><h2>🍻 Cardápio Zero Grau Cervejaria</h2>
-      <p class="obs">Cadastra os <b>49 itens</b> do cardápio nas 6 categorias
-        separadas como na foto — <b>Porções</b> (15, vão para a cozinha e
-        permitem meia porção), <b>Bebidas</b> (15), <b>Long Neck 330ml</b> (7),
-        <b>Cerveja 600ml</b> (6), <b>Cerveja Lata</b> (3) e <b>Outros</b> (3) —
-        na mesma ordem do cardápio. Rodar de novo não duplica: só atualiza
-        preço/categoria dos itens do cardápio, sem apagar produtos criados
-        manualmente e sem mexer no estoque.</p>
-      <button class="btn" onclick="importarCardapioZeroGrau()">
-        Importar cardápio Zero Grau</button>
-    </div>
     <div class="card"><h2>${editando ? 'Editar produto' : 'Cadastrar produto'}</h2><div class="form">
       <p class="obs">Aqui é o <b>cadastro do cardápio</b>: nome, preço, categoria,
         meia porção e ativo/inativo. Saldo, custo e estoque mínimo ficam na tela
@@ -1798,30 +1787,6 @@ function htmlCategorias() {
         <button class="btn pequeno vermelho" onclick="excluirCategoria(${c.id})">✕</button></div>`).join('')
         : '<p>Nenhuma categoria cadastrada. Cadastre uma categoria acima para ela aparecer na lista suspensa do cadastro de produtos.</p>'}
     </div>`;
-}
-async function importarCardapioZeroGrau() {
-  if (!confirm('Importar o cardápio Zero Grau Cervejaria?\n\n' +
-      '• 49 itens em 6 categorias separadas, na ordem do cardápio\n' +
-      '• Porções vão para a cozinha e permitem meia porção\n' +
-      '• Item já cadastrado com o mesmo nome tem preço/categoria atualizados\n' +
-      '• Nada é apagado e o estoque não é alterado')) return;
-  const d = await api('/api/produtos/importar-cardapio-zero-grau', {});
-  if (!d.ok) return; // erro ja avisado
-  if (d.nome_bar) {
-    cfg.nome_bar = d.nome_bar;
-    $('titulo-bar').textContent = '🍻 ' + cfg.nome_bar + ' · v' + exibirVersao(versao);
-  }
-  const cats = (d.por_categoria || [])
-    .map(c => `${c.categoria}: ${c.itens}`).join(' · ');
-  let nomeMsg = '';
-  if (d.nome_bar_status === 'definido')
-    nomeMsg = '\nNome do bar definido como "Zero Grau Cervejaria".';
-  else if (d.nome_bar_status === 'mantido')
-    nomeMsg = `\nNome do bar mantido como "${d.nome_bar}" (não foi alterado).`;
-  alert(`Cardápio Zero Grau importado!\n\n` +
-    `${d.itens_criados} item(ns) criado(s), ${d.itens_atualizados} atualizado(s) ` +
-    `(total ${d.total_itens}).\n${cats}${nomeMsg}`);
-  telaProdutos();
 }
 async function salvarCategoria() {
   const nome = $('cat-nome').value.trim();

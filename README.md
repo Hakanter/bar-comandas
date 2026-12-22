@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.48
+# Sistema de Gestão do Bar — v1.49
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.48) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.49) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.49** — **opção de importar cardápio retirada**: o card "Cardápio Zero Grau Cervejaria" e o botão de importar saíram de Cadastros → Produtos (não será usado). O cardápio continua semeado automaticamente numa instalação limpa, com os 49 itens e preços.
 
 - **v1.48** — barra de teste sem cobrir o cabeçalho: o cabeçalho fixo desce a altura da barra vermelha, então nome do bar, usuário e Sair ficam visíveis ao rolar.
 
@@ -299,12 +301,9 @@ componentes (1.27 < 1.28 < ... < 1.99 < 2.0; legado `26.0` conta como
 
 ## Cardápio Zero Grau Cervejaria (v17)
 
-**Como ativar no banco atual:** entre como admin, abra a tela
-**Produtos** e toque em **Importar cardápio Zero Grau** (card no
-topo da tela). Confira o resumo (criados × atualizados) — pronto.
-Pode rodar de novo quando quiser para reaplicar preços do cardápio:
-não duplica, não apaga produto manual e não mexe no estoque. Em
-instalação nova, o cardápio já vem cadastrado.
+Numa instalação limpa, o cardápio já vem cadastrado com estes
+itens e preços. A opção de importar pela tela foi retirada na
+v1.49; preço ou item novo se ajusta em Cadastros → Produtos.
 
 Itens cadastrados, na ordem do cardápio:
 
@@ -333,8 +332,8 @@ Itens cadastrados, na ordem do cardápio:
 - **Outros**: Ice Cabaré R$ 10,00 · Ice 51 R$ 10,00 · Vinho
   (garrafa) R$ 40,00.
 
-Depois de importar, lance a contagem inicial de estoque dos itens
-que controla (tela **Estoque**) — os itens novos entram com estoque
+Numa instalação limpa, lance a contagem inicial de estoque dos
+itens que controla (tela **Estoque**) — os itens nascem com estoque
 zero.
 
 ## Como rodar
@@ -450,8 +449,7 @@ toque em **Abrir o bar** para começar o dia.
   sem itens mostra só o tempo de abertura. Os horários vêm do
   servidor e a grade se atualiza sozinha a cada 30 segundos, sem
   recarregar a página.
-- **Cadastros → Cadastro de Produtos** (admin): cadastro do cardápio — no topo, o botão
-  **Importar cardápio Zero Grau** (v17, ver seção acima); cadastro com
+- **Cadastros → Cadastro de Produtos** (admin): cadastro do cardápio, com
   nome, preço de venda, categoria, opção **"Permitido meia porção"** e
   ativar/desativar ao editar. Saldo, custo e estoque mínimo **não**
   ficam aqui: são da tela **Estoque** (produto novo nasce ativo, com
@@ -509,8 +507,7 @@ toque em **Abrir o bar** para começar o dia.
 - **Relatórios** (admin): vendas por período (total recebido), por
   garçom, produtos mais vendidos, ticket médio e comandas fechadas.
 - **Cadastros** (admin): tela única com quatro botões —
-  **Cadastro de Produtos** (cardápio, categorias e importar cardápio
-  Zero Grau), **Cadastro de Compras** (registro de compras, que dão
+  **Cadastro de Produtos** (cardápio e categorias), **Cadastro de Compras** (registro de compras, que dão
   entrada automática no estoque e atualizam o custo),
   **Cadastro de Fornecedores** (cadastrar/editar/ativar fornecedores)
   e **Cadastro de Usuários** (criar/editar/desativar garçons e admins,

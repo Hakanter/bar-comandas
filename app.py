@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "1.48"
+VERSAO = "1.49"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3296,14 +3296,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True})
 
             # ---- produtos (admin) ----
-            if path == "/api/produtos/importar-cardapio-zero-grau":
-                # v17: cadastra/atualiza os 49 itens do cardapio Zero
-                # Grau (6 categorias na ordem da foto). Idempotente,
-                # nao apaga produto manual nem mexe em estoque/custo.
-                # Rota POST /api/produtos/* ja e admin-only (exige_login).
-                resumo = importar_cardapio_zero_grau(conn)
-                conn.commit()
-                return self.send_json(resumo)
             if path == "/api/produtos":
                 nome = _txt(dados.get("nome"), 120)
                 if not nome:
