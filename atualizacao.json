@@ -1,11 +1,11 @@
 {
-  "versao": "2.16",
-  "notas": "v2.16: Cancelar comanda so para o admin.",
+  "versao": "2.17",
+  "notas": "v2.17: republicacao da v2.16 com manifesto corrigido.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "5fe5ae55fdfb5ad410057822735f5715d88c48a7acc93091e49b2cf9c6cc2bf1"
+      "sha256": "5a5d9a21a06a21401906ca0eae245af8ac8751a10a6564e7860030319b1d45a2"
     },
     {
       "nome": "index.html",
@@ -15,7 +15,7 @@
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "4990f68f27a4864c90644ed92bab36b0dd394a1932f7d2de15f7296016d848c5"
+      "sha256": "9babdf304100b5c17b4332886d0631561a0e7407dd9250f90579eb5912009517"
     },
     {
       "nome": "iniciar-bar.bat",

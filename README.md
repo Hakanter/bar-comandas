@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.16
+# Sistema de Gestão do Bar — v2.17
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.16) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.17) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v2.17** — republicação da v2.16 com o manifesto de atualização corrigido (assinatura do README digitada errada na v2.16 fazia o sistema recusar a atualização).
 
 - **v2.16** — **Cancelar comanda só para o admin** (botão some para o garçom e o servidor recusa): mesa aberta no número errado o garçom resolve com **Transferir mesa**; abertura por engano, pede ao admin para cancelar.
 
