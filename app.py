@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.9"
+VERSAO = "2.10"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -463,6 +463,8 @@ def init_db():
                 ("itens", "pronto_em", "TEXT"),
                 # v2.3: baixa de entrega a partir do painel inicial
                 ("itens", "entregue_em", "TEXT"),
+                # v2.10: ultimo acesso da sessao (equipe logada no painel)
+                ("sessoes", "ultimo_acesso", "TEXT"),
                 ("itens", "meia", "INTEGER NOT NULL DEFAULT 0"),
                 ("itens", "produto2_id", "INTEGER"),
                 ("itens", "nome2", "TEXT DEFAULT ''"),
@@ -2618,7 +2620,8 @@ class Handler(BaseHTTPRequestHandler):
         if not tok:
             return None
         row = conn.execute(
-            "SELECT u.*, s.criado_em AS sessao_criado_em FROM sessoes s"
+            "SELECT u.*, s.criado_em AS sessao_criado_em,"
+            " s.ultimo_acesso AS sessao_ultimo_acesso FROM sessoes s"
             " JOIN usuarios u ON u.id=s.usuario_id"
             " WHERE s.token=? AND u.ativo=1", (_hash_token(tok),)).fetchone()
         if not row:
@@ -2632,6 +2635,16 @@ class Handler(BaseHTTPRequestHandler):
             conn.execute("DELETE FROM sessoes WHERE token=?", (_hash_token(tok),))
             conn.commit()
             return None
+        # v2.10: marca atividade (no maximo 1 escrita por minuto)
+        ultimo = row["sessao_ultimo_acesso"]
+        try:
+            ultimo_dt = datetime.strptime(ultimo, "%Y-%m-%d %H:%M:%S")
+        except (TypeError, ValueError):
+            ultimo_dt = None
+        if not ultimo_dt or datetime.now() - ultimo_dt > timedelta(seconds=60):
+            conn.execute("UPDATE sessoes SET ultimo_acesso = ? WHERE token = ?",
+                         (agora(), _hash_token(tok)))
+            conn.commit()
         return row
 
     def exige_login(self, conn, path):
@@ -2727,8 +2740,14 @@ class Handler(BaseHTTPRequestHandler):
                 estoque_baixo = sum(
                     1 for p in conn.execute("SELECT * FROM produtos WHERE ativo=1")
                     if situacao_estoque(dict(p)) in ("baixo", "zerado", "negativo"))
-                equipe = conn.execute(
-                    "SELECT COUNT(*) c FROM usuarios WHERE ativo=1").fetchone()["c"]
+                # v2.10: equipe = usuarios logados (atividade nos ultimos 15 min)
+                limite = (datetime.now() - timedelta(minutes=15)).strftime(
+                    "%Y-%m-%d %H:%M:%S")
+                equipe_nomes = [r["nome"] for r in conn.execute(
+                    "SELECT DISTINCT u.nome FROM sessoes s"
+                    " JOIN usuarios u ON u.id=s.usuario_id"
+                    " WHERE s.ultimo_acesso>=? ORDER BY u.nome", (limite,))]
+                equipe = len(equipe_nomes)
                 # v2.2: parte de baixo do painel (graficos e listas)
                 from datetime import timedelta as _td
                 serie = []
@@ -2797,7 +2816,7 @@ class Handler(BaseHTTPRequestHandler):
                     "pagamentos_pendentes": mesas_ocupadas,
                     "saldo_aberto": round(saldo_aberto, 2),
                     "estoque_baixo": estoque_baixo,
-                    "equipe_ativa": equipe,
+                    "equipe_ativa": equipe, "equipe_nomes": equipe_nomes,
                     "bar": bar_estado(conn)})
             if path == "/api/producao":
                 # v2.1: fila de producao por destino (itens lancados

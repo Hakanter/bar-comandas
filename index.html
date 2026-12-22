@@ -741,7 +741,9 @@ async function telaInicio() {
         'mesas', d.saldo_aberto > 0)}
       ${card('Itens com estoque baixo', '📦', d.estoque_baixo, '', 'estoque',
         d.estoque_baixo > 0)}
-      ${card('Equipe ativa', '👥', d.equipe_ativa, 'usuários cadastrados', 'cadastros')}
+      ${card('Equipe ativa', '👥', d.equipe_ativa,
+        (d.equipe_nomes && d.equipe_nomes.length
+          ? esc(d.equipe_nomes.join(', ')) : 'ninguém logado') + ' · logados agora', 'cadastros')}
     </div>
     <div class="painel-graficos">
       <div class="painel-grafico"><h3>📈 Receita — últimos 14 dias</h3>${graficoLinha(d.serie_14d, 'receita', '#7ee2a0', true)}</div>

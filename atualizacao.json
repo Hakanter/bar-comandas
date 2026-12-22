@@ -1,10 +1,10 @@
 {
-  "versao": "2.9",
-  "notas": "v2.9: Mesa/Delivery por extenso na fila de producao e pedidos recentes.",
+  "versao": "2.10",
+  "notas": "v2.10: Equipe ativa mostra usuarios logados agora, com nomes.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "d3b4345e036be656bb05bc77f70b7c837a89d3d19a1b4ee51b5641cbc34c7f0d"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "42bf87f4d212c19ff3b7f91ef5a8a8e16feba776699649a9d959946f7be1ad2d"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "3717493770d74d055e6f826b31ccfb2c31a06d870672a20eda762eef1a0612a2"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "51fc8c663a4658dba1c5ab8cea3db32b9680f21846b135b2eff67d3e9749780e"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "dbd221fd7e83df47268a8522a2abb631458624053e1c8a4ae3a25f63ed1fa01e"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "3b6355ff8843b16a42234469f823db5798e9c22d54eabe39897286cf47eba1d6"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }
