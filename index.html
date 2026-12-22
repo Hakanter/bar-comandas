@@ -2478,7 +2478,7 @@ const RELATORIOS = [
     ['populares', 'Itens populares'], ['pouca', 'Itens com pouca saída']]],
   ['ANÁLISES', [['pico', 'Horários de pico']]],
   ['EQUIPE', [['funcionario', 'Vendas por funcionário']]],
-  ['FECHAMENTOS', [['diarios', 'Relatórios diários']]],
+  ['FECHAMENTOS', [['diarios', 'Fechamentos diários']]],
 ];
 function periodoRelatorio(preset) {
   const hoje = new Date(), iso = d => d.toISOString().slice(0, 10);
@@ -2520,8 +2520,7 @@ async function telaRelatorios() {
           <div><label>De</label><input type="date" id="rel-inicio" value="${ini}"></div>
           <div><label>Até</label><input type="date" id="rel-fim" value="${fim}"></div>
           <button class="btn pequeno" style="margin:0" onclick="relPeriodo = 'custom'; telaRelatorios()">Buscar</button>
-          <button class="btn pequeno sec" style="margin:0" onclick="window.print()">🖨️ Imprimir</button>
-          <button class="btn pequeno sec" style="margin:0" onclick="exportarRelatorioCSV()">⬇️ CSV</button>
+          <button class="btn pequeno sec" style="margin:0" onclick="exportarRelatorioCSV()">⬇️ Exportar para Excel (CSV)</button>
         </div>
         <div class="card" style="margin:0"><h2>${titulo}</h2>
           <div id="relatorio-conteudo">${relatorioAtual === 'diarios'
@@ -2584,10 +2583,7 @@ function verFechamentoBar(id) {
   if (!f) return;
   $('rel-fechamento-detalhe').innerHTML =
     `<pre style="white-space:pre-wrap;background:#2a2a2a;padding:12px;border-radius:11px;overflow-x:auto">${esc(f.relatorio_texto)}</pre>
-     <button class="btn sec" onclick="imprimirNoNavegador(window._fechamentosBar.find(x => x.id === ${id}).relatorio_texto)">🖨️ Imprimir relatório completo</button>` +
-    (f.relatorio_estoque_texto
-      ? `<button class="btn sec" onclick="imprimirNoNavegador(window._fechamentosBar.find(x => x.id === ${id}).relatorio_estoque_texto)">🖨️ Imprimir só o estoque</button>`
-      : '');
+     <button class="btn sec" onclick="document.getElementById('rel-fechamento-detalhe').innerHTML = ''">✕ Fechar visualização</button>`;
 }
 /* ---------- Cadastro de Usuários (igual ao de produtos: lista
    enxuta, toque abre a folha de detalhe com Editar/Excluir) ---------- */

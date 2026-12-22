@@ -1,21 +1,21 @@
 {
-  "versao": "2.20",
-  "notas": "v2.20: Relatorios diarios como categoria.",
+  "versao": "2.21",
+  "notas": "v2.21: relatorios sem imprimir, fechar visualizacao, Fechamentos diarios.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "c01bd12217d849a71a464903a6435abeda5076fe0707725eaa5dfa553ae19fa5"
+      "sha256": "c0406e116847b900cdf45ce1c5105445a89915858e848aa7ea9777958a749bb1"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "f36af4a8a781511e233786469ffdea6c840c95e9ee47087c9835e65977ffec7c"
+      "sha256": "4fa5aae0997de2b16d53bd78208fd4926fe5af9c4a1773a565ddea7910b53be7"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "ed5369a6269ffbecbeb61c205c066e1ecc4b587aa59af8ded058ece23e7edd46"
+      "sha256": "3069d9161a1b2c644878a2b0e7655e630fcb5cc3a0b36c93938adc023b89d2ce"
     },
     {
       "nome": "iniciar-bar.bat",
