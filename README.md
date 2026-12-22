@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.5
+# Sistema de Gestão do Bar — v2.6
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.5) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.6) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v2.6** — **ordenar categorias no Cardápio**: no modo **↕ Ordenar**, cada categoria do card da esquerda ganha ⬆️⬇️ (com a posição numerada) além das setas dos itens. A ordem definida no Cardápio — categorias e itens — é a mesma que aparece no **lançamento da comanda**.
 
 - **v2.5** — **gestão de categorias toda no topo do Cardápio**: removida a seção "Categorias de produtos" de baixo; **Adicionar categoria** pede o nome ali mesmo, cada categoria tem **✏️ para editar o nome** (e 🗑️ para excluir, exceto Todos os itens/Pausados) no próprio card da esquerda, e a **impressora da categoria se escolhe na coluna Estação** da tabela.
 

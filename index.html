@@ -1817,13 +1817,19 @@ async function telaProdutos() {
           <span>Todos os itens</span><span>${produtos.length}</span></button>
         <button class="cat ${filtroCardapio === 'pausados' ? 'ativo' : ''}" onclick="filtrarCardapio('pausados')">
           <span>Pausados</span><span>${produtos.filter(p => p.esgotado_hoje || !p.ativo).length}</span></button>
-        ${categorias.map(c => `<div class="cat-linha">
+        ${categorias.map((c, i) => `<div class="cat-linha">
           <button class="cat ${filtroCardapio === c.nome ? 'ativo' : ''}"
-            onclick="filtrarCardapio('${esc(c.nome)}')"><span>${esc(c.nome)}</span>
+            onclick="filtrarCardapio('${esc(c.nome)}')"><span>${modoOrdenarProdutos ? (i + 1) + '. ' : ''}${esc(c.nome)}</span>
             <span>${produtos.filter(p => p.categoria === c.nome).length}</span></button>
+          ${modoOrdenarProdutos ? `
+          <button class="cat-acao" ${i === 0 ? 'disabled style="opacity:.3"' : ''}
+            onclick="moverCategoriaOrdem(${c.id}, -1)" title="Subir categoria">⬆️</button>
+          <button class="cat-acao" ${i === categorias.length - 1 ? 'disabled style="opacity:.3"' : ''}
+            onclick="moverCategoriaOrdem(${c.id}, 1)" title="Descer categoria">⬇️</button>` : `
           <button class="cat-acao" onclick="renomearCategoria(${c.id})" title="Editar nome da categoria">✏️</button>
-          <button class="cat-acao" onclick="excluirCategoria(${c.id})" title="Excluir categoria">🗑️</button>
+          <button class="cat-acao" onclick="excluirCategoria(${c.id})" title="Excluir categoria">🗑️</button>`}
         </div>`).join('')}
+        ${modoOrdenarProdutos ? '<p class="obs" style="margin-top:8px">⬆️⬇️ ordenam as categorias e os itens; essa é a ordem que aparece no lançamento da comanda.</p>' : ''}
         <button class="btn sec" style="margin-top:10px" onclick="adicionarCategoria()">Adicionar categoria</button>
       </div>
       <div class="card" style="margin:0">
@@ -1946,7 +1952,7 @@ async function moverProdutoOrdem(id, direcao) {
 }
 async function moverCategoriaOrdem(id, direcao) {
   const d = await api('/api/categorias/ordenar', { id, direcao });
-  if (d.ok) recarregarProdutosLista();
+  if (d.ok) telaProdutos();  // recarrega card da esquerda e tabela na ordem nova
 }
 function abrirDetalheProduto(id) {
   detalheProdutoId = id;
