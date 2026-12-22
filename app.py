@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.0"
+VERSAO = "2.1"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -459,6 +459,8 @@ def init_db():
                 ("categorias", "impressora_id", "INTEGER"),
                 ("itens", "impressora_id", "INTEGER"),
                 ("itens", "impressora_nome", "TEXT"),
+                # v2.1: tela de producao marca item pronto
+                ("itens", "pronto_em", "TEXT"),
                 ("itens", "meia", "INTEGER NOT NULL DEFAULT 0"),
                 ("itens", "produto2_id", "INTEGER"),
                 ("itens", "nome2", "TEXT DEFAULT ''"),
@@ -2737,6 +2739,33 @@ class Handler(BaseHTTPRequestHandler):
                     "estoque_baixo": estoque_baixo,
                     "equipe_ativa": equipe,
                     "bar": bar_estado(conn)})
+            if path == "/api/producao":
+                # v2.1: fila de producao por destino (itens lancados
+                # com destino e ainda nao prontos, comandas abertas)
+                rows = [dict(x) for x in conn.execute(
+                    "SELECT i.id, i.comanda_id, i.nome, i.nome2, i.qtd, i.obs,"
+                    " i.enviado_cozinha, i.impressora_nome, i.criado_em,"
+                    " c.mesa, c.tipo, c.garcom, c.cliente_nome"
+                    " FROM itens i JOIN comandas c ON c.id=i.comanda_id"
+                    " WHERE c.status='aberta' AND i.pronto_em IS NULL"
+                    " AND COALESCE(i.impressora_nome,'')<>''"
+                    " ORDER BY i.criado_em, i.id")]
+                tickets = {}
+                for i in rows:
+                    chave = (i["comanda_id"], i["impressora_nome"])
+                    t = tickets.setdefault(chave, {
+                        "comanda_id": i["comanda_id"],
+                        "destino": i["impressora_nome"],
+                        "mesa": i["mesa"], "tipo": i["tipo"],
+                        "rotulo": rotulo_mesa(i["mesa"], i["tipo"] or "salao"),
+                        "garcom": i["garcom"], "cliente": i["cliente_nome"],
+                        "desde": i["criado_em"], "itens": []})
+                    nome = i["nome"] + ((" + " + i["nome2"]) if i["nome2"] else "")
+                    t["itens"].append({"id": i["id"], "nome": nome,
+                                       "qtd": i["qtd"], "obs": i["obs"],
+                                       "impresso": bool(i["enviado_cozinha"])})
+                return self.send_json({"tickets": list(tickets.values()),
+                                       "agora": agora()})
             if path == "/api/mesas":
                 def grade(tipo, total):
                     abertas = {}
@@ -3549,6 +3578,14 @@ class Handler(BaseHTTPRequestHandler):
                 conn.execute("DELETE FROM usuarios WHERE id=?", (alvo["id"],))
                 conn.commit()
                 return self.send_json({"ok": True})
+
+            if path == "/api/producao/pronto":
+                cur = conn.execute(
+                    "UPDATE itens SET pronto_em=? WHERE comanda_id=?"
+                    " AND impressora_nome=? AND pronto_em IS NULL",
+                    (agora(), dados.get("comanda_id"), dados.get("destino")))
+                conn.commit()
+                return self.send_json({"ok": True, "prontos": cur.rowcount})
 
             # ---- fornecedores e compras (admin) ----
             if path == "/api/fornecedores":

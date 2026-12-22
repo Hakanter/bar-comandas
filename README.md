@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.0
+# Sistema de Gestão do Bar — v2.1
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.0) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.1) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v2.1** — **tela de Produção por destino** (👨‍🍳 na barra lateral, admin e garçom): fila dos pedidos lançados agrupada por mesa e destino (Cozinha/Bar/Churrascaria...), filtro por destino, tempo de espera com borda verde → âmbar (10 min) → vermelha (20 min), aviso se o item ainda não imprimiu, atualização automática a cada 15 s e botão **✅ Pronto** que tira o ticket da fila e marca "✅ pronto" no item da comanda para o garçom ver.
 
 - **v2.0** — **painel inicial e navegação lateral** (inspirado em sistema de referência que o Felipe viu): admin abre no **Início** com saudação, data, atalhos (+ Novo pedido, Mesas, Estoque, Caixa, Relatórios) e cards do dia — faturamento de hoje, comandas de hoje, mesas ocupadas, fila de impressão, pagamentos pendentes (com valor em aberto), itens com estoque baixo e equipe ativa; tocar num card vai para a tela dele. A navegação vira **barra lateral fixa de ícones** (Início, Mesas, Estoque, Caixa, Relatórios, Cadastros, Config); garçom continua abrindo nas Mesas e só vê Mesas na lateral.
 

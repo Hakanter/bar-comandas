@@ -42,6 +42,18 @@
   .painel-card .valor { font-size: 26px; font-weight: 800; margin-top: 10px; }
   .painel-card .detalhe { color: #aaa; font-size: 12px; margin-top: 3px; }
   .painel-card.alerta { border-color: #7a4a12; }
+  .prod-filtros { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .prod-filtros button { background: #2a2a2a; color: #fff; border: 1px solid #3a3a3a;
+    padding: 8px 14px; border-radius: 99px; font-size: 14px; cursor: pointer; }
+  .prod-filtros button.ativo { background: #e8a020; color: #141414; font-weight: 800; border-color: #e8a020; }
+  .prod-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .prod-ticket { background: #1f1f1f; border: 2px solid #2a7d3b; border-radius: 14px; padding: 14px; }
+  .prod-ticket.ambar { border-color: #e8a020; }
+  .prod-ticket.vermelho { border-color: #c0392b; }
+  .prod-ticket .cab { display: flex; justify-content: space-between; align-items: baseline; }
+  .prod-ticket .mesa-rot { font-size: 20px; font-weight: 800; }
+  .prod-ticket .espera { font-weight: 800; }
+  .prod-ticket .item { font-size: 17px; font-weight: 700; padding: 5px 0; border-bottom: 1px solid #2c2c2c; }
   .cadastro-botoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
   .cadastro-botoes button { background: #333; color: #fff; border: 0; padding: 13px 10px; border-radius: 10px; font-size: 15px; cursor: pointer; }
   .cadastro-botoes button.ativo { background: #e8a020; color: #141414; font-weight: 700; }
@@ -659,6 +671,7 @@ function imprimirPedidosNoNavegador(d) {
 }
 const TELAS = [
   ['inicio', 'Início', '🏠', true], ['mesas', 'Mesas', '🪑', false],
+  ['producao', 'Produção', '👨‍🍳', false],
   ['estoque', 'Estoque', '📦', true], ['caixa', 'Caixa', '💰', true],
   ['relatorios', 'Relatórios', '📊', true],
   ['cadastros', 'Cadastros', '🗂️', true], ['config', 'Config', '⚙️', true],
@@ -789,13 +802,52 @@ async function entrar() {
     barEstado = d.bar || barEstado; entrarNaApp(); }
 }
 async function sair() { await api('/api/logout', {}); mostrarLogin(); }
+let timerProducao = null;
 function mostrar(t) {
   montandoMeia = null; atualizarSheetMeia(); fecharDetalheEstoque(); fecharPagarItens();
+  if (t !== 'producao' && timerProducao) { clearInterval(timerProducao); timerProducao = null; }
   if (t !== 'mesas') modoMesas = null;
   tela = t; montarMenu();
-  ({ inicio: telaInicio, mesas: telaMesas, estoque: telaEstoque, caixa: telaCaixa,
+  ({ inicio: telaInicio, producao: telaProducao, mesas: telaMesas, estoque: telaEstoque, caixa: telaCaixa,
      relatorios: telaRelatorios, cadastros: telaCadastros,
      config: telaConfig }[t] || telaMesas)();
+}
+/* ---------- Produção por destino (v2.1) ---------- */
+let filtroProducao = '';
+async function telaProducao() {
+  const d = await api('/api/producao');
+  if (!d.tickets) return;
+  registrarHorarioServidor(d);
+  const destinos = [...new Set(d.tickets.map(t => t.destino))];
+  if (filtroProducao && !destinos.includes(filtroProducao)) filtroProducao = '';
+  const tickets = d.tickets.filter(t => !filtroProducao || t.destino === filtroProducao);
+  const esperaMin = t => minutosDesde(t.desde);
+  $('conteudo').innerHTML = `
+    <h2 style="margin-bottom:10px">👨‍🍳 Produção</h2>
+    <div class="prod-filtros">
+      <button class="${!filtroProducao ? 'ativo' : ''}" onclick="filtrarProducao('')">Todos (${d.tickets.length})</button>
+      ${destinos.map(x => `<button class="${filtroProducao === x ? 'ativo' : ''}"
+        onclick="filtrarProducao('${esc(x)}')">${esc(x)} (${d.tickets.filter(t => t.destino === x).length})</button>`).join('')}
+    </div>
+    ${tickets.length ? `<div class="prod-grade">${tickets.map(t => {
+      const min = esperaMin(t);
+      const classe = min >= 20 ? 'vermelho' : min >= 10 ? 'ambar' : '';
+      return `<div class="prod-ticket ${classe}">
+        <div class="cab"><span class="mesa-rot">${t.tipo === 'delivery' ? '🛵 ' : '🪑 '}${esc(t.rotulo)}</span>
+          <span class="espera">⏱ ${min} min</span></div>
+        <div class="obs">${esc(t.destino)}${t.garcom ? ' · garçom ' + esc(t.garcom) : ''}${t.cliente ? ' · ' + esc(t.cliente) : ''}</div>
+        ${t.itens.map(i => `<div class="item">${i.qtd}x ${esc(i.nome)}${i.obs ? `<div class="obs">OBS: ${esc(i.obs)}</div>` : ''}${i.impresso ? '' : '<div class="obs baixo">🕐 ainda não impresso</div>'}</div>`).join('')}
+        <button class="btn verde" style="margin-top:12px"
+          onclick="marcarPronto(${t.comanda_id}, '${esc(t.destino)}')">✅ Pronto</button>
+      </div>`; }).join('')}</div>`
+    : '<div class="card"><p>Nada na fila de produção. 🎉</p></div>'}`;
+  if (timerProducao) clearInterval(timerProducao);
+  timerProducao = setInterval(() => { if (tela === 'producao') telaProducao(); }, 15000);
+}
+function filtrarProducao(destino) { filtroProducao = destino; telaProducao(); }
+async function marcarPronto(comandaId, destino) {
+  const d = await api('/api/producao/pronto', { comanda_id: comandaId, destino });
+  if (d.ok) { aviso('Pedido pronto! O garçom vê na comanda.'); telaProducao(); }
 }
 /* ---------- Mesas e comandas ---------- */
 async function telaMesas() {
@@ -1113,7 +1165,7 @@ function renderComanda() {
         <button class="btn sec" style="margin:0" onclick="salvarCliente()">Salvar dados da entrega</button>
       </div>` : ''}
       ${c.itens.length ? c.itens.map(i => `
-        <div class="linha"><div class="nome">${i.qtd}x ${esc(nomeItem(i))} ${i.vai_cozinha ? (i.enviado_cozinha ? '✓ ' + esc(i.impressora_nome || '') : '🕐 ' + esc(i.impressora_nome || '')) : '<span class="obs">· não imprime</span>'}${i.restante_cent === 0 && i.valor_total_cent > 0 ? ' <span class="obs">· ✓ pago</span>' : (i.pago_cent > 0 ? ` <span class="obs">· pago ${fmt(i.pago_valor)} de ${fmt(i.valor_total)}</span>` : '')}
+        <div class="linha"><div class="nome">${i.qtd}x ${esc(nomeItem(i))} ${i.pronto_em ? '✅ pronto (' + esc(i.impressora_nome || '') + ')' : i.vai_cozinha ? (i.enviado_cozinha ? '✓ ' + esc(i.impressora_nome || '') : '🕐 ' + esc(i.impressora_nome || '')) : '<span class="obs">· não imprime</span>'}${i.restante_cent === 0 && i.valor_total_cent > 0 ? ' <span class="obs">· ✓ pago</span>' : (i.pago_cent > 0 ? ` <span class="obs">· pago ${fmt(i.pago_valor)} de ${fmt(i.valor_total)}</span>` : '')}
           ${i.obs ? `<div class="obs">${esc(i.obs)}</div>` : ''}</div>
           <div>${fmt(i.preco * i.qtd)}</div>
           <button class="btn pequeno vermelho" onclick="removerItem(${i.id}, ${i.enviado_cozinha})">✕</button></div>`).join('')
