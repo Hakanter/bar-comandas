@@ -2033,7 +2033,7 @@ function editarProduto(id) {
   editandoProduto = id; telaProdutos();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-function cancelarEdicaoProduto() { editandoProduto = null; telaProdutos(); }
+function cancelarEdicaoProduto() { editandoProduto = null; mostrandoFormItem = false; telaProdutos(); }
 async function alternarEsgotadoHoje(id, esgotado, origem) {
   // v23: marca/desmarca "acabou hoje" (esgotado do dia). Nao desativa
   // o cadastro nem mexe no estoque; volta sozinho ao fechar o bar.

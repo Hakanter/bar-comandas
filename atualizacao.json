@@ -1,21 +1,21 @@
 {
-  "versao": "2.37",
-  "notas": "v2.37: cancelar adicionar item.",
+  "versao": "2.38",
+  "notas": "v2.38: cancelar fecha formulario.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "c2ed43f43b111d2567dbdbdef5e35856ffa3fb784799c5ab86601e579cd26811"
+      "sha256": "2ad94d468fc67f73a1e14ce77d18b73d84ddc2265056aff9537ac18ca2ce62a2"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "1463c90274e27f7103eb7861a3f928f495bf1de6d8c1e1c839dd8b4f2fda72c1"
+      "sha256": "460b464a2c6323957a2e06ad9fac4659d13ba782b97eff664b34ed2becbebb86"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "54bb20e5d8bfcaf5e7175e1f5429152042424743116853455bba8d11dd9f6b03"
+      "sha256": "558500b268aa122691571702ea1f9632d76deeacd3ee7c7a17197c73c5c4105b"
     },
     {
       "nome": "iniciar-bar.bat",

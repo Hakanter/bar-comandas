@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.37
+# Sistema de Gestão do Bar — v2.38
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,13 +7,15 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.37) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.38) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
 
-- **v2.37** — botão **Cancelar** no formulário Adicionar item do Cardápio.
+- **v2.38** — Cancelar do Adicionar item fecha o formulário de verdade.
+
+- **v2.38** — botão **Cancelar** no formulário Adicionar item do Cardápio.
 
 - **v2.36** — Exportar para Excel dos Fechamentos de caixa funcionando; **impressora por item** no Cardápio (coluna Estação muda só aquele item, não a categoria inteira; itens já lançados mantêm o destino da hora do lançamento).
 
