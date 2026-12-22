@@ -2601,9 +2601,14 @@ function htmlRelatorio(d) {
           <span class="obs" style="display:block">${itens.length} ${itens.length === 1 ? 'fechamento' : 'fechamentos'}</span></span>
       </button>`;
       if (!aberta) return cab;
-      return cab + itens.map(c => `<div class="linha">
-        <div class="nome">${c.abertura} → ${c.fechamento}
-        <div class="obs">vendas ${fmt(c.total_vendas)} · esperado ${fmt(c.esperado_dinheiro)}${c.contado !== null && c.contado !== undefined ? ` · contado ${fmt(c.contado)} · diferença ${fmt(c.diferenca)}` : ''}</div></div></div>`).join('');
+      return cab + tabelaRelatorio(
+        ['Abertura → Fechamento', 'Entradas (vendas + suprimentos)', 'Saídas (sangrias)', 'Esperado', 'Fechamento (contado)', 'Diferença'],
+        itens.map(c => [`${c.abertura} → ${c.fechamento}`,
+          fmt((c.total_vendas || 0) + (c.suprimentos || 0)), fmt(c.sangrias || 0),
+          fmt(c.esperado_dinheiro),
+          c.contado === null || c.contado === undefined ? '—' : fmt(c.contado),
+          c.diferenca === null || c.diferenca === undefined ? '—'
+            : `<b style="color:${c.diferenca ? '#ff6b6b' : '#7ee2a0'}">${fmt(c.diferenca)}</b>`]));
     }).join('');
   }
   if (relatorioAtual === 'inventarios') {
@@ -2650,6 +2655,16 @@ function exportarRelatorioCSV() {
         (m.criado_em || '').slice(11, 16), m.nome, TIPO_MOV[m.tipo] || m.tipo,
         String(m.qtd).replace('.', ','), String(m.saldo_apos).replace('.', ','),
         m.usuario || '', m.obs || '']))
+      .map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';'));
+  } else if (relatorioAtual === 'inventarios') {
+    const invs = (window._relatorioDados || {}).inventarios || [];
+    const linhasInv = [];
+    for (const inv of invs) for (const x of inv.itens)
+      linhasInv.push([inv.id, inv.criado_em, inv.usuario || '', x.nome, x.categoria,
+        String(x.sistema).replace('.', ','), String(x.contado).replace('.', ','),
+        String(x.diferenca).replace('.', ',')]);
+    if (linhasInv.length) linhas = [['Inventario', 'Data', 'Usuario', 'Item', 'Categoria', 'Sistema', 'Contado', 'Diferenca']]
+      .concat(linhasInv)
       .map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';'));
   } else if (relatorioAtual === 'caixa') {
     const fech = window._caixaHist || [];

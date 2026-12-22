@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.43"
+VERSAO = "2.44"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3173,7 +3173,9 @@ class Handler(BaseHTTPRequestHandler):
                      " FROM inventario_itens WHERE inventario_id=?"
                      " ORDER BY categoria, nome", (inv["id"],))]}
                 for inv in conn.execute(
-                    "SELECT * FROM inventarios ORDER BY id DESC LIMIT 30")],
+                    "SELECT * FROM inventarios WHERE substr(criado_em,1,10)"
+                    " BETWEEN ? AND ? ORDER BY id DESC LIMIT 60",
+                    (inicio, fim))],
             "custo_estoque": [
                 {"nome": p["nome"], "categoria": p["categoria"],
                  "estoque": p["estoque"], "custo": p["custo"] or 0,
@@ -3197,8 +3199,18 @@ class Handler(BaseHTTPRequestHandler):
     def caixa_estado(self, conn):
         atual = conn.execute(
             "SELECT * FROM caixa WHERE status='aberto' ORDER BY id DESC").fetchone()
-        historico = [dict(r) for r in conn.execute(
-            "SELECT * FROM caixa WHERE status='fechado' ORDER BY id DESC LIMIT 15")]
+        historico = []
+        for r in conn.execute(
+                "SELECT * FROM caixa WHERE status='fechado' ORDER BY id DESC LIMIT 60"):
+            d = dict(r)
+            movs_h = conn.execute(
+                "SELECT tipo, COALESCE(SUM(valor),0) s FROM caixa_mov"
+                " WHERE caixa_id=? GROUP BY tipo", (r["id"],)).fetchall()
+            d["suprimentos"] = round(next((m["s"] for m in movs_h
+                                           if m["tipo"] == "suprimento"), 0), 2)
+            d["sangrias"] = round(next((m["s"] for m in movs_h
+                                        if m["tipo"] == "sangria"), 0), 2)
+            historico.append(d)
         estado = {"atual": None, "historico": historico}
         if atual:
             movs = [dict(r) for r in conn.execute(

@@ -1,21 +1,21 @@
 {
-  "versao": "2.43",
-  "notas": "v2.43: fechamentos caixa por dia.",
+  "versao": "2.44",
+  "notas": "v2.44: inventarios filtro/export + caixa colunas.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "49932519f243a4c919e4e8b7916deddd9d03e154095488d326df082262c5ca9a"
+      "sha256": "e8b611f1054a303cbf4d363fa20f37e7486932af221fd3f60f259e35389a2aa8"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "1c7232598ff5eda56ce51b52976f2c3ecf65420f628ee809077a4a63c555ac0d"
+      "sha256": "6bf8a12d1f49575eed61e35b6cd49934a2a3e07ec34cc347b92be529c9e40968"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "671e2686d666f138ce44e30ec47ebb5fc0b7137d50a72eabd51925654ad32b59"
+      "sha256": "5cc48e9dcd690cb9a6e64fdcaaef40301dc96356d1867e21bb72b6015cedc19c"
     },
     {
       "nome": "iniciar-bar.bat",
