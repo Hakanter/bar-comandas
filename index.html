@@ -653,6 +653,8 @@ async function confirmarLancamento() {
     entradas.push({ produto_id: a, produto2_id: b,
                     qtd: combosAgrupados[chave], meia: true });
   }
+  const obsSel = ($('sel-obs') ? $('sel-obs').value.trim() : '');
+  if (obsSel) entradas.forEach(e => { e.obs = obsSel; });
   if (!entradas.length) return;
   const total = totalSelecao();
   confirmandoLancamento = true;
@@ -1045,10 +1047,17 @@ async function abrirBar() {
 }
 async function fecharBar() {
   if (!confirm('Fechar o bar agora? Será gerado o relatório do dia para conferência.')) return;
-  let d = await api('/api/bar/fechar', {});
+  const maq = prompt('Total da maquininha hoje (opcional, deixe vazio para pular):');
+  const extra = maq && maq.trim() ? { maquininha: num(maq) } : {};
+  let d = await api('/api/bar/fechar', extra);
   if (d.precisa_confirmacao) {
     if (!confirm(d.mensagem)) return;
-    d = await api('/api/bar/fechar', { confirmar: true });
+    d = await api('/api/bar/fechar', { confirmar: true, ...extra });
+  }
+  if (d.ok && d.relatorio && d.relatorio.maquininha) {
+    const mq = d.relatorio.maquininha;
+    aviso(Math.abs(mq.diferenca) < 0.01 ? 'Maquininha bateu com o sistema ✅'
+      : `Maquininha: diferença de ${fmt(mq.diferenca)} para o total recebido`, Math.abs(mq.diferenca) >= 0.01);
   }
   if (d.ok) {
     barEstado = d.bar;
@@ -1278,6 +1287,7 @@ function renderComanda() {
       ${lancarAberto ? seccoesLancamento() : ''}
       ${(() => { const t = totalSelecao(); return t.itens ? `
       <div class="barra-selecao">
+        <input id="sel-obs" placeholder="Observação dos itens (ex.: sem cebola, ponto da carne)" style="width:100%;margin-bottom:8px">
         <div class="resumo-sel">Selecionado (ainda não lançado): ${t.itens} item(ns) · ${fmt(t.valor)}${t.imprimir ? ' · ' + Object.entries(t.destinos).map(([n, q]) => `${q} p/ ${esc(n)}`).join(' · ') : ''}</div>
         <div class="acoes-sel">
           <button class="btn verde" onclick="confirmarLancamento()">${t.imprimir ? '🖨️ Confirmar e imprimir pedidos' : '✓ Confirmar lançamento'}</button>
@@ -2413,7 +2423,11 @@ async function movCaixa(tipo) {
   const valor = prompt(tipo === 'sangria' ? 'Valor da sangria (retirada):' : 'Valor do suprimento:');
   if (valor === null) return;
   const obs = prompt('Observação (opcional):', '') || '';
-  const d = await api('/api/caixa/movimentar', { tipo, valor: num(valor), obs });
+  let d = await api('/api/caixa/movimentar', { tipo, valor: num(valor), obs });
+  if (d.precisa_confirmacao) {
+    if (!confirm(d.mensagem)) return;
+    d = await api('/api/caixa/movimentar', { tipo, valor: num(valor), obs, confirmar: true });
+  }
   if (d.atual) telaCaixa();
 }
 async function fecharCaixa(esperado) {
@@ -2457,7 +2471,10 @@ async function telaRelatorios() {
                             : periodoRelatorio(relPeriodo);
   const d = await api(`/api/relatorio?inicio=${ini}&fim=${fim}`);
   const bar = await api('/api/bar');
-  const fechamentos = bar.historico || [];
+  const fechamentos = (bar.historico || []).filter(f => {
+    const dia = (f.abertura || f.fechamento || '').slice(0, 10);
+    return dia >= ini && dia <= fim;
+  });
   const titulo = RELATORIOS.flatMap(g => g[1]).find(x => x[0] === relatorioAtual)[1];
   const presets = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['7d', 'Últimos 7 dias'],
     ['mes', 'Este mês'], ['30d', 'Últimos 30 dias'], ['90d', 'Últimos 90 dias'],

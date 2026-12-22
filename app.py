@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.32"
+VERSAO = "2.33"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -2543,6 +2543,10 @@ def texto_relatorio_dia(cfg, rel):
     linhas.append(_linha_valor("Comandas fechadas", str(rel["comandas_fechadas"]), L))
     linhas.append(_linha_valor("Ticket medio", _reais(rel["ticket_medio"]), L))
     linhas.append(_linha_valor("Total recebido", _reais(rel["total_recebido"]), L))
+    if rel.get("maquininha"):
+        mq = rel["maquininha"]
+        linhas.append(_linha_valor("Maquininha (informado)", _reais(mq["informado"]), L))
+        linhas.append(_linha_valor("Diferenca maquininha", _reais(mq["diferenca"]), L))
     por_tipo = rel.get("por_tipo") or {}
     if por_tipo:
         salao = por_tipo.get("salao") or {"comandas": 0, "total": 0}
@@ -3821,6 +3825,12 @@ class Handler(BaseHTTPRequestHandler):
                 conn.commit()
                 return self.send_json(self.caixa_estado(conn))
             if path == "/api/caixa/movimentar":
+                if dados.get("tipo") == "sangria" and not dados.get("confirmar"):
+                    cx_atual = caixa_atual(conn)
+                    if cx_atual and _num(dados.get("valor") or 0, 0, 1000000, "valor") > cx_atual["esperado"]:
+                        return self.send_json({"precisa_confirmacao": True,
+                            "mensagem": "A sangria e maior que o dinheiro esperado no caixa ("
+                            + _reais(cx_atual["esperado"]) + "). Registrar mesmo assim?"})
                 atual = conn.execute(
                     "SELECT * FROM caixa WHERE status='aberto'").fetchone()
                 tipo = dados.get("tipo")
@@ -3982,6 +3992,11 @@ class Handler(BaseHTTPRequestHandler):
                     })
                 fechamento = agora()
                 rel = gerar_relatorio_dia(conn, cfg, sessao, fechamento, nome_user)
+                if dados.get("maquininha") is not None:
+                    maq = _num(dados["maquininha"], 0, 10000000, "maquininha")
+                    rel["maquininha"] = {"informado": maq,
+                        "total_recebido": rel["total_recebido"],
+                        "diferenca": round(maq - rel["total_recebido"], 2)}
                 rel_estoque = rel["estoque"]
                 texto_estoque = texto_relatorio_estoque(cfg, rel_estoque)
                 # impressao e historico levam os dois relatorios juntos

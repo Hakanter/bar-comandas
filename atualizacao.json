@@ -1,21 +1,21 @@
 {
-  "versao": "2.32",
-  "notas": "v2.32: corrige relatorios.",
+  "versao": "2.33",
+  "notas": "v2.33: obs item, maquininha, auditoria.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "90440192bba9042c397258d149eba3cf2f03d10b10a294c605168eb85c106173"
+      "sha256": "1c3bd8508951d6ddb03345c482dce73d85a3bb7e6ea84887e53fd3316b36ebca"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "aa848353cd551f98d43123ede0271279260440fad8f6a28e7964855c7fdf8dba"
+      "sha256": "8b9ab14efe03815717c07f186df87197c40ee4998e0fa0022b6827f82ee5b7b8"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "c79964a258c296ff1fdbfc9e1cd4d16ee273d56822ab6a055bdfc28618bc8d7d"
+      "sha256": "81ce84a4e92d4a95af61dbd94c26cf7f5f8e0a3f8a4198c0d845d0d36e552811"
     },
     {
       "nome": "iniciar-bar.bat",
