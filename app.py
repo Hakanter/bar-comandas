@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.15"
+VERSAO = "2.16"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -2562,6 +2562,7 @@ ROTAS_ADMIN = (
     "/api/config", "/api/categorias",
     "/api/impressoras",
     "/api/bar", "/api/atualizacao", "/api/painel",
+    "/api/comandas/cancelar",  # v2.16: cancelar comanda e so do admin
 )
 
 

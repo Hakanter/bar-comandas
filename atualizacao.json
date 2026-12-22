@@ -1,10 +1,10 @@
 {
-  "versao": "2.15",
-  "notas": "v2.15: Cancelar comanda no inicio da tela, acima dos itens.",
+  "versao": "2.16",
+  "notas": "v2.16: Cancelar comanda so para o admin.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "61cb8d0f89472df39bb797769328a48fba12471df45717eddbe385df33084906"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "d3ca8ff36725435ddf41108fd30035cf1c1b1490771f211431ee7351e81ca2ec"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "7f5289b0b72df201edc4d27ce08a4ebc0df5152eb1c3a8f550f2ec323594f048"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "5fe5ae55fdfb5ad410057822735f5715d88c48a7acc93091e49b2cf9c6cc2bf1"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "47a9295441f27e023368b19d31809b36ca792336ed83aa4c320a9cf4104650f3"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "4990f68f27a4864c90644ed92bab36b0af27ba18b471f59d2a220f6251717fdd77e37a"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

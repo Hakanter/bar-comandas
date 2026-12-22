@@ -1249,7 +1249,7 @@ function renderComanda() {
           <input id="cli-entrega" value="${esc(c.entrega_obs || '')}" placeholder="Rua, número, bairro, referência..."></div>
         <button class="btn sec" style="margin:0" onclick="salvarCliente()">Salvar dados da entrega</button>
       </div>` : ''}
-      <button class="btn vermelho" style="margin:0 0 12px" onclick="cancelarComanda()"${c.pagamentos && c.pagamentos.length ? ' disabled style="opacity:.45;margin:0 0 12px" title="Comanda com pagamento parcial não pode ser cancelada"' : ''}>Cancelar comanda${c.pagamentos && c.pagamentos.length ? ' — há pagamento parcial' : ''}</button>
+      ${eu.perfil === 'admin' ? `<button class="btn vermelho" style="margin:0 0 12px" onclick="cancelarComanda()"${c.pagamentos && c.pagamentos.length ? ' disabled style="opacity:.45;margin:0 0 12px" title="Comanda com pagamento parcial não pode ser cancelada"' : ''}>Cancelar comanda${c.pagamentos && c.pagamentos.length ? ' — há pagamento parcial' : ''}</button>` : ''}
       ${c.itens.length ? c.itens.map(i => `
         <div class="linha"><div class="nome">${i.qtd}x ${esc(nomeItem(i))} ${i.pronto_em ? '✅ pronto (' + esc(i.impressora_nome || '') + ')' : i.vai_cozinha ? (i.enviado_cozinha ? '✓ ' + esc(i.impressora_nome || '') : '🕐 ' + esc(i.impressora_nome || '')) : '<span class="obs">· não imprime</span>'}${i.restante_cent === 0 && i.valor_total_cent > 0 ? ' <span class="obs">· ✓ pago</span>' : (i.pago_cent > 0 ? ` <span class="obs">· pago ${fmt(i.pago_valor)} de ${fmt(i.valor_total)}</span>` : '')}
           ${i.obs ? `<div class="obs">${esc(i.obs)}</div>` : ''}</div>
