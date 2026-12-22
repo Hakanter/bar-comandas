@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "1.52"
+VERSAO = "2.0"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -2553,7 +2553,7 @@ ROTAS_ADMIN = (
     "/api/estoque", "/api/usuarios", "/api/caixa", "/api/relatorio",
     "/api/fornecedores", "/api/compras", "/api/config", "/api/categorias",
     "/api/impressoras",
-    "/api/bar", "/api/atualizacao",
+    "/api/bar", "/api/atualizacao", "/api/painel",
 )
 
 
@@ -2701,6 +2701,42 @@ class Handler(BaseHTTPRequestHandler):
             if erro:
                 return
             cfg = config(conn)
+            if path == "/api/painel":
+                # v2.0: painel inicial do admin (cards do dia)
+                hoje = date.today().isoformat()
+                faturamento = round(sum(recebido_por_forma(
+                    conn, inicio=hoje, fim=hoje).values()), 2)
+                comandas_hoje = conn.execute(
+                    "SELECT COUNT(*) c FROM comandas WHERE date(abertura)=?",
+                    (hoje,)).fetchone()["c"]
+                abertas = [dict(x) for x in conn.execute(
+                    "SELECT * FROM comandas WHERE status='aberta'")]
+                mesas_ocupadas = len(abertas)
+                fila = conn.execute(
+                    "SELECT COUNT(*) c FROM itens i JOIN comandas c"
+                    " ON c.id=i.comanda_id WHERE c.status='aberta'"
+                    " AND i.enviado_cozinha=0 AND i.impressora_id IS NOT NULL"
+                ).fetchone()["c"]
+                saldo_aberto = round(sum(
+                    comanda_dict(conn, c, taxa=float(cfg.get("taxa_servico") or 0))["saldo"]
+                    for c in abertas), 2)
+                estoque_baixo = sum(
+                    1 for p in conn.execute("SELECT * FROM produtos WHERE ativo=1")
+                    if situacao_estoque(dict(p)) in ("baixo", "zerado", "negativo"))
+                equipe = conn.execute(
+                    "SELECT COUNT(*) c FROM usuarios WHERE ativo=1").fetchone()["c"]
+                return self.send_json({
+                    "faturamento_hoje": faturamento,
+                    "comandas_hoje": comandas_hoje,
+                    "mesas_ocupadas": mesas_ocupadas,
+                    "mesas_total": int(cfg.get("num_mesas") or 50)
+                        + int(cfg.get("num_mesas_delivery") or 0),
+                    "fila_impressao": fila,
+                    "pagamentos_pendentes": mesas_ocupadas,
+                    "saldo_aberto": round(saldo_aberto, 2),
+                    "estoque_baixo": estoque_baixo,
+                    "equipe_ativa": equipe,
+                    "bar": bar_estado(conn)})
             if path == "/api/mesas":
                 def grade(tipo, total):
                     abertas = {}

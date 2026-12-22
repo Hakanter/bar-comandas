@@ -13,9 +13,35 @@
   header .topo { display: flex; align-items: center; gap: 10px; }
   header h1 { font-size: 17px; flex: 1; }
   header .quem { color: #aaa; font-size: 13px; }
-  nav { display: flex; gap: 7px; overflow-x: auto; padding-top: 10px; }
-  nav button { background: #333; color: #fff; border: 0; padding: 9px 13px; border-radius: 9px; font-size: 14px; cursor: pointer; white-space: nowrap; }
-  nav button.ativo { background: #e8a020; color: #141414; font-weight: 700; }
+  /* v2.0: navegacao lateral fixa (icones), conteudo deslocado */
+  nav#menu { position: fixed; left: 0; top: 34px; bottom: 0; width: 64px;
+    background: #1a1a1a; border-right: 1px solid #2c2c2c; z-index: 20;
+    display: none; flex-direction: column; align-items: stretch;
+    gap: 4px; padding: 10px 6px; overflow-y: auto; }
+  body.com-menu nav#menu { display: flex; }
+  body.com-menu header, body.com-menu main { margin-left: 64px; }
+  nav#menu button { background: transparent; color: #bbb; border: 0;
+    padding: 8px 2px; border-radius: 11px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 9px; font-weight: 600; position: relative; }
+  nav#menu button .icone { font-size: 21px; line-height: 1.1; }
+  nav#menu button.ativo { background: #e8a020; color: #141414; font-weight: 800; }
+  nav#menu .badge { position: absolute; top: 2px; right: 4px; }
+  .painel-topo { margin-bottom: 14px; }
+  .painel-saudacao { font-size: 26px; font-weight: 800; }
+  .painel-data { color: #aaa; font-size: 13px; margin-bottom: 4px; }
+  .painel-data .ponto { color: #7ee2a0; }
+  .painel-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .painel-acoes button { background: #2a2a2a; color: #fff; border: 1px solid #3a3a3a;
+    padding: 9px 14px; border-radius: 99px; font-size: 14px; cursor: pointer; }
+  .painel-acoes button.destaque { background: #e8a020; color: #141414; font-weight: 800; border-color: #e8a020; }
+  .painel-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .painel-card { background: #1f1f1f; border: 1px solid #2c2c2c; border-radius: 14px;
+    padding: 14px; text-align: left; color: #f2f2f2; cursor: pointer; width: 100%; }
+  .painel-card .rotulo { color: #aaa; font-size: 13px; display: flex; justify-content: space-between; }
+  .painel-card .valor { font-size: 26px; font-weight: 800; margin-top: 10px; }
+  .painel-card .detalhe { color: #aaa; font-size: 12px; margin-top: 3px; }
+  .painel-card.alerta { border-color: #7a4a12; }
   .cadastro-botoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
   .cadastro-botoes button { background: #333; color: #fff; border: 0; padding: 13px 10px; border-radius: 10px; font-size: 15px; cursor: pointer; }
   .cadastro-botoes button.ativo { background: #e8a020; color: #141414; font-weight: 700; }
@@ -270,8 +296,8 @@
   <div class="topo"><h1 id="titulo-bar">🍻 Gestão do Bar</h1>
     <span class="quem" id="quem"></span>
     <button class="btn pequeno sec" onclick="sair()">Sair</button></div>
-  <nav id="menu"></nav>
 </header>
+<nav id="menu"></nav>
 <main>
   <div class="aviso" id="aviso"></div>
   <div class="instrucao-mesas" id="aviso-atualizacao" style="display:none"></div>
@@ -632,14 +658,58 @@ function imprimirPedidosNoNavegador(d) {
   setTimeout(() => { $('impressao').innerHTML = ''; }, 1000);
 }
 const TELAS = [
-  ['mesas', 'Mesas', false], ['estoque', 'Estoque', true],
-  ['caixa', 'Caixa', true], ['relatorios', 'Relatórios', true],
-  ['cadastros', 'Cadastros', true], ['config', 'Configurações', true],
+  ['inicio', 'Início', '🏠', true], ['mesas', 'Mesas', '🪑', false],
+  ['estoque', 'Estoque', '📦', true], ['caixa', 'Caixa', '💰', true],
+  ['relatorios', 'Relatórios', '📊', true],
+  ['cadastros', 'Cadastros', '🗂️', true], ['config', 'Config', '⚙️', true],
 ];
 function montarMenu() {
-  $('menu').innerHTML = TELAS.filter(t => !t[2] || eu.perfil === 'admin').map(t =>
+  $('menu').innerHTML = TELAS.filter(t => !t[3] || eu.perfil === 'admin').map(t =>
     `<button class="${tela === t[0] || (tela === 'comanda' && t[0] === 'mesas') ? 'ativo' : ''}"
-      onclick="mostrar('${t[0]}')">${t[1]}${t[0] === 'estoque' && alertasEstoque ? ` <span class="badge">${alertasEstoque}</span>` : ''}</button>`).join('');
+      onclick="mostrar('${t[0]}')" title="${t[1]}"><span class="icone">${t[2]}</span>${t[1]}${t[0] === 'estoque' && alertasEstoque ? `<span class="badge">${alertasEstoque}</span>` : ''}</button>`).join('');
+}
+/* ---------- Painel inicial (v2.0, admin) ---------- */
+async function telaInicio() {
+  const d = await api('/api/painel');
+  if (!d || d.faturamento_hoje === undefined) return;
+  const agora = new Date();
+  const saudacao = agora.getHours() < 12 ? 'Bom dia'
+    : agora.getHours() < 18 ? 'Boa tarde' : 'Boa noite';
+  const data = agora.toLocaleDateString('pt-BR',
+    { weekday: 'long', day: 'numeric', month: 'long' });
+  const card = (rotulo, icone, valor, detalhe, destino, alerta) => `
+    <button class="painel-card${alerta ? ' alerta' : ''}" onclick="mostrar('${destino}')">
+      <span class="rotulo">${rotulo}<span>${icone}</span></span>
+      <div class="valor">${valor}</div>
+      ${detalhe ? `<div class="detalhe">${detalhe}</div>` : ''}
+    </button>`;
+  $('conteudo').innerHTML = `
+    <div class="painel-topo">
+      <div class="painel-data"><span class="ponto">●</span> Em tempo real · ${data}</div>
+      <div class="painel-saudacao">${saudacao}, ${esc(eu.nome)}</div>
+      <div class="painel-acoes">
+        <button class="destaque" onclick="mostrar('mesas')">+ Novo pedido</button>
+        <button onclick="mostrar('mesas')">🪑 Mesas</button>
+        <button onclick="mostrar('estoque')">📦 Estoque</button>
+        <button onclick="mostrar('caixa')">💰 Caixa</button>
+        <button onclick="mostrar('relatorios')">📊 Relatórios</button>
+      </div>
+    </div>
+    <div class="painel-grade">
+      ${card('Faturamento de hoje', '💵', fmt(d.faturamento_hoje), '', 'relatorios')}
+      ${card('Comandas de hoje', '🧾', d.comandas_hoje, '', 'relatorios')}
+      ${card('Mesas ocupadas', '🪑', `${d.mesas_ocupadas} / ${d.mesas_total}`,
+        d.bar && d.bar.aberto ? 'bar aberto' : 'bar fechado', 'mesas')}
+      ${card('Fila de impressão', '🖨️', d.fila_impressao,
+        d.fila_impressao ? 'itens aguardando envio' : 'nada pendente',
+        'mesas', d.fila_impressao > 0)}
+      ${card('Pagamentos pendentes', '⏳', d.pagamentos_pendentes,
+        d.saldo_aberto ? fmt(d.saldo_aberto) + ' em aberto nas mesas' : '',
+        'mesas', d.saldo_aberto > 0)}
+      ${card('Itens com estoque baixo', '📦', d.estoque_baixo, '', 'estoque',
+        d.estoque_baixo > 0)}
+      ${card('Equipe ativa', '👥', d.equipe_ativa, 'usuários cadastrados', 'cadastros')}
+    </div>`;
 }
 async function iniciar() {
   const d = await api('/api/eu');
@@ -652,6 +722,7 @@ async function iniciar() {
 }
 function mostrarLogin() {
   eu = null; atualizacaoAviso = null; renderAvisoAtualizacao();
+  document.body.classList.remove('com-menu');
   $('cabecalho').style.display = 'none';
   $('conteudo').style.display = 'none'; $('tela-login').style.display = '';
   $('versao-login').textContent = 'Versão v' + exibirVersao(versao);
@@ -702,10 +773,11 @@ function renderAvisoAtualizacao() {
 function entrarNaApp() {
   $('tela-login').style.display = 'none'; $('cabecalho').style.display = '';
   $('conteudo').style.display = '';
+  document.body.classList.add('com-menu');
   $('titulo-bar').textContent = '🍻 ' + (cfg.nome_bar || 'Gestão do Bar') + ' · v' + exibirVersao(versao);
   $('quem').textContent = `${eu.nome} (${eu.perfil === 'admin' ? 'admin' : 'garçom'})`;
   renderAvisoAtualizacao();
-  mostrar('mesas');
+  mostrar(eu.perfil === 'admin' ? 'inicio' : 'mesas');
   if (avisoSenhaPadrao) aviso('⚠️ A senha do admin ainda é a padrão (admin123). Troque em Cadastros → Cadastro de Usuários o quanto antes.', true);
   if (eu.perfil === 'admin') api('/api/estoque').then(d => { alertasEstoque = d.alertas || 0; montarMenu(); });
 }
@@ -721,7 +793,7 @@ function mostrar(t) {
   montandoMeia = null; atualizarSheetMeia(); fecharDetalheEstoque(); fecharPagarItens();
   if (t !== 'mesas') modoMesas = null;
   tela = t; montarMenu();
-  ({ mesas: telaMesas, estoque: telaEstoque, caixa: telaCaixa,
+  ({ inicio: telaInicio, mesas: telaMesas, estoque: telaEstoque, caixa: telaCaixa,
      relatorios: telaRelatorios, cadastros: telaCadastros,
      config: telaConfig }[t] || telaMesas)();
 }
