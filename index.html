@@ -2417,7 +2417,9 @@ function renderDetalheUsuario() {
     <p class="obs" style="text-align:center;margin-bottom:12px">${u.perfil === 'admin' ? 'acesso a todas as telas' : 'só mesas e comandas'}</p>
     <div class="form">
       <button class="btn" style="margin:0" onclick="editarUsuario(${u.id})">Editar usuário</button>
-      <button class="btn vermelho" style="margin:0" onclick="excluirUsuario(${u.id})">Excluir usuário</button>
+      ${u.login === 'admin'
+        ? '<button class="btn sec" style="margin:0" disabled>Excluir usuário — admin principal</button>'
+        : `<button class="btn vermelho" style="margin:0" onclick="excluirUsuario(${u.id})">Excluir usuário</button>`}
       <button class="btn sec" style="margin:0" onclick="fecharDetalheUsuario()">Fechar</button>
     </div>`);
   fundo.classList.add('aberto');

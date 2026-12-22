@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.51
+# Sistema de Gestão do Bar — v1.52
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.51) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.52) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.52** — **admin principal não pode ser excluído**: na folha do usuário `admin`, o botão Excluir fica cinza com o motivo, e o servidor recusa a exclusão dele em qualquer caso.
 
 - **v1.51** — **usuários igual aos produtos**: lista enxuta (nome, login e perfil), toque no usuário abre a folha de detalhe com **Editar usuário** (preenche o formulário no topo: nome, perfil e nova senha opcional; login não muda) e **Excluir usuário**. Substitui o desenho da v1.50.
 

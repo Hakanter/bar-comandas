@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "1.51"
+VERSAO = "1.52"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3496,6 +3496,9 @@ class Handler(BaseHTTPRequestHandler):
                                     (dados.get("id"),)).fetchone()
                 if not alvo:
                     return self.send_json({"erro": "usuario nao encontrado"}, 404)
+                if alvo["login"] == "admin":
+                    return self.send_json(
+                        {"erro": "O admin principal nao pode ser excluido."}, 400)
                 if alvo["id"] == user["id"]:
                     return self.send_json(
                         {"erro": "Voce nao pode excluir o proprio usuario."}, 400)

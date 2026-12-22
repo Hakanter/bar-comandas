@@ -1,10 +1,10 @@
 {
-  "versao": "1.51",
-  "notas": "v1.51: usuarios igual aos produtos (lista enxuta, toque abre detalhe com Editar/Excluir). Excluir substitui desativar.",
+  "versao": "1.52",
+  "notas": "v1.52: admin principal nao pode ser excluido (botao cinza com motivo e servidor recusa).",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "6841d3614d247a1fe5ab2a2461170a21bbf4482c6f9b203d3e1be3817fc29e5d"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "f4a1a7e3b06b2011454c06f9ef17d0285d8ec207ce070278f93e73385c26ea4d"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "0a981e132d805858e8ec7f3dba372e247d87a227858464d3f410188d12e79a82"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "5c596ffa379e8ea452698a592028ca627b3a887556e681599593a13abc932119"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "3a54ef43e97e8764819776c05b2e95dcdd377c4e2f85e39e14fc0def3f24c90d"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "22516b3c03bec419a0491af5935fdc6418e0808cc6ba4329f295bcce47a2cffe"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }
