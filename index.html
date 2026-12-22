@@ -2471,157 +2471,112 @@ async function fecharCaixa(esperado) {
   }
 }
 /* ---------- Relatórios ---------- */
+let relatorioAtual = 'diarias', relPeriodo = '7d';
+const RELATORIOS = [
+  ['VENDAS', [['diarias', 'Vendas diárias'], ['contas', 'Todas as contas (livro diário)'],
+    ['item', 'Vendas por item'], ['categoria', 'Vendas por categoria'],
+    ['populares', 'Itens populares'], ['pouca', 'Itens com pouca saída']]],
+  ['ANÁLISES', [['pico', 'Horários de pico']]],
+  ['EQUIPE', [['funcionario', 'Vendas por funcionário']]],
+];
+function periodoRelatorio(preset) {
+  const hoje = new Date(), iso = d => d.toISOString().slice(0, 10);
+  const menos = n => { const d = new Date(hoje); d.setDate(d.getDate() - n); return iso(d); };
+  if (preset === 'hoje') return [iso(hoje), iso(hoje)];
+  if (preset === 'ontem') return [menos(1), menos(1)];
+  if (preset === 'mes') return [iso(hoje).slice(0, 8) + '01', iso(hoje)];
+  if (preset === 'ano') return [iso(hoje).slice(0, 5) + '01-01', iso(hoje)];
+  if (preset === 'tudo') return ['2000-01-01', iso(hoje)];
+  return [menos(Number(preset.replace('d', '')) - 1), iso(hoje)];
+}
 async function telaRelatorios() {
-  const hoje = new Date().toISOString().slice(0, 10);
-  const ini = $('rel-inicio')?.value || hoje, fim = $('rel-fim')?.value || hoje;
+  const [iniPadrao, fimPadrao] = periodoRelatorio(relPeriodo);
+  const ini = relPeriodo === 'custom' && $('rel-inicio') ? $('rel-inicio').value : iniPadrao;
+  const fim = relPeriodo === 'custom' && $('rel-fim') ? $('rel-fim').value : fimPadrao;
   const d = await api(`/api/relatorio?inicio=${ini}&fim=${fim}`);
   const bar = await api('/api/bar');
   const fechamentos = bar.historico || [];
+  const titulo = RELATORIOS.flatMap(g => g[1]).find(x => x[0] === relatorioAtual)[1];
+  const presets = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['7d', 'Últimos 7 dias'],
+    ['mes', 'Este mês'], ['30d', 'Últimos 30 dias'], ['90d', 'Últimos 90 dias'],
+    ['ano', 'Este ano'], ['tudo', 'Todo o período']];
   $('conteudo').innerHTML = `
-    <div class="card"><h2>Relatório de vendas</h2>
-      <div class="filtro-periodo">
-        <div><label>De</label><input type="date" id="rel-inicio" value="${ini}"></div>
-        <div><label>Até</label><input type="date" id="rel-fim" value="${fim}"></div>
-        <button class="btn pequeno" onclick="telaRelatorios()">Buscar</button>
+    <h2 style="font-size:26px;margin-bottom:2px">Relatórios</h2>
+    <p class="obs" style="margin-bottom:12px">Escolha um dia ou período e exporte para CSV (abre no Excel) ou imprima</p>
+    <div class="cardapio-grade">
+      <div class="cardapio-cats">
+        ${RELATORIOS.map(([grupo, itens]) => `
+          <div class="obs" style="text-transform:uppercase;letter-spacing:.05em;margin:10px 0 6px">${grupo}</div>
+          ${itens.map(([id, nome]) => `<button class="cat ${relatorioAtual === id ? 'ativo' : ''}"
+            onclick="relatorioAtual = '${id}'; telaRelatorios()"><span>${nome}</span></button>`).join('')}`).join('')}
       </div>
-      <div class="linha"><div class="nome">Comandas fechadas</div><div>${d.comandas_fechadas}</div></div>
-      <div class="linha"><div class="nome">Ticket médio</div><div>${fmt(d.ticket_medio)}</div></div>
-      ${Object.entries(d.por_forma_pagamento).map(([f, v]) =>
-        `<div class="linha"><div class="nome">${esc(f)}</div><div>${fmt(v)}</div></div>`).join('')}
-      ${d.por_tipo ? `<div class="linha"><div class="nome">Salão (${d.por_tipo.salao.comandas} comandas)</div><div>${fmt(d.por_tipo.salao.total)}</div></div>
-      <div class="linha"><div class="nome">🛵 Delivery (${d.por_tipo.delivery.comandas} comandas)</div><div>${fmt(d.por_tipo.delivery.total)}</div></div>` : ''}
-      <div class="total">Total: ${fmt(d.total_vendido)}</div>
+      <div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          ${presets.map(([id, nome]) => `<button class="btn pequeno ${relPeriodo === id ? '' : 'sec'}"
+            style="margin:0" onclick="relPeriodo = '${id}'; telaRelatorios()">${nome}</button>`).join('')}
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px">
+          <div><label>De</label><input type="date" id="rel-inicio" value="${ini}"></div>
+          <div><label>Até</label><input type="date" id="rel-fim" value="${fim}"></div>
+          <button class="btn pequeno" style="margin:0" onclick="relPeriodo = 'custom'; telaRelatorios()">Buscar</button>
+          <button class="btn pequeno sec" style="margin:0" onclick="window.print()">🖨️ Imprimir</button>
+          <button class="btn pequeno sec" style="margin:0" onclick="exportarRelatorioCSV()">⬇️ CSV</button>
+        </div>
+        <div class="card" style="margin:0"><h2>${titulo}</h2>
+          <div id="relatorio-conteudo">${htmlRelatorio(d)}</div>
+        </div>
+      </div>
     </div>
-    <div class="card"><h2>Vendas por garçom</h2>
-      ${Object.entries(d.por_garcom).length ? Object.entries(d.por_garcom).map(([g, v]) =>
-        `<div class="linha"><div class="nome">${esc(g)}</div>
-         <div>${v.comandas} comandas · ${fmt(v.total)}</div></div>`).join('') : '<p>Sem vendas no período.</p>'}
-    </div>
-    <div class="card"><h2>Produtos mais vendidos</h2>
-      ${d.mais_vendidos.length ? d.mais_vendidos.map(p =>
-        `<div class="linha"><div class="nome">${esc(p.nome)}</div>
-         <div>${p.qtd} un · ${fmt(p.valor)}</div></div>`).join('') : '<p>Sem vendas no período.</p>'}
-    </div>
-    <div class="card"><h2>Comandas fechadas</h2>
-      ${d.comandas.length ? d.comandas.slice().reverse().map(c =>
-        `<div class="linha"><div class="nome">${c.tipo === 'delivery' ? '🛵 Delivery D' + c.mesa : 'Mesa ' + c.mesa}${c.forma_pagamento ? ' · ' + esc(c.forma_pagamento) : ''} · ${esc(c.garcom)}
-         <div class="obs">${c.fechamento}</div></div><div>${fmt(c.total)}</div></div>`).join('')
-        : '<p>Nenhuma comanda fechada no período.</p>'}
-    </div>
-    <div class="card"><h2>Fechamentos do bar (relatório do dia)</h2>
+    <div class="card" style="margin-top:12px"><h2>Fechamentos do bar (relatório do dia)</h2>
       <div id="rel-fechamento-detalhe"></div>
-      ${fechamentos.length ? fechamentos.map(f =>
-        `<div class="linha"><div class="nome">${f.fechamento.slice(0, 10).split('-').reverse().join('/')}
-         ${f.abertura.slice(11, 16)} → ${f.fechamento.slice(11, 16)}
-         <div class="obs">vendeu ${fmt(f.relatorio.total_vendido)} · recebido ${fmt(f.relatorio.total_recebido)}
-         · ${f.relatorio.comandas_fechadas} comandas · fechou ${esc(f.usuario_fechamento)}</div></div>
-         <button class="btn pequeno sec" onclick="verFechamentoBar(${f.id})">Ver / imprimir</button></div>`).join('')
-        : '<p>Nenhum fechamento do bar ainda. Ao fechar o bar na tela de mesas, o relatório do dia fica guardado aqui.</p>'}
+      ${fechamentos.length ? fechamentos.map(f => `
+        <div class="linha"><div class="nome">${f.fechamento.slice(0, 10).split('-').reverse().join('/')}
+          <div class="obs">${esc(f.usuario_fechamento || '')}</div></div>
+          <button class="btn pequeno sec" onclick="verFechamentoBar(${f.id})">Ver</button></div>`).join('')
+        : '<p>Nenhum fechamento registrado ainda.</p>'}
     </div>`;
+  window._relatorioDados = d;
   window._fechamentosBar = fechamentos;
 }
-function verFechamentoBar(id) {
-  const f = (window._fechamentosBar || []).find(x => x.id === id);
-  if (!f) return;
-  $('rel-fechamento-detalhe').innerHTML =
-    `<pre style="white-space:pre-wrap;background:#2a2a2a;padding:12px;border-radius:11px;overflow-x:auto">${esc(f.relatorio_texto)}</pre>
-     <button class="btn sec" onclick="imprimirNoNavegador(window._fechamentosBar.find(x => x.id === ${id}).relatorio_texto)">🖨️ Imprimir relatório completo</button>` +
-    (f.relatorio_estoque_texto
-      ? `<button class="btn sec" onclick="imprimirNoNavegador(window._fechamentosBar.find(x => x.id === ${id}).relatorio_estoque_texto)">🖨️ Imprimir só o estoque</button>`
-      : '');
+function tabelaRelatorio(colunas, linhas) {
+  if (!linhas.length) return '<p class="obs" style="padding:12px 0">Sem dados neste período.</p>';
+  return `<table class="cardapio-tabela"><thead><tr>${colunas.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+    <tbody>${linhas.map(l => `<tr>${l.map((v, i) =>
+      `<td class="${i === l.length - 1 ? 'preco' : ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
-/* ---------- Cadastro de Usuários (igual ao de produtos: lista
-   enxuta, toque abre a folha de detalhe com Editar/Excluir) ---------- */
-let usuarios = [], editandoUsuario = null, detalheUsuarioId = null;
-async function telaUsuarios() {
-  usuarios = (await api('/api/usuarios')).usuarios;
-  const editando = usuarios.find(u => u.id === editandoUsuario) || null;
-  if (editandoUsuario && !editando) editandoUsuario = null;
-  renderCadastro(`
-    <div class="card"><h2>${editando ? 'Editar usuário' : 'Cadastrar usuário'}</h2><div class="form">
-      <input id="u-nome" placeholder="Nome (ex.: João)" value="${editando ? esc(editando.nome) : ''}">
-      <div class="dupla"><input id="u-login" placeholder="Login (ex.: joao)"
-          value="${editando ? esc(editando.login) : ''}" ${editando ? 'disabled' : ''}>
-        <input id="u-senha" placeholder="${editando ? 'Nova senha (vazio = manter)' : 'Senha inicial'}"></div>
-      <select id="u-perfil">
-        <option value="garcom" ${editando && editando.perfil === 'garcom' ? 'selected' : ''}>Garçom (só mesas e comandas)</option>
-        <option value="admin" ${editando && editando.perfil === 'admin' ? 'selected' : ''}>Administrador (todas as telas)</option></select>
-      <button class="btn" onclick="salvarUsuario()">${editando ? 'Salvar alterações' : 'Cadastrar'}</button>
-      ${editando ? '<button class="btn sec" style="margin:0" onclick="cancelarEdicaoUsuario()">Cancelar edição</button>' : ''}
-      </div></div>
-    <div class="card"><h2>Usuários</h2>
-      ${usuarios.map(u => `
-      <button class="estoque-linha" onclick="abrirDetalheUsuario(${u.id})">
-        <span class="nome">${esc(u.nome)}${u.ativo ? '' : '<span class="situacao baixo">desativado</span>'}
-          <span class="obs" style="display:block">login ${esc(u.login)}</span></span>
-        <span class="estoque-saldo" style="font-size:15px">${u.perfil === 'admin' ? 'administrador' : 'garçom'}</span>
-      </button>`).join('')}
-    </div>`);
-  if (detalheUsuarioId) renderDetalheUsuario();
+function htmlRelatorio(d) {
+  const dia = s => s.split('-').reverse().join('/');
+  if (relatorioAtual === 'diarias') return tabelaRelatorio(['Dia', 'Comandas', 'Total'],
+    d.vendas_diarias.map(x => [dia(x.dia), x.comandas, fmt(x.total)]))
+    + `<div class="total">Total: ${fmt(d.total_vendido)} · Ticket médio: ${fmt(d.ticket_medio)}</div>`;
+  if (relatorioAtual === 'contas') return tabelaRelatorio(['Conta', 'Garçom', 'Fechamento', 'Total'],
+    d.comandas.slice().reverse().map(c => [
+      (c.tipo === 'delivery' ? '🛵 Delivery D' + c.mesa : 'Mesa ' + c.mesa),
+      esc(c.garcom), esc(c.fechamento), fmt(c.total)]));
+  if (relatorioAtual === 'item') return tabelaRelatorio(['Item', 'Qtd', 'Valor'],
+    d.por_item.map(x => [esc(x.nome), x.qtd, fmt(x.valor)]));
+  if (relatorioAtual === 'categoria') return tabelaRelatorio(['Categoria', 'Qtd', 'Valor'],
+    d.por_categoria.map(x => [esc(x.categoria), x.qtd, fmt(x.valor)]));
+  if (relatorioAtual === 'populares') return tabelaRelatorio(['Item', 'Qtd', 'Valor'],
+    d.populares.map(x => [esc(x.nome), x.qtd, fmt(x.valor)]));
+  if (relatorioAtual === 'pouca') return tabelaRelatorio(['Item', 'Categoria', 'Qtd vendida'],
+    d.pouca_saida.map(x => [esc(x.nome), esc(x.categoria), x.qtd]));
+  if (relatorioAtual === 'pico') return tabelaRelatorio(['Hora de abertura', 'Comandas', 'Total'],
+    d.horarios_pico.map(x => [x.hora, x.comandas, fmt(x.total)]));
+  return tabelaRelatorio(['Funcionário', 'Comandas', 'Total'],
+    Object.entries(d.por_garcom).map(([g, v]) => [esc(g), v.comandas, fmt(v.total)]));
 }
-async function salvarUsuario() {
-  if (editandoUsuario) {
-    const d = await api('/api/usuarios/editar', { id: editandoUsuario,
-      nome: $('u-nome').value, senha: $('u-senha').value,
-      perfil: $('u-perfil').value });
-    if (d.ok) { editandoUsuario = null; aviso('Usuário atualizado!'); telaUsuarios(); }
-    return;
-  }
-  const d = await api('/api/usuarios', { nome: $('u-nome').value, login: $('u-login').value,
-    senha: $('u-senha').value, perfil: $('u-perfil').value });
-  if (d.id) { aviso('Usuário cadastrado!'); telaUsuarios(); }
-}
-function cancelarEdicaoUsuario() { editandoUsuario = null; telaUsuarios(); }
-function abrirDetalheUsuario(id) {
-  detalheUsuarioId = id;
-  renderDetalheUsuario();
-}
-function fecharDetalheUsuario() {
-  detalheUsuarioId = null;
-  const fundo = $('sheet-usuario-fundo');
-  if (fundo) fundo.classList.remove('aberto');
-  destravarFundoFolha();
-}
-function renderDetalheUsuario() {
-  const fundo = $('sheet-usuario-fundo'), sheet = $('sheet-usuario');
-  const u = usuarios.find(x => x.id === detalheUsuarioId);
-  if (!fundo || !sheet || !u) { fecharDetalheUsuario(); return; }
-  redesenharFolha(sheet, `
-    <div class="puxador"></div>
-    <h2>${esc(u.nome)}${u.ativo ? '' : '<span class="situacao baixo">desativado</span>'}</h2>
-    <p class="obs" style="text-align:center">login ${esc(u.login)}</p>
-    <div class="detalhe-estoque-saldo" style="font-size:22px">${u.perfil === 'admin' ? 'Administrador' : 'Garçom'}</div>
-    <p class="obs" style="text-align:center;margin-bottom:12px">${u.perfil === 'admin' ? 'acesso a todas as telas' : 'só mesas e comandas'}</p>
-    <div class="form">
-      <button class="btn" style="margin:0" onclick="editarUsuario(${u.id})">Editar usuário</button>
-      ${u.login === 'admin'
-        ? '<button class="btn sec" style="margin:0" disabled>Excluir usuário — admin principal</button>'
-        : `<button class="btn vermelho" style="margin:0" onclick="excluirUsuario(${u.id})">Excluir usuário</button>`}
-      <button class="btn sec" style="margin:0" onclick="fecharDetalheUsuario()">Fechar</button>
-    </div>`);
-  fundo.classList.add('aberto');
-  travarFundoFolha();
-}
-function editarUsuario(id) {
-  editandoUsuario = id;
-  fecharDetalheUsuario();
-  telaUsuarios();
-  window.scrollTo(0, 0);
-}
-async function excluirUsuario(id) {
-  const u = usuarios.find(x => x.id === id);
-  if (!confirm(`Excluir o usuário "${u.nome}" (login ${u.login})?
-
-` +
-      'O login deixa de existir e ele é desconectado na hora. ' +
-      'O histórico das comandas dele continua guardado.')) return;
-  const d = await api('/api/usuarios/excluir', { id });
-  if (d.ok) {
-    if (editandoUsuario === id) editandoUsuario = null;
-    fecharDetalheUsuario();
-    aviso('Usuário excluído.');
-    telaUsuarios();
-  }
+function exportarRelatorioCSV() {
+  const tabela = document.querySelector('#relatorio-conteudo table');
+  if (!tabela) { aviso('Sem dados para exportar neste período.', true); return; }
+  const linhas = [...tabela.querySelectorAll('tr')].map(tr =>
+    [...tr.children].map(td => '"' + td.textContent.trim().replace(/"/g, '""') + '"').join(';'));
+  const blob = new Blob(['\ufeff' + linhas.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `relatorio-${relatorioAtual}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 /* ---------- Configurações ---------- */
 let pacoteAtualizacao = null; // { arquivo, versao_pacote, pode_atualizar }

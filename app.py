@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.17"
+VERSAO = "2.18"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3023,7 +3023,53 @@ class Handler(BaseHTTPRequestHandler):
             (inicio, fim))]
         for t in top:
             t["nome"] = nome_item(t)
+        # v2.18: relatorios no layout do Cardapio
+        diarias = {}
+        horarios = {}
+        for c in fechadas:
+            dia = (c["fechamento"] or "")[:10]
+            d = diarias.setdefault(dia, {"dia": dia, "comandas": 0, "total": 0.0})
+            d["comandas"] += 1
+            d["total"] = round(d["total"] + c["total"], 2)
+            hora = (c["abertura"] or "")[11:13]
+            if hora:
+                hh = horarios.setdefault(hora, {"hora": hora + "h",
+                                                "comandas": 0, "total": 0.0})
+                hh["comandas"] += 1
+                hh["total"] = round(hh["total"] + c["total"], 2)
+        por_item = [dict(x) for x in conn.execute(
+            "SELECT i.nome, COALESCE(i.nome2,'') AS nome2,"
+            " COALESCE(i.meia,0) AS meia, SUM(i.qtd) AS qtd,"
+            " SUM(i.qtd*i.preco) AS valor FROM itens i"
+            " JOIN comandas c ON c.id=i.comanda_id"
+            " WHERE c.status='fechada' AND date(c.fechamento) BETWEEN ? AND ?"
+            " GROUP BY i.nome, COALESCE(i.nome2,''), COALESCE(i.meia,0)"
+            " ORDER BY valor DESC", (inicio, fim))]
+        for t in por_item:
+            t["nome"] = nome_item(t)
+            t["valor"] = round(t["valor"], 2)
+        por_categoria = [dict(x) for x in conn.execute(
+            "SELECT COALESCE(p.categoria,'(sem categoria)') AS categoria,"
+            " SUM(i.qtd) AS qtd, SUM(i.qtd*i.preco) AS valor FROM itens i"
+            " JOIN comandas c ON c.id=i.comanda_id"
+            " LEFT JOIN produtos p ON p.id=i.produto_id"
+            " WHERE c.status='fechada' AND date(c.fechamento) BETWEEN ? AND ?"
+            " GROUP BY categoria ORDER BY valor DESC", (inicio, fim))]
+        for t in por_categoria:
+            t["valor"] = round(t["valor"], 2)
+        vendidos = {t["nome"]: t["qtd"] for t in por_item}
+        pouca_saida = sorted(
+            ({"nome": p["nome"], "categoria": p["categoria"],
+              "qtd": vendidos.get(p["nome"], 0)}
+             for p in conn.execute(
+                 "SELECT nome, categoria FROM produtos WHERE ativo=1")),
+            key=lambda x: (x["qtd"], x["nome"]))[:15]
         return {
+            "vendas_diarias": [diarias[k] for k in sorted(diarias)],
+            "por_item": por_item, "por_categoria": por_categoria,
+            "populares": sorted(por_item, key=lambda x: -x["qtd"])[:10],
+            "pouca_saida": pouca_saida,
+            "horarios_pico": [horarios[k] for k in sorted(horarios)],
             "inicio": inicio, "fim": fim,
             "comandas_fechadas": len(fechadas), "total_vendido": total,
             "ticket_medio": round(total_fechadas / len(fechadas), 2) if fechadas else 0,

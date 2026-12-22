@@ -1,21 +1,21 @@
 {
-  "versao": "2.17",
-  "notas": "v2.17: republicacao da v2.16 com manifesto corrigido.",
+  "versao": "2.18",
+  "notas": "v2.18: Relatorios no layout do Cardapio.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "5a5d9a21a06a21401906ca0eae245af8ac8751a10a6564e7860030319b1d45a2"
+      "sha256": "ea0f116a03336723678a6aecf03a465916ea34f827f3622e365e10bb18266105"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "47a9295441f27e023368b19d31809b36ca792336ed83aa4c320a9cf4104650f3"
+      "sha256": "f3fa435cbf1afb601d69a441787bf6325b41eb3ae390bb570db6d4b8fa41e37d"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "9babdf304100b5c17b4332886d0631561a0e7407dd9250f90579eb5912009517"
+      "sha256": "d515839a6fb7621795fb68d6af17907cfbc44d1700c9d792986b7c59648b9fca"
     },
     {
       "nome": "iniciar-bar.bat",
