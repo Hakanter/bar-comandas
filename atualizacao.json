@@ -1,10 +1,10 @@
 {
-  "versao": "2.13",
-  "notas": "v2.13: Cliente pediu a conta so com itens lancados.",
+  "versao": "2.14",
+  "notas": "v2.14: Lancar item recolhivel, recolhido ao abrir a mesa.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "0803f9abee563e6912bcf9544a4ee1e37e5f69f762439802f2f19d3db6da5ea3"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "aa69be5d3197baf209d8084a9a7155d454ccfa9950e0be5ef8b475e142af313e"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "ca95015c65c1ddf9256c55b02397661037d52acce07d6a4d6bc60391a10f13b6"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "e004c8de1643b5a97d49240d73cff35e76cbfa789616807d30964c3952edf3e9"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "c179f2e6065270f112d042d72d3fe2c510d7226295882749475399c00659135f"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "b8c873ad5944c49e7217b28aed0ee082856bcf03efa636e0341920c9c39f89f3"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

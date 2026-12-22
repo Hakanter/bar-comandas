@@ -1223,7 +1223,7 @@ async function clicarMesa(mesa, tipo) {
 async function abrirMesa(mesa, tipo) {
   const d = await api('/api/comandas/abrir', { mesa, tipo: tipo || 'salao' });
   if (!d.comanda) return;
-  comanda = d.comanda; tela = 'comanda'; montandoMeia = null; limparSelecao(); montarMenu();
+  comanda = d.comanda; tela = 'comanda'; montandoMeia = null; limparSelecao(); lancarAberto = false; montarMenu();
   const mm = await api('/api/mesas'); registrarHorarioServidor(mm);
   mesasEstado = (mm.mesas || []).concat(mm.delivery || []);
   const dp = await api('/api/produtos');
@@ -1260,8 +1260,13 @@ function renderComanda() {
       <div class="total">Total: ${fmt(c.total_calculado)}</div>
       <button class="btn verde" id="btn-pendentes-cozinha" onclick="enviarCozinha()"${c.pendentes_cozinha ? '' : ' disabled title="Nenhum item pendente para impressão"'}>🖨️ Enviar pendentes para impressão${c.pendentes_cozinha ? ` (${c.pendentes_cozinha})` : ''}</button>
     </div>
-    <div class="card"><h2>Lançar item</h2>
-      ${seccoesLancamento()}
+    <div class="card">
+      <button class="estoque-categoria" style="padding:0" onclick="lancarAberto = !lancarAberto; renderComandaMantendoRolagem()">
+        <span class="seta">${lancarAberto ? '▾' : '▸'}</span>
+        <span class="nome" style="font-size:20px;font-weight:800">Lançar item</span>
+        ${!lancarAberto ? '<span class="obs">toque para abrir</span>' : ''}
+      </button>
+      ${lancarAberto ? seccoesLancamento() : ''}
       ${(() => { const t = totalSelecao(); return t.itens ? `
       <div class="barra-selecao">
         <div class="resumo-sel">Selecionado (ainda não lançado): ${t.itens} item(ns) · ${fmt(t.valor)}${t.imprimir ? ' · ' + Object.entries(t.destinos).map(([n, q]) => `${q} p/ ${esc(n)}`).join(' · ') : ''}</div>
@@ -1307,6 +1312,7 @@ function renderComanda() {
     </div>`;
   atualizarSheetMeia();
 }
+let lancarAberto = false;  // v2.14: Lançar item recolhido ao abrir a mesa
 function tocarProduto(id, modo) {
   const p = produtos.find(x => x.id === id);
   if (p && p.esgotado_hoje) { aviso(`"${p.nome}" acabou hoje.`, true); return; }
