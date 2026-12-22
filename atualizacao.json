@@ -1,21 +1,21 @@
 {
-  "versao": "2.28",
-  "notas": "v2.28: relatorio custo do estoque.",
+  "versao": "2.29",
+  "notas": "v2.29: rotulos graficos fundo escuro.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "b47972b588a87412999b2d870103a54d8e7796b62c1f7bc3a9c060ca256a1f3e"
+      "sha256": "3508bdcf10735b7f3cdcab9f093ab075c65b8d639aab0d830243d793b4d3e993"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "ec07692b60b5701f286af3d14050edd7afc8230c2f9499d93894760785cdb5a8"
+      "sha256": "4afec201a1e63a28ac111d5772acf916a5a99113222bfdc52eb4461d690fb34e"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "160a6c89c9b2bd9dde98624f5aadb857957edb190fa281f25a82c6bd35c705ea"
+      "sha256": "5c91be5467082325e8bd81497aa382e0c0b0512193534289fa612dc6ed1d23d3"
     },
     {
       "nome": "iniciar-bar.bat",
