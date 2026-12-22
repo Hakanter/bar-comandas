@@ -1,10 +1,10 @@
 {
-  "versao": "2.12",
-  "notas": "v2.12: Cliente pediu a conta imprime a conferencia; Reimprimir so depois de marcar.",
+  "versao": "2.13",
+  "notas": "v2.13: Cliente pediu a conta so com itens lancados.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "028cd07b001969c3eba700d0ba74d8049b36238afc9ec15fb3838d2f4c70e6c6"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "ecefebdbd3ecfb7bb10fdef6a8039ec23500353983de0fb29bb454a45bd231b7"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "e26c8ba4b441aaf97dac71df0c64007c7a4caca4cd36acbcf003487fb1010c96"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "0803f9abee563e6912bcf9544a4ee1e37e5f69f762439802f2f19d3db6da5ea3"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "aa69be5d3197baf209d8084a9a7155d454ccfa9950e0be5ef8b475e142af313e"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "ca95015c65c1ddf9256c55b02397661037d52acce07d6a4d6bc60391a10f13b6"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

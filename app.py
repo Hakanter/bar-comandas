@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.12"
+VERSAO = "2.13"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -4162,6 +4162,11 @@ class Handler(BaseHTTPRequestHandler):
                                    (cid,)).fetchone()
                 if not row or row["status"] != "aberta":
                     return self.send_json({"erro": "comanda nao esta aberta"}, 400)
+                if not row["conta_pedida_em"] and not conn.execute(
+                        "SELECT 1 FROM itens WHERE comanda_id=?",
+                        (cid,)).fetchone():
+                    return self.send_json(
+                        {"erro": "Nada lancado na comanda ainda."}, 400)
                 novo = None if row["conta_pedida_em"] else agora()
                 conn.execute("UPDATE comandas SET conta_pedida_em=? WHERE id=?",
                              (novo, cid))

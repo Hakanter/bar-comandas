@@ -1297,7 +1297,7 @@ function renderComanda() {
           ? '⚠️ Conferência desatualizada: houve alteração depois da impressão. Imprima de novo para fechar.'
           : '🧾 Conferência ainda não impressa: imprima a conferência antes de fechar a mesa.')}</p>
       <div class="acoes-comanda">
-        <button class="btn ${c.conta_pedida_em ? 'verde' : 'sec'}" onclick="alternarContaPedida()">${c.conta_pedida_em ? '✅ Conta pedida — tocar para desmarcar' : '🧾 Cliente pediu a conta'}</button>
+        <button class="btn ${c.conta_pedida_em ? 'verde' : 'sec'}" onclick="alternarContaPedida()"${c.itens.length ? '' : ' disabled style="opacity:.45" title="Nada lançado na comanda"'}>🧾 ${c.conta_pedida_em ? '✅ Conta pedida — tocar para desmarcar' : 'Cliente pediu a conta' + (c.itens.length ? '' : ' — nada lançado')}</button>
         <button class="btn sec" onclick="imprimirConferencia()"${c.conta_pedida_em && c.itens.length ? '' : ' disabled style="opacity:.45" title="Disponível depois de marcar que o cliente pediu a conta"'}>🧾 Reimprimir conferência${c.conta_pedida_em ? ' (pré-conta do cliente)' : ' — marque "Cliente pediu a conta" antes'}</button>
         <button class="btn" onclick="fecharConta()"${c.itens.length ? '' : ' disabled title="Nada lançado na mesa"'}>Fechar conta${c.itens.length ? ' — cobrar saldo de ' + fmt(c.saldo) : ' — nada lançado'}</button>
         <div class="destrutiva">
