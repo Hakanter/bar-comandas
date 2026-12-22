@@ -1,21 +1,21 @@
 {
-  "versao": "2.35",
-  "notas": "v2.35: fechamentos caixa relatorios.",
+  "versao": "2.36",
+  "notas": "v2.36: impressora por item + exportar caixa.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "47cadff214ad5666c22de1a0f7d362babf63f4d7266495de8d9652347dd518c7"
+      "sha256": "f624040d080f771ecaefcb75ecb5e0155a205b5e1aa809c88bd6741c93b14474"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "73d1f43c5942e48a86337208b408a9b2e801de58f2a44f669e8c788d385d3131"
+      "sha256": "1f549b77a440c0d6847aaadef51643480e0123d123909696e295a3fa1848185c"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "260ea3ab485bf611ac012c1de080c530d67cbed0939d016c294c131c05ccece8"
+      "sha256": "b8e8d5d24aa3ddd37a62cc5ea0993921f84c5120b390daebbcd83d4308d90f65"
     },
     {
       "nome": "iniciar-bar.bat",

@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.35"
+VERSAO = "2.36"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -450,6 +450,7 @@ def init_db():
                 ("produtos", "controla_estoque", "INTEGER NOT NULL DEFAULT 1"),
                 ("produtos", "custo", "REAL NOT NULL DEFAULT 0"),
             ("produtos", "validade", "TEXT"),
+            ("produtos", "impressora_id", "INTEGER"),
                 ("produtos", "permite_meia", "INTEGER NOT NULL DEFAULT 0"),
                 ("produtos", "ordem", "INTEGER NOT NULL DEFAULT 999"),
                 # v23: "acabou hoje" (esgotado do dia; volta ao fechar o bar)
@@ -581,6 +582,15 @@ def init_db():
             conn.execute(
                 "UPDATE itens SET impressora_id=?, impressora_nome=? WHERE id=?",
                 (r["impressora_id"], r["imp_nome"] or "", r["id"]))
+        # v2.36: impressora por item; na primeira vez copia o destino
+        # atual da categoria para cada produto (nada muda no uso)
+        if not conn.execute("SELECT 1 FROM config WHERE chave='impressora_por_item'").fetchone():
+            conn.execute(
+                "UPDATE produtos SET impressora_id=(SELECT c.impressora_id"
+                " FROM categorias c WHERE c.nome=produtos.categoria COLLATE NOCASE)"
+                " WHERE impressora_id IS NULL")
+            conn.execute("INSERT INTO config(chave,valor)"
+                         " VALUES('impressora_por_item','1')")
         if conn.execute("SELECT COUNT(*) c FROM usuarios").fetchone()["c"] == 0:
             conn.execute(
                 "INSERT INTO usuarios(nome,login,senha_hash,perfil,criado_em) VALUES(?,?,?,?,?)",
@@ -644,12 +654,20 @@ def _destino_categoria(conn, categoria):
     return dict(r) if r else None
 
 
+def _destino_produto(conn, prod):
+    imp_id = prod["impressora_id"] if "impressora_id" in prod.keys() else None
+    if not imp_id:
+        return None
+    r = conn.execute("SELECT * FROM impressoras WHERE id=?", (imp_id,)).fetchone()
+    return dict(r) if r else None
+
+
 def _destino_item(conn, prod, prod2):
     """Destino de impressao do item: o da primeira metade que imprime
     (meia+meia sai como um item so, numa impressora so)."""
     for p in (prod, prod2):
         if p is not None:
-            destino = _destino_categoria(conn, p["categoria"])
+            destino = _destino_produto(conn, p)
             if destino:
                 return destino
     return None
@@ -3508,6 +3526,26 @@ class Handler(BaseHTTPRequestHandler):
                 conn.commit()
                 return self.send_json({"ok": True, "nome": nome,
                                        "impressora_id": imp_id})
+            if path == "/api/produtos/impressora":
+                prod = conn.execute("SELECT * FROM produtos WHERE id=?",
+                                    (dados.get("id"),)).fetchone()
+                if not prod:
+                    return self.send_json({"erro": "produto nao encontrado"}, 404)
+                imp_id = dados.get("impressora_id")
+                imp_nome = None
+                if imp_id in (None, "", 0, "0"):
+                    imp_id = None
+                else:
+                    imp = conn.execute("SELECT nome FROM impressoras WHERE id=?",
+                                       (imp_id,)).fetchone()
+                    if not imp:
+                        return self.send_json({"erro": "impressora nao encontrada"}, 400)
+                    imp_nome = imp["nome"]
+                conn.execute("UPDATE produtos SET impressora_id=? WHERE id=?",
+                             (imp_id, prod["id"]))
+                conn.commit()
+                return self.send_json({"ok": True, "nome": prod["nome"],
+                                       "impressora_nome": imp_nome})
             if path == "/api/categorias/impressora":
                 cat = conn.execute("SELECT * FROM categorias WHERE id=?",
                                    (dados.get("id"),)).fetchone()

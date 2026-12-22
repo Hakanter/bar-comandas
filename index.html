@@ -1931,12 +1931,8 @@ function renderProdutosLista() {
     </div>`).join('');
     return;
   }
-  const destino = p => {
-    const c = categorias.find(x => x.nome === p.categoria);
-    if (!c) return '—';
-    return `<select class="estacao-sel" title="Estação (impressora) da categoria ${esc(c.nome)}"
-      onchange="definirImpressoraCategoria(${c.id}, this.value)">${opcoesImpressora(c.impressora_id)}</select>`;
-  };
+  const destino = p => `<select class="estacao-sel" title="Estação (impressora) deste item"
+      onchange="definirImpressoraProduto(${p.id}, this.value)">${opcoesImpressora(p.impressora_id)}</select>`;
   el.innerHTML = `<table class="cardapio-tabela"><thead><tr>
       <th>Item</th><th class="col-cat">Categoria</th><th class="col-est">Estação</th>
       <th>Preço</th><th></th></tr></thead><tbody>
@@ -1988,8 +1984,8 @@ async function adicionarCategoria() {
     telaProdutos();
   }
 }
-async function definirImpressoraCategoria(id, impId) {
-  const d = await api('/api/categorias/impressora',
+async function definirImpressoraProduto(id, impId) {
+  const d = await api('/api/produtos/impressora',
     { id, impressora_id: impId ? Number(impId) : null });
   if (d.ok) {
     aviso(d.impressora_nome
@@ -2465,6 +2461,7 @@ async function telaRelatorios() {
   const d = await api(`/api/relatorio?inicio=${ini}&fim=${fim}`);
   const bar = await api('/api/bar');
   const caixaHist = relatorioAtual === 'caixa' ? ((await api('/api/caixa')).historico || []) : [];
+  window._caixaHist = caixaHist.filter(c => (c.abertura || '').slice(0, 10) >= ini && (c.abertura || '').slice(0, 10) <= fim);
   const fechamentos = (bar.historico || []).filter(f => {
     const dia = (f.abertura || f.fechamento || '').slice(0, 10);
     return dia >= ini && dia <= fim;
@@ -2568,6 +2565,14 @@ function exportarRelatorioCSV() {
         (m.criado_em || '').slice(11, 16), m.nome, TIPO_MOV[m.tipo] || m.tipo,
         String(m.qtd).replace('.', ','), String(m.saldo_apos).replace('.', ','),
         m.usuario || '', m.obs || '']))
+      .map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';'));
+  } else if (relatorioAtual === 'caixa') {
+    const fech = window._caixaHist || [];
+    if (fech.length) linhas = [['Abertura', 'Fechamento', 'Vendas', 'Esperado', 'Contado', 'Diferenca']]
+      .concat(fech.map(c => [c.abertura, c.fechamento,
+        String(c.total_vendas).replace('.', ','), String(c.esperado_dinheiro).replace('.', ','),
+        c.contado === null || c.contado === undefined ? '' : String(c.contado).replace('.', ','),
+        c.diferenca === null || c.diferenca === undefined ? '' : String(c.diferenca).replace('.', ',')]))
       .map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';'));
   } else if (relatorioAtual === 'diarios') {
     const fech = window._fechamentosBar || [];
