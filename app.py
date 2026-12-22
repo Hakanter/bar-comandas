@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.11"
+VERSAO = "2.12"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -4147,8 +4147,7 @@ class Handler(BaseHTTPRequestHandler):
                 if row["status"] == "aberta":
                     conn.execute(
                         "UPDATE comandas SET conferencia_em=?,"
-                        " conferencia_usuario=?, conferencia_hash=?,"
-                        " conta_pedida_em=NULL WHERE id=?",
+                        " conferencia_usuario=?, conferencia_hash=? WHERE id=?",
                         (agora(), nome_user, _hash_conferencia(c), cid))
                     conn.commit()
                     row = conn.execute("SELECT * FROM comandas WHERE id=?",

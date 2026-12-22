@@ -1298,7 +1298,7 @@ function renderComanda() {
           : '🧾 Conferência ainda não impressa: imprima a conferência antes de fechar a mesa.')}</p>
       <div class="acoes-comanda">
         <button class="btn ${c.conta_pedida_em ? 'verde' : 'sec'}" onclick="alternarContaPedida()">${c.conta_pedida_em ? '✅ Conta pedida — tocar para desmarcar' : '🧾 Cliente pediu a conta'}</button>
-        <button class="btn sec" onclick="imprimirConferencia()"${c.itens.length ? '' : ' disabled title="Nada lançado na mesa"'}>🧾 Imprimir conferência${c.itens.length ? ' (pré-conta do cliente)' : ' — nada lançado'}</button>
+        <button class="btn sec" onclick="imprimirConferencia()"${c.conta_pedida_em && c.itens.length ? '' : ' disabled style="opacity:.45" title="Disponível depois de marcar que o cliente pediu a conta"'}>🧾 Reimprimir conferência${c.conta_pedida_em ? ' (pré-conta do cliente)' : ' — marque "Cliente pediu a conta" antes'}</button>
         <button class="btn" onclick="fecharConta()"${c.itens.length ? '' : ' disabled title="Nada lançado na mesa"'}>Fechar conta${c.itens.length ? ' — cobrar saldo de ' + fmt(c.saldo) : ' — nada lançado'}</button>
         <div class="destrutiva">
           <button class="btn vermelho" onclick="cancelarComanda()"${c.pagamentos && c.pagamentos.length ? ' disabled title="Comanda com pagamento parcial não pode ser cancelada"' : ''}>Cancelar comanda${c.pagamentos && c.pagamentos.length ? ' — há pagamento parcial' : ''}</button>
@@ -1746,13 +1746,19 @@ async function fecharConta() {
   } finally { fechandoConta = false; }
 }
 async function alternarContaPedida() {
+  const jaPedida = !!comanda.conta_pedida_em;
   const d = await api('/api/comandas/conta-pedida', { comanda_id: comanda.id });
-  if (d.comanda) {
-    comanda = d.comanda;
-    aviso(d.conta_pedida_em ? '🧾 Conta pedida marcada: a mesa fica destacada na grade.'
-                            : 'Marca de conta pedida removida.');
+  if (!d.comanda) return;
+  comanda = d.comanda;
+  if (jaPedida) {
+    aviso('Marca de conta pedida removida.');
     renderComandaMantendoRolagem();
+    return;
   }
+  // v2.12: pedir a conta ja imprime a conferencia
+  aviso('🧾 Conta pedida: imprimindo a conferência…');
+  renderComandaMantendoRolagem();
+  await imprimirConferencia();
 }
 async function cancelarComanda() {
   if (!confirm('Cancelar esta comanda sem cobrar?')) return;

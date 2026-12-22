@@ -1,10 +1,10 @@
 {
-  "versao": "2.11",
-  "notas": "v2.11: status conta pedida (mesa laranja na grade, limpa ao imprimir conferencia).",
+  "versao": "2.12",
+  "notas": "v2.12: Cliente pediu a conta imprime a conferencia; Reimprimir so depois de marcar.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "fdcd3ee576f67c0c3c66ec28c41ce9b9e2a799c2c7dcdeba9ea7ec33c77b118c"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "0904a6155349ab3c4dab284da0af27ba18b471f59d2a220f6251717fdd77e37a"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "c9a3457f0003443fc7ef1d489c054d7523d0f7ce457fb30d209a72e6ce5e5a57"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "028cd07b001969c3eba700d0ba74d8049b36238afc9ec15fb3838d2f4c70e6c6"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "ecefebdbd3ecfb7bb10fdef6a8039ec23500353983de0fb29bb454a45bd231b7"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "e26c8ba4b441aaf97dac71df0c64007c7a4caca4cd36acbcf003487fb1010c96"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

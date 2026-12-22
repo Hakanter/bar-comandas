@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.11
+# Sistema de Gestão do Bar — v2.12
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.11) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.12) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v2.12** — **"Cliente pediu a conta" já imprime a conferência** e marca a mesa; o botão de impressão vira **Reimprimir conferência**, disponível só depois de marcar a conta pedida (antes fica cinza, com o motivo no botão). A marca fica até desmarcar ou fechar a mesa.
 
 - **v2.11** — **status "conta pedida"**: botão **🧾 Cliente pediu a conta** na comanda; a mesa fica **laranja na grade** com "🧾 conta pedida há X min" e entra na contagem do painel inicial. Imprimir a conferência atende o pedido e limpa a marca; tocar de novo desmarca.
 
