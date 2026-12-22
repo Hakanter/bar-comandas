@@ -1,21 +1,21 @@
 {
-  "versao": "2.48",
-  "notas": "v2.48: corrige lote/cronometro/entregue.",
+  "versao": "2.49",
+  "notas": "v2.49: somatorio producao + fundo caixa.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "7dfc2a55c4a49d8d6fccb8fcdfd7fe9241a28743015db450b7328abdf64891a8"
+      "sha256": "2ee0bc0c460ac38b2548211f81a71071c672d683520dca678d666ba66fe9946f"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "cb1edc42e4b9679673e1cc720d2510b3578ce1cd16f222143862cb4cb244a475"
+      "sha256": "34ec0781c86f8571dece832866d1e1d7926490a8c9a4c3d8e4f03ca196fe7ad7"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "55d6ed147b4ac9e02b297fb9c90bfb7a763caa3cd250c2006f5ad6f671a79d0a"
+      "sha256": "9e728cb60562a9243e66c790623ff17444b8b7b5669071906e3fbf118fb6d142"
     },
     {
       "nome": "iniciar-bar.bat",

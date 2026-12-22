@@ -78,6 +78,11 @@
     padding: 8px 14px; border-radius: 99px; font-size: 14px; cursor: pointer; }
   .prod-filtros button.ativo { background: #e8a020; color: #141414; font-weight: 800; border-color: #e8a020; }
   .prod-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .prod-layout { display: grid; grid-template-columns: 220px 1fr; gap: 14px; align-items: start; }
+  .prod-soma { background: #1c1c1c; border: 1px solid #333; border-radius: 14px; padding: 12px; }
+  .prod-soma h3 { margin: 0 0 8px; font-size: 15px; }
+  .prod-soma .linha { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #2a2a2a; }
+  @media (max-width: 760px) { .prod-layout { grid-template-columns: 1fr; } }
   .prod-ticket { background: #1f1f1f; border: 2px solid #2a7d3b; border-radius: 14px; padding: 14px; }
   .prod-ticket.ambar { border-color: #e8a020; }
   .prod-ticket.vermelho { border-color: #c0392b; }
@@ -914,7 +919,18 @@ async function telaProducao() {
   if (filtroProducao && !destinos.includes(filtroProducao)) filtroProducao = '';
   const tickets = d.tickets.filter(t => !filtroProducao || t.destino === filtroProducao);
   const esperaMin = t => minutosDesde(t.quando || t.desde);
+  const somaItens = {};
+  for (const t of tickets) for (const i of t.itens)
+    somaItens[i.nome] = (somaItens[i.nome] || 0) + i.qtd;
+  const somaLista = Object.entries(somaItens).sort((a, b) => b[1] - a[1]);
   $('conteudo').innerHTML = `
+    <div class="prod-layout">
+    <div class="prod-soma"><h3>Porções pedidas</h3>
+      ${somaLista.length ? somaLista.map(([nome, q]) =>
+        `<div class="linha"><span>${esc(nome)}</span><b>${q}x</b></div>`).join('')
+        : '<p class="obs">Nada pedido agora.</p>'}
+    </div>
+    <div>
     <h2 style="margin-bottom:10px">👨‍🍳 Produção</h2>
     <div class="prod-filtros">
       <button class="${!filtroProducao ? 'ativo' : ''}" onclick="filtrarProducao('')">Todos (${d.tickets.length})</button>
@@ -932,7 +948,8 @@ async function telaProducao() {
         <button class="btn verde" style="margin-top:12px"
           onclick="marcarPronto(${t.comanda_id}, ${argJS(t.destino)}, ${argJS(t.desde)})">✅ Pronto</button>
       </div>`; }).join('')}</div>`
-    : '<div class="card"><p>Nada na fila de produção. 🎉</p></div>'}`;
+    : '<div class="card"><p>Nada na fila de produção. 🎉</p></div>'}
+    </div></div>`;
   if (timerProducao) clearInterval(timerProducao);
   timerProducao = setInterval(() => { if (tela === 'producao') telaProducao(); }, 15000);
 }
@@ -2605,8 +2622,8 @@ function htmlRelatorio(d) {
       </button>`;
       if (!aberta) return cab;
       return cab + tabelaRelatorio(
-        ['Abertura → Fechamento', 'Entradas (vendas + suprimentos)', 'Saídas (sangrias)', 'Esperado', 'Fechamento (contado)', 'Diferença'],
-        itens.map(c => [`${c.abertura} → ${c.fechamento}`,
+        ['Abertura → Fechamento', 'Fundo de troco', 'Entradas (vendas + suprimentos)', 'Saídas (sangrias)', 'Esperado', 'Fechamento (contado)', 'Diferença'],
+        itens.map(c => [`${c.abertura} → ${c.fechamento}`, fmt(c.fundo || 0),
           fmt((c.total_vendas || 0) + (c.suprimentos || 0)), fmt(c.sangrias || 0),
           fmt(c.esperado_dinheiro),
           c.contado === null || c.contado === undefined ? '—' : fmt(c.contado),
@@ -2671,9 +2688,12 @@ function exportarRelatorioCSV() {
       .map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';'));
   } else if (relatorioAtual === 'caixa') {
     const fech = window._caixaHist || [];
-    if (fech.length) linhas = [['Abertura', 'Fechamento', 'Vendas', 'Esperado', 'Contado', 'Diferenca']]
+    if (fech.length) linhas = [['Abertura', 'Fechamento', 'Fundo de troco', 'Entradas', 'Saidas', 'Esperado', 'Contado', 'Diferenca']]
       .concat(fech.map(c => [c.abertura, c.fechamento,
-        String(c.total_vendas).replace('.', ','), String(c.esperado_dinheiro).replace('.', ','),
+        String(c.fundo || 0).replace('.', ','),
+        String((c.total_vendas || 0) + (c.suprimentos || 0)).replace('.', ','),
+        String(c.sangrias || 0).replace('.', ','),
+        String(c.esperado_dinheiro).replace('.', ','),
         c.contado === null || c.contado === undefined ? '' : String(c.contado).replace('.', ','),
         c.diferenca === null || c.diferenca === undefined ? '' : String(c.diferenca).replace('.', ',')]))
       .map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';'));
