@@ -930,7 +930,7 @@ async function telaProducao() {
         <div class="obs">${esc(t.destino)}${t.garcom ? ' · garçom ' + esc(t.garcom) : ''}${t.cliente ? ' · ' + esc(t.cliente) : ''}</div>
         ${t.itens.map(i => `<div class="item">${i.qtd}x ${esc(i.nome)}${i.obs ? `<div class="obs">OBS: ${esc(i.obs)}</div>` : ''}${i.impresso ? '' : '<div class="obs baixo">🕐 ainda não impresso</div>'}</div>`).join('')}
         <button class="btn verde" style="margin-top:12px"
-          onclick="marcarPronto(${t.comanda_id}, ${argJS(t.destino)})">✅ Pronto</button>
+          onclick="marcarPronto(${t.comanda_id}, ${argJS(t.destino)}, ${argJS(t.desde)})">✅ Pronto</button>
       </div>`; }).join('')}</div>`
     : '<div class="card"><p>Nada na fila de produção. 🎉</p></div>'}`;
   if (timerProducao) clearInterval(timerProducao);
@@ -938,11 +938,11 @@ async function telaProducao() {
 }
 function filtrarProducao(destino) { filtroProducao = destino; telaProducao(); }
 async function marcarEntregue(comandaId, destino) {
-  const d = await api('/api/producao/entregue', { comanda_id: comandaId, destino });
+  const d = await api('/api/producao/entregue', { comanda_id: comandaId, destino, desde });
   if (d.ok) { aviso('Pedido entregue, baixa feita!'); telaInicio(); }
 }
-async function marcarPronto(comandaId, destino) {
-  const d = await api('/api/producao/pronto', { comanda_id: comandaId, destino });
+async function marcarPronto(comandaId, destino, desde) {
+  const d = await api('/api/producao/pronto', { comanda_id: comandaId, destino, desde });
   if (d.ok) { aviso('Pedido pronto! O garçom vê na comanda.'); telaProducao(); }
 }
 /* ---------- Mesas e comandas ---------- */

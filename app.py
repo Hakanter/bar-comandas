@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.45"
+VERSAO = "2.46"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -2882,7 +2882,7 @@ class Handler(BaseHTTPRequestHandler):
                         " WHERE c.status='aberta' AND i.entregue_em IS NULL"
                         " AND COALESCE(i.impressora_nome,'')<>''"
                         " ORDER BY i.criado_em, i.id"):
-                    chave = (i["comanda_id"], i["impressora_nome"])
+                    chave = (i["comanda_id"], i["impressora_nome"], i["criado_em"])
                     t = _tickets.setdefault(chave, {
                         "comanda_id": i["comanda_id"], "destino": i["impressora_nome"],
                         "rotulo": rotulo_mesa(i["mesa"], i["tipo"] or "salao"),
@@ -3904,16 +3904,20 @@ class Handler(BaseHTTPRequestHandler):
                 cur = conn.execute(
                     "UPDATE itens SET entregue_em=?,"
                     " pronto_em=COALESCE(pronto_em, ?) WHERE comanda_id=?"
-                    " AND impressora_nome=? AND entregue_em IS NULL",
+                    " AND impressora_nome=? AND entregue_em IS NULL"
+                    + (" AND criado_em=?" if dados.get("desde") else ""),
                     (agora(), agora(), dados.get("comanda_id"),
-                     dados.get("destino")))
+                     dados.get("destino"))
+                    + ((dados.get("desde"),) if dados.get("desde") else ()))
                 conn.commit()
                 return self.send_json({"ok": True, "entregues": cur.rowcount})
             if path == "/api/producao/pronto":
                 cur = conn.execute(
                     "UPDATE itens SET pronto_em=? WHERE comanda_id=?"
-                    " AND impressora_nome=? AND pronto_em IS NULL",
-                    (agora(), dados.get("comanda_id"), dados.get("destino")))
+                    " AND impressora_nome=? AND pronto_em IS NULL"
+                    + (" AND criado_em=?" if dados.get("desde") else ""),
+                    (agora(), dados.get("comanda_id"), dados.get("destino"))
+                    + ((dados.get("desde"),) if dados.get("desde") else ()))
                 conn.commit()
                 return self.send_json({"ok": True, "prontos": cur.rowcount})
 

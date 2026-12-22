@@ -1,21 +1,21 @@
 {
-  "versao": "2.45",
-  "notas": "v2.45: cabecalho admin livre.",
+  "versao": "2.46",
+  "notas": "v2.46: producao por lancamento.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "ced76180ce195dd6cfd390af2c508b97c224a8905dafd222ff3fd8ff31bfee9f"
+      "sha256": "ce8e352171fb2c5d373426cef687254a4ceb6ed46842618104342f170a816f28"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "b2439b107d72e14d1e9cdeff574763b319bfc26240e68c0adcb808c0bfa516a2"
+      "sha256": "3015c3d273dd2bd6c0ecffcb91f263f51be365eb08cfd6f5ec4a7165854ab937"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "012cb8e075f100aee187ecd107d035a5b6452055714d34f3b8669fa9381b5cd9"
+      "sha256": "9044fc1484d7847b20b3b94b906f483bac1ea943b10890b3a32fda709bc922a3"
     },
     {
       "nome": "iniciar-bar.bat",
