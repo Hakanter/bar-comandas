@@ -2165,13 +2165,15 @@ async function telaEstoque() {
       <button class="card" style="margin:0;text-align:left;cursor:pointer" onclick="filtroEstoque.atalho = 'vencendo'; categoriasEstoqueAbertas = {}; telaEstoque()">
         <div style="font-size:24px;font-weight:700;color:${r.vencendo_3d ? '#ff6b6b' : '#fff'}">${r.vencendo_3d || 0}</div><div class="obs">Vence em 3 dias</div></button>
     </div>
-    <div class="card"><h2>📦 Estoque ${estoqueDados.alertas ? `<span class="baixo">· ${estoqueDados.alertas} em alerta</span>` : ''}</h2>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <h2 style="margin:0">📦 Estoque ${estoqueDados.alertas ? `<span class="baixo">· ${estoqueDados.alertas} em alerta</span>` : ''}</h2>
+      <button class="btn pequeno ${modoInventario ? '' : 'sec'}" style="margin:0" onclick="alternarInventario()">${modoInventario ? '✅ Concluir inventário' : '📋 Inventário'}</button>
+    </div>
       <p class="obs">${r.total_itens ?? 0} itens (${r.controlados ?? 0} controlados)${r.itens_com_custo ? ` · valor em estoque ${fmt(r.valor_estoque)}` : ''}
         · toque numa categoria para abrir os itens e num produto para entrada, ajuste, histórico e custo/mínimo.</p>
       <div style="display:flex;gap:8px;margin-top:10px">
         <input id="est-busca" style="flex:1" placeholder="🔎 Buscar por nome..." value="${esc(filtroEstoque.busca)}"
                oninput="filtroEstoque.busca = this.value; categoriasEstoqueAbertas = {}; renderEstoqueLista()">
-        <button class="btn pequeno ${modoInventario ? '' : 'sec'}" style="align-self:center" onclick="alternarInventario()">${modoInventario ? '✅ Concluir inventário' : '📋 Inventário'}</button>
         <button class="btn pequeno sec" style="align-self:center" onclick="alternarFiltrarEstoque()">Filtrar${filtroEstoque.categoria || filtroEstoque.ordem !== 'nome' ? ' •' : ''}</button>
       </div>
       ${filtrarEstoqueAberto ? `<div class="dupla" style="margin-top:9px">
@@ -2241,6 +2243,7 @@ function alternarFiltrarEstoque() {
 }
 function produtosEstoqueFiltrados() {
   let lista = (estoqueDados ? estoqueDados.produtos : []).slice();
+  if (modoInventario) lista = lista.filter(p => p.controla_estoque);
   const busca = filtroEstoque.busca.trim().toLowerCase();
   if (busca) lista = lista.filter(p => p.nome.toLowerCase().includes(busca));
   if (filtroEstoque.categoria) lista = lista.filter(p => p.categoria === filtroEstoque.categoria);

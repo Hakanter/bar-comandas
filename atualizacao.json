@@ -1,21 +1,21 @@
 {
-  "versao": "2.40",
-  "notas": "v2.40: inventarios por dia recolhidos.",
+  "versao": "2.41",
+  "notas": "v2.41: botao inventario topo + filtro.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "938be27deba1045338ededfa84b065302d5a67fc7f8ba0c2c697aca2707a769a"
+      "sha256": "dd449fa648e4fe15f00ee1381ab44a0a79c3cc603f2549a37640b81e3a466900"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "c9340193f84f9398e718cfd415125ffd2cf5013a5826563fd04393a7577820b5"
+      "sha256": "e6d3243f1f7666f4755c81c9bd14af77f89b7e43ad0a03895b3dd8d566f5a616"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "a209db03bf0e6fc861ba442dc1a409e4fa758340c6b0deb40f2aa58b20a91535"
+      "sha256": "f2953ffe328c9139f4cd1793ff718a787604fa7685c78901aa8b6b917679538f"
     },
     {
       "nome": "iniciar-bar.bat",
