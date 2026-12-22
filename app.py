@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.2"
+VERSAO = "2.3"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -461,6 +461,8 @@ def init_db():
                 ("itens", "impressora_nome", "TEXT"),
                 # v2.1: tela de producao marca item pronto
                 ("itens", "pronto_em", "TEXT"),
+                # v2.3: baixa de entrega a partir do painel inicial
+                ("itens", "entregue_em", "TEXT"),
                 ("itens", "meia", "INTEGER NOT NULL DEFAULT 0"),
                 ("itens", "produto2_id", "INTEGER"),
                 ("itens", "nome2", "TEXT DEFAULT ''"),
@@ -2757,6 +2759,27 @@ class Handler(BaseHTTPRequestHandler):
                         "id": c["id"], "rotulo": rotulo_mesa(c["mesa"], c["tipo"] or "salao"),
                         "tipo": c["tipo"] or "salao", "status": c["status"],
                         "total": d["total_calculado"], "saldo": d["saldo"]})
+                producao_pendentes = []
+                _tickets = {}
+                for i in conn.execute(
+                        "SELECT i.comanda_id, i.nome, i.nome2, i.qtd,"
+                        " i.impressora_nome, i.criado_em, i.pronto_em,"
+                        " c.mesa, c.tipo FROM itens i"
+                        " JOIN comandas c ON c.id=i.comanda_id"
+                        " WHERE c.status='aberta' AND i.entregue_em IS NULL"
+                        " AND COALESCE(i.impressora_nome,'')<>''"
+                        " ORDER BY i.criado_em, i.id"):
+                    chave = (i["comanda_id"], i["impressora_nome"])
+                    t = _tickets.setdefault(chave, {
+                        "comanda_id": i["comanda_id"], "destino": i["impressora_nome"],
+                        "rotulo": rotulo_mesa(i["mesa"], i["tipo"] or "salao"),
+                        "tipo": i["tipo"] or "salao", "desde": i["criado_em"],
+                        "pronto": True, "itens": []})
+                    if not i["pronto_em"]:
+                        t["pronto"] = False
+                    t["itens"].append(f'{i["qtd"]}x {i["nome"]}'
+                                      + ((" + " + i["nome2"]) if i["nome2"] else ""))
+                producao_pendentes = list(_tickets.values())
                 canais = {t: conn.execute(
                     "SELECT COUNT(*) c FROM comandas WHERE date(abertura)=?"
                     " AND COALESCE(tipo,'salao')=?", (hoje, t)).fetchone()["c"]
@@ -2764,6 +2787,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({
                     "serie_14d": serie, "fila_estados": fila_estados,
                     "pedidos_recentes": pedidos, "canais_hoje": canais,
+                    "producao_pendentes": producao_pendentes,
                     "faturamento_hoje": faturamento,
                     "comandas_hoje": comandas_hoje,
                     "mesas_ocupadas": mesas_ocupadas,
@@ -2783,7 +2807,7 @@ class Handler(BaseHTTPRequestHandler):
                     " i.enviado_cozinha, i.impressora_nome, i.criado_em,"
                     " c.mesa, c.tipo, c.garcom, c.cliente_nome"
                     " FROM itens i JOIN comandas c ON c.id=i.comanda_id"
-                    " WHERE c.status='aberta' AND i.pronto_em IS NULL"
+                    " WHERE c.status='aberta' AND i.pronto_em IS NULL AND i.entregue_em IS NULL"
                     " AND COALESCE(i.impressora_nome,'')<>''"
                     " ORDER BY i.criado_em, i.id")]
                 tickets = {}
@@ -3615,6 +3639,16 @@ class Handler(BaseHTTPRequestHandler):
                 conn.commit()
                 return self.send_json({"ok": True})
 
+            if path == "/api/producao/entregue":
+                # v2.3: baixa do painel inicial (entregue na mesa)
+                cur = conn.execute(
+                    "UPDATE itens SET entregue_em=?,"
+                    " pronto_em=COALESCE(pronto_em, ?) WHERE comanda_id=?"
+                    " AND impressora_nome=? AND entregue_em IS NULL",
+                    (agora(), agora(), dados.get("comanda_id"),
+                     dados.get("destino")))
+                conn.commit()
+                return self.send_json({"ok": True, "entregues": cur.rowcount})
             if path == "/api/producao/pronto":
                 cur = conn.execute(
                     "UPDATE itens SET pronto_em=? WHERE comanda_id=?"

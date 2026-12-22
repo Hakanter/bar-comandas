@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.2
+# Sistema de Gestão do Bar — v2.3
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.2) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.3) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v2.3** — **painel aproveitando a tela** (largura maior no computador), **fila de produção no painel inicial** listando os pedidos enviados por destino com itens e há quantos minutos foram enviados, botão **Entregue** para dar baixa (sai da fila e da tela de Produção) e **datas de todos os dias** nos gráficos de 14 dias, com o valor em cada ponto.
 
 - **v2.2** — **parte de baixo do painel inicial** (como na referência): gráficos de **Receita — últimos 14 dias** e **Comandas — últimos 14 dias** (no lugar do custo de desperdício, que não controlamos) e listas de **Mesas** (disponível/ocupada/pagamento pendente), **Fila de produção** (aguardando/prontos hoje/aguardando impressão), **Pedidos recentes** do dia e **Canais de pedido** (salão × delivery de hoje), com atalhos para as telas.
 

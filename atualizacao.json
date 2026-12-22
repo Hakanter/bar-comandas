@@ -1,10 +1,10 @@
 {
-  "versao": "2.2",
-  "notas": "v2.2: parte de baixo do painel (graficos 14 dias, mesas, fila de producao, pedidos recentes, canais).",
+  "versao": "2.3",
+  "notas": "v2.3: painel aproveitando a tela, fila de producao no painel com botao Entregue e datas nos graficos.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "0727be11b88ba62413a29eb8174b4840d23570de1e8843a35ebff8a79bc2b8c4"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "cadedf99361e0c52b69d49f71969b659bb308ea6fc363b8beff7ecbce4570665"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "e0315877ad5f8dbb53a4395b69821df48f574f287ee66590b5121692d9a5baaa"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "a8b58bb158ed460e239579d5ecd1ca8181663f5efae1b628b1e8e5096a42cc69"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "670ac5d5d92ab87c75ba665403fc46f05b1e7fba406269dfd56e33e239df7623"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "dbf7adb818c1f4a996abaca666cc9654ccce5ec4269f3ff9348e9d284997af77"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

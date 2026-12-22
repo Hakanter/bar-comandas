@@ -35,7 +35,7 @@
   .painel-acoes button { background: #2a2a2a; color: #fff; border: 1px solid #3a3a3a;
     padding: 9px 14px; border-radius: 99px; font-size: 14px; cursor: pointer; }
   .painel-acoes button.destaque { background: #e8a020; color: #141414; font-weight: 800; border-color: #e8a020; }
-  .painel-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .painel-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
   .painel-card { background: #1f1f1f; border: 1px solid #2c2c2c; border-radius: 14px;
     padding: 14px; text-align: left; color: #f2f2f2; cursor: pointer; width: 100%; }
   .painel-card .rotulo { color: #aaa; font-size: 13px; display: flex; justify-content: space-between; }
@@ -67,7 +67,7 @@
   .cadastro-botoes button { background: #333; color: #fff; border: 0; padding: 13px 10px; border-radius: 10px; font-size: 15px; cursor: pointer; }
   .cadastro-botoes button.ativo { background: #e8a020; color: #141414; font-weight: 700; }
   nav .badge { background: #c0392b; color: #fff; border-radius: 99px; padding: 0 7px; font-size: 12px; }
-  main { padding: 14px; max-width: 920px; margin: 0 auto; }
+  main { padding: 14px; max-width: 1500px; margin: 0 auto; }
   .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
   .mesa { border: 0; border-radius: 14px; padding: 16px 6px; font-size: 20px; font-weight: 800; cursor: pointer; background: #2a7d3b; color: #fff; min-height: 92px; }
   .mesa small { display: block; font-size: 12px; font-weight: 600; margin-top: 5px; }
@@ -743,9 +743,16 @@ async function telaInicio() {
         <div class="painel-linha"><span>⏳ Pagamento pendente</span><b>${d.pagamentos_pendentes}</b></div>
       </div>
       <div class="painel-lista"><h3>👨‍🍳 Fila de produção <button onclick="mostrar('producao')">Produção</button></h3>
-        <div class="painel-linha"><span>🟣 Aguardando</span><b>${d.fila_estados.aguardando}</b></div>
+        ${d.producao_pendentes.length ? d.producao_pendentes.map(t => `
+        <div class="painel-linha" style="align-items:flex-start">
+          <span>${t.tipo === 'delivery' ? '🛵' : '🪑'} <b>${esc(t.rotulo)}</b> · ${esc(t.destino)}
+            ${t.pronto ? '<span class="obs">✅ pronto</span>' : ''}
+            <span class="obs" style="display:block">${t.itens.map(esc).join(' · ')}</span>
+            <span class="obs">enviado há ${minutosDesde(t.desde)} min</span></span>
+          <button class="btn pequeno verde" style="flex:none"
+            onclick="marcarEntregue(${t.comanda_id}, '${esc(t.destino)}')">Entregue</button>
+        </div>`).join('') : '<p class="obs">Nenhum pedido aguardando na produção.</p>'}
         <div class="painel-linha"><span>🟢 Prontos hoje</span><b>${d.fila_estados.prontos_hoje}</b></div>
-        <div class="painel-linha"><span>🖨️ Aguardando impressão</span><b>${d.fila_impressao}</b></div>
       </div>
       <div class="painel-lista"><h3>🧾 Pedidos recentes <button onclick="mostrar('relatorios')">Relatórios</button></h3>
         ${d.pedidos_recentes.length ? d.pedidos_recentes.map(p => `
@@ -854,11 +861,18 @@ function graficoLinha(serie, campo, cor, moeda) {
   const pontos = valores.map((v, i) =>
     `${(pad + i * (W - 2 * pad) / (valores.length - 1)).toFixed(1)},${(H - pad - v / max * (H - 2 * pad)).toFixed(1)}`).join(' ');
   const rotulo = s => { const [a, m, dia] = s.dia.split('-'); return `${+dia}/${m}`; };
-  return `<svg viewBox="0 0 ${W} ${H + 16}" style="width:100%;height:auto" role="img">
+  const datas = serie.map((s, i) => {
+    const x = pad + i * (W - 2 * pad) / (serie.length - 1);
+    return `<text x="${x.toFixed(1)}" y="${H + 14}" fill="#aaa" font-size="8.5"
+      text-anchor="middle" transform="rotate(-38 ${x.toFixed(1)} ${H + 14})">${rotulo(s)}</text>`;
+  }).join('');
+  const valoresRot = valores.map((v, i) => v ? `<text
+      x="${(pad + i * (W - 2 * pad) / (valores.length - 1)).toFixed(1)}"
+      y="${(H - pad - v / max * (H - 2 * pad) - 4).toFixed(1)}" fill="#ddd"
+      font-size="8.5" text-anchor="middle">${moeda ? Math.round(v) : v}</text>` : '').join('');
+  return `<svg viewBox="0 0 ${W} ${H + 34}" style="width:100%;height:auto" role="img">
     <polyline points="${pontos}" fill="none" stroke="${cor}" stroke-width="2.5" stroke-linejoin="round"/>
-    <text x="${pad}" y="12" fill="#aaa" font-size="10">${moeda ? fmt(max) : max}</text>
-    <text x="${pad}" y="${H + 14}" fill="#aaa" font-size="10">${rotulo(serie[0])}</text>
-    <text x="${W - pad}" y="${H + 14}" fill="#aaa" font-size="10" text-anchor="end">${rotulo(serie[serie.length - 1])}</text>
+    ${valoresRot}${datas}
   </svg>`;
 }
 /* ---------- Produção por destino (v2.1) ---------- */
@@ -894,6 +908,10 @@ async function telaProducao() {
   timerProducao = setInterval(() => { if (tela === 'producao') telaProducao(); }, 15000);
 }
 function filtrarProducao(destino) { filtroProducao = destino; telaProducao(); }
+async function marcarEntregue(comandaId, destino) {
+  const d = await api('/api/producao/entregue', { comanda_id: comandaId, destino });
+  if (d.ok) { aviso('Pedido entregue, baixa feita!'); telaInicio(); }
+}
 async function marcarPronto(comandaId, destino) {
   const d = await api('/api/producao/pronto', { comanda_id: comandaId, destino });
   if (d.ok) { aviso('Pedido pronto! O garçom vê na comanda.'); telaProducao(); }
