@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.27
+# Sistema de Gestão do Bar — v2.28
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.27) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.28) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v2.28** — novo relatório **Custo do estoque** em Relatórios → ESTOQUE: item, categoria, quantidade em estoque, custo unitário e valor, com o valor total do estoque (item sem custo cadastrado aparece marcado).
 
 - **v2.27** — **dia de faturamento = abertura → fechamento do bar**: abriu 21/12 às 18h e fechou 22/12 à 1h, tudo (faturamento, comandas, itens, categorias, horários, movimentações de estoque e cards do painel) conta para 21/12 nos relatórios. Fora de sessão (dados antigos), vale a data do calendário.
 

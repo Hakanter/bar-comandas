@@ -2420,7 +2420,7 @@ const RELATORIOS = [
   ['ANÁLISES', [['pico', 'Horários de pico'], ['pico-cozinha', 'Horário de pico na cozinha']]],
   ['EQUIPE', [['funcionario', 'Vendas por funcionário']]],
   ['FECHAMENTOS', [['diarios', 'Fechamentos diários']]],
-  ['ESTOQUE', [['mov-estoque', 'Movimentações de estoque']]],
+  ['ESTOQUE', [['mov-estoque', 'Movimentações de estoque'], ['custo-estoque', 'Custo do estoque']]],
 ];
 function periodoRelatorio(preset) {
   const hoje = new Date();
@@ -2514,6 +2514,11 @@ function htmlRelatorio(d) {
     d.pouca_saida.map(x => [esc(x.nome), esc(x.categoria), x.qtd]));
   if (relatorioAtual === 'pico') return tabelaRelatorio(['Hora de abertura', 'Comandas', 'Total'],
     d.horarios_pico.map(x => [x.hora, x.comandas, fmt(x.total)]));
+  if (relatorioAtual === 'custo-estoque') return tabelaRelatorio(
+    ['Item', 'Categoria', 'Em estoque', 'Custo unitário', 'Valor'],
+    d.custo_estoque.map(x => [esc(x.nome), esc(x.categoria), x.estoque,
+      x.custo ? fmt(x.custo) : '— sem custo', fmt(x.valor)]))
+    + `<div class="total">Valor total do estoque: ${fmt(d.custo_estoque.reduce((s, x) => s + x.valor, 0))}</div>`;
   if (relatorioAtual === 'pico-cozinha') return tabelaRelatorio(['Hora do pedido', 'Pedidos p/ cozinha', 'Itens'],
     d.horarios_pico_cozinha.map(x => [x.hora, x.pedidos, x.itens]));
   return tabelaRelatorio(['Funcionário', 'Comandas', 'Total'],

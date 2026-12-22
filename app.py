@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.27"
+VERSAO = "2.28"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3128,6 +3128,13 @@ class Handler(BaseHTTPRequestHandler):
             "populares": sorted(por_item, key=lambda x: -x["qtd"])[:10],
             "pouca_saida": pouca_saida,
             "horarios_pico": [horarios[k] for k in sorted(horarios)],
+            "custo_estoque": [
+                {"nome": p["nome"], "categoria": p["categoria"],
+                 "estoque": p["estoque"], "custo": p["custo"] or 0,
+                 "valor": valor_estoque_item(p) or 0}
+                for p in conn.execute(
+                    "SELECT nome, categoria, estoque, custo FROM produtos"
+                    " WHERE ativo=1 ORDER BY categoria, nome")],
             "movimentacoes_estoque": [dict(x) for x in conn.execute(
                 "SELECT * FROM estoque_mov ORDER BY id DESC LIMIT 5000")
                 if inicio <= dia_negocio(sessoes, x["criado_em"]) <= fim][:1000],
