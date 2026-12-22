@@ -2477,7 +2477,7 @@ async function fecharCaixa(esperado) {
   }
 }
 /* ---------- Relatórios ---------- */
-let relatorioAtual = 'diarias', relPeriodo = '7d', diasInvAbertos = {};
+let relatorioAtual = 'diarias', relPeriodo = '7d', diasInvAbertos = {}, diasCaixaAbertos = {};
 const RELATORIOS = [
   ['VENDAS', [['diarias', 'Vendas diárias'], ['contas', 'Todas as contas (livro diário)'],
     ['item', 'Vendas por item'], ['categoria', 'Vendas por categoria'],
@@ -2538,13 +2538,7 @@ async function telaRelatorios() {
           <button class="btn pequeno sec" style="margin:0" onclick="exportarRelatorioCSV()">⬇️ Exportar para Excel (CSV)</button>
         </div>
         <div class="card" style="margin:0"><h2>${titulo}</h2>
-          <div id="relatorio-conteudo">${relatorioAtual === 'caixa'
-            ? (caixaHist.filter(c => (c.abertura || '').slice(0, 10) >= ini && (c.abertura || '').slice(0, 10) <= fim).length
-              ? caixaHist.filter(c => (c.abertura || '').slice(0, 10) >= ini && (c.abertura || '').slice(0, 10) <= fim).map(c => `<div class="linha">
-                  <div class="nome">${c.abertura} → ${c.fechamento}
-                  <div class="obs">vendas ${fmt(c.total_vendas)} · esperado ${fmt(c.esperado_dinheiro)}${c.contado !== null && c.contado !== undefined ? ` · contado ${fmt(c.contado)} · diferença ${fmt(c.diferenca)}` : ''}</div></div></div>`).join('')
-              : '<p>Nenhum fechamento de caixa neste período.</p>')
-            : relatorioAtual === 'diarios'
+          <div id="relatorio-conteudo">${relatorioAtual === 'diarios'
             ? `<div id="rel-fechamento-detalhe"></div>
                ${fechamentos.length ? fechamentos.map(f => `
                  <div class="linha"><div class="nome">${f.fechamento.slice(0, 10).split('-').reverse().join('/')}
@@ -2590,6 +2584,28 @@ function htmlRelatorio(d) {
     d.pouca_saida.map(x => [esc(x.nome), esc(x.categoria), x.qtd]));
   if (relatorioAtual === 'pico') return tabelaRelatorio(['Hora de abertura', 'Comandas', 'Total'],
     d.horarios_pico.map(x => [x.hora, x.comandas, fmt(x.total)]));
+  if (relatorioAtual === 'caixa') {
+    const lista = window._caixaHist || [];
+    if (!lista.length) return '<p class="obs" style="padding:12px 0">Nenhum fechamento de caixa neste período.</p>';
+    const porDia = {};
+    for (const c of lista) {
+      const dia = (c.abertura || '').slice(0, 10);
+      (porDia[dia] = porDia[dia] || []).push(c);
+    }
+    return Object.keys(porDia).sort().reverse().map(dia => {
+      const itens = porDia[dia];
+      const aberta = !!diasCaixaAbertos[dia];
+      const cab = `<button class="estoque-categoria" onclick="diasCaixaAbertos['${dia}'] = !diasCaixaAbertos['${dia}']; document.getElementById('relatorio-conteudo').innerHTML = htmlRelatorio(window._relatorioDados)">
+        <span class="seta">${aberta ? '▾' : '▸'}</span>
+        <span class="nome">${rotuloDiaMov(dia, d.hoje)}
+          <span class="obs" style="display:block">${itens.length} ${itens.length === 1 ? 'fechamento' : 'fechamentos'}</span></span>
+      </button>`;
+      if (!aberta) return cab;
+      return cab + itens.map(c => `<div class="linha">
+        <div class="nome">${c.abertura} → ${c.fechamento}
+        <div class="obs">vendas ${fmt(c.total_vendas)} · esperado ${fmt(c.esperado_dinheiro)}${c.contado !== null && c.contado !== undefined ? ` · contado ${fmt(c.contado)} · diferença ${fmt(c.diferenca)}` : ''}</div></div></div>`).join('');
+    }).join('');
+  }
   if (relatorioAtual === 'inventarios') {
     const invs = d.inventarios || [];
     if (!invs.length) return '<p class="obs" style="padding:12px 0">Nenhum inventário neste período. Faça um em Estoque → Inventário.</p>';

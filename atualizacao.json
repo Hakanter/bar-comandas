@@ -1,21 +1,21 @@
 {
-  "versao": "2.42",
-  "notas": "v2.42: corrige sangria.",
+  "versao": "2.43",
+  "notas": "v2.43: fechamentos caixa por dia.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "71adc0e346ad8fd9f92cbfe5bc7a631e0a0c2b4141d2d6395b6a25f70b371d39"
+      "sha256": "49932519f243a4c919e4e8b7916deddd9d03e154095488d326df082262c5ca9a"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "e6d3243f1f7666f4755c81c9bd14af77f89b7e43ad0a03895b3dd8d566f5a616"
+      "sha256": "1c7232598ff5eda56ce51b52976f2c3ecf65420f628ee809077a4a63c555ac0d"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "4159cf7ecdc8696e65ddd16b38a5d6616a1fd2214ff514fdf067a5a91e2854d4"
+      "sha256": "671e2686d666f138ce44e30ec47ebb5fc0b7137d50a72eabd51925654ad32b59"
     },
     {
       "nome": "iniciar-bar.bat",
