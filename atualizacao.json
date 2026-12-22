@@ -1,21 +1,21 @@
 {
-  "versao": "2.29",
-  "notas": "v2.29: rotulos graficos fundo escuro.",
+  "versao": "2.30",
+  "notas": "v2.30: cards estoque + validade.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "3508bdcf10735b7f3cdcab9f093ab075c65b8d639aab0d830243d793b4d3e993"
+      "sha256": "af39731d580d9e4364ce0afc5f6e39d7a5c7675db2242644835f3f1b4cf9bb12"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "4afec201a1e63a28ac111d5772acf916a5a99113222bfdc52eb4461d690fb34e"
+      "sha256": "7aee6f3870d5cf1cd18359272d5db8d538809020e4bb63ac04eb3f5293ae1386"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "5c91be5467082325e8bd81497aa382e0c0b0512193534289fa612dc6ed1d23d3"
+      "sha256": "45d75b03ea06f8e3b36f20ff481c6141d7090dbd219f10cadcd01573cc2f31e4"
     },
     {
       "nome": "iniciar-bar.bat",

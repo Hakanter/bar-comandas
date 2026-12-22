@@ -2148,6 +2148,14 @@ async function telaEstoque() {
   for (const prod of estoqueDados.produtos)
     if (!cats.includes(prod.categoria)) cats.push(prod.categoria);
   $('conteudo').innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px">
+      <button class="card" style="margin:0;text-align:left;cursor:pointer" onclick="filtroEstoque.atalho = 'baixo'; categoriasEstoqueAbertas = {}; telaEstoque()">
+        <div style="font-size:24px;font-weight:700">${r.baixos || 0}</div><div class="obs">Estoque acabando</div></button>
+      <button class="card" style="margin:0;text-align:left;cursor:pointer" onclick="filtroEstoque.atalho = 'zerado'; categoriasEstoqueAbertas = {}; telaEstoque()">
+        <div style="font-size:24px;font-weight:700">${(r.zerados || 0) + (r.negativos || 0)}</div><div class="obs">Sem estoque</div></button>
+      <button class="card" style="margin:0;text-align:left;cursor:pointer" onclick="filtroEstoque.atalho = 'vencendo'; categoriasEstoqueAbertas = {}; telaEstoque()">
+        <div style="font-size:24px;font-weight:700;color:${r.vencendo_3d ? '#ff6b6b' : 'inherit'}">${r.vencendo_3d || 0}</div><div class="obs">Vence em 3 dias</div></button>
+    </div>
     <div class="card"><h2>📦 Estoque ${estoqueDados.alertas ? `<span class="baixo">· ${estoqueDados.alertas} em alerta</span>` : ''}</h2>
       <p class="obs">${r.total_itens ?? 0} itens (${r.controlados ?? 0} controlados)${r.itens_com_custo ? ` · valor em estoque ${fmt(r.valor_estoque)}` : ''}
         · toque numa categoria para abrir os itens e num produto para entrada, ajuste, histórico e custo/mínimo.</p>
@@ -2199,6 +2207,10 @@ function produtosEstoqueFiltrados() {
     lista = lista.filter(p => p.situacao === 'baixo');
   else if (filtroEstoque.atalho === 'zerado')
     lista = lista.filter(p => p.situacao === 'zerado' || p.situacao === 'negativo');
+  else if (filtroEstoque.atalho === 'vencendo') {
+    const limite = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    lista = lista.filter(p => p.validade && p.validade <= limite);
+  }
   else if (filtroEstoque.atalho === 'acabou')
     lista = lista.filter(p => p.esgotado_hoje);
   if (filtroEstoque.ordem === 'saldo')
@@ -2302,11 +2314,12 @@ function renderDetalheEstoque() {
         <div><label>Custo (R$)</label><input id="est-custo" inputmode="decimal" value="${p.custo}"></div>
         <div><label>Mínimo</label><input id="est-minimo" inputmode="decimal" value="${p.estoque_minimo}"></div>
       </div>
+      <div><label>Validade (opcional)</label><input id="est-validade" type="date" value="${p.validade || ''}" style="width:100%"></div>
       <select id="est-controla">
         <option value="1" ${p.controla_estoque ? 'selected' : ''}>Controla estoque</option>
         <option value="0" ${p.controla_estoque ? '' : 'selected'}>Não controla</option>
       </select>
-      <button class="btn sec" style="margin:0" onclick="salvarEstoqueItem(${p.id})">Salvar custo/mínimo</button>
+      <button class="btn sec" style="margin:0" onclick="salvarEstoqueItem(${p.id})">Salvar custo/mínimo/validade</button>
       <button class="btn" style="margin:0" onclick="fecharDetalheEstoque()">Fechar</button>
     </div>`);
   fundo.classList.add('aberto');
@@ -2330,7 +2343,8 @@ async function salvarEstoqueItem(id) {
   const d = await api('/api/estoque/editar', { produto_id: id,
     custo: num($('est-custo').value),
     estoque_minimo: num($('est-minimo').value),
-    controla_estoque: $('est-controla').value === '1' });
+    controla_estoque: $('est-controla').value === '1',
+    validade: $('est-validade').value || null });
   if (d.ok) { aviso('Custo/mínimo salvos!'); await recarregarEstoque(); }
 }
 function historicoEstoque() {

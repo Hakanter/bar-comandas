@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.29"
+VERSAO = "2.30"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -449,6 +449,7 @@ def init_db():
                 ("produtos", "estoque_minimo", "REAL NOT NULL DEFAULT 0"),
                 ("produtos", "controla_estoque", "INTEGER NOT NULL DEFAULT 1"),
                 ("produtos", "custo", "REAL NOT NULL DEFAULT 0"),
+            ("produtos", "validade", "TEXT"),
                 ("produtos", "permite_meia", "INTEGER NOT NULL DEFAULT 0"),
                 ("produtos", "ordem", "INTEGER NOT NULL DEFAULT 999"),
                 # v23: "acabou hoje" (esgotado do dia; volta ao fechar o bar)
@@ -1849,6 +1850,9 @@ def resumo_estoque(produtos):
         "valor_estoque": round(sum(valor_estoque_item(p) or 0
                                    for p in controlados), 2),
         "itens_com_custo": sum(1 for p in controlados if p.get("custo")),
+        "vencendo_3d": sum(1 for p in produtos if p.get("validade")
+                           and p["validade"] <= (date.today()
+                           + timedelta(days=3)).isoformat()),
     }
 
 
@@ -3618,7 +3622,9 @@ class Handler(BaseHTTPRequestHandler):
                      _num(dados["estoque_minimo"], 0, 1000000, "estoque minimo")
                      if "estoque_minimo" in dados
                      else atual_prod["estoque_minimo"],
-                     (1 if dados.get("controla_estoque") else 0)
+                     (1 if dados.get("controla_estoque") else 0),
+                     (dados.get("validade") or None)
+                     if "validade" in dados else prod["validade"],
                      if "controla_estoque" in dados
                      else atual_prod["controla_estoque"],
                      1 if dados.get("permite_meia") else 0, ordem_ed,
@@ -3674,7 +3680,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"erro": "produto nao encontrado"}, 404)
                 conn.execute(
                     "UPDATE produtos SET custo=?, estoque_minimo=?,"
-                    " controla_estoque=? WHERE id=?",
+                    " controla_estoque=?, validade=? WHERE id=?",
                     (_num(dados["custo"], 0, 1000000, "custo")
                      if "custo" in dados else prod["custo"],
                      _num(dados["estoque_minimo"], 0, 1000000, "estoque minimo")
