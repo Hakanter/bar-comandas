@@ -1,21 +1,21 @@
 {
-  "versao": "2.18",
-  "notas": "v2.18: Relatorios no layout do Cardapio.",
+  "versao": "2.19",
+  "notas": "v2.19: corrige tela quebrada da v2.18 (restaura usuarios/fechamentos).",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "ea0f116a03336723678a6aecf03a465916ea34f827f3622e365e10bb18266105"
+      "sha256": "52f1866c0f5b9721d4020d5c22dae17ca0c0c089ae03776f5201ff6358a1b808"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "f3fa435cbf1afb601d69a441787bf6325b41eb3ae390bb570db6d4b8fa41e37d"
+      "sha256": "5f50f6baa7e8d32e36cf3245a82af050a49be761d71faf6d21d707a090bd37bf"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "d515839a6fb7621795fb68d6af17907cfbc44d1700c9d792986b7c59648b9fca"
+      "sha256": "6836e53b73df17ef876b9aec12692846274a3c36427a886e2feebb3c8f0db2bc"
     },
     {
       "nome": "iniciar-bar.bat",
