@@ -1,21 +1,21 @@
 {
-  "versao": "2.22",
-  "notas": "v2.22: relatorio horario de pico na cozinha.",
+  "versao": "2.23",
+  "notas": "v2.23: corrige trava ao filtrar datas nos relatorios.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "66e33a994eb5fd506cc11036b29384bca0f39159646c3b8492e14d99ce31be6c"
+      "sha256": "4e693dbc6a1c5a3ed4bba32495519e6e4c8ceb263ded869cf60508293ea8e16d"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "06a4aa528e3f7752d3cc2e3073eb96865263aea16a1ce398affafaab7559a5f5"
+      "sha256": "c898dfecde5e2a288440771b772f43888f5b11546d9ec8e23f8e6005cba52e4b"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "d8f9d074521e4ccae67527a3465507f05845737470f0b329e40044ff4a9c1501"
+      "sha256": "d8887957ef381cb00da8fe26b3351e84d07861e83b11902c650434f32febec44"
     },
     {
       "nome": "iniciar-bar.bat",

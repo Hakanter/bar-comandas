@@ -2491,9 +2491,9 @@ function periodoRelatorio(preset) {
   return [menos(Number(preset.replace('d', '')) - 1), iso(hoje)];
 }
 async function telaRelatorios() {
-  const [iniPadrao, fimPadrao] = periodoRelatorio(relPeriodo);
-  const ini = relPeriodo === 'custom' && $('rel-inicio') ? $('rel-inicio').value : iniPadrao;
-  const fim = relPeriodo === 'custom' && $('rel-fim') ? $('rel-fim').value : fimPadrao;
+  const custom = relPeriodo === 'custom' && $('rel-inicio') && $('rel-fim');
+  const [ini, fim] = custom ? [$('rel-inicio').value, $('rel-fim').value]
+                            : periodoRelatorio(relPeriodo);
   const d = await api(`/api/relatorio?inicio=${ini}&fim=${fim}`);
   const bar = await api('/api/bar');
   const fechamentos = bar.historico || [];

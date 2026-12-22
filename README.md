@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.22
+# Sistema de Gestão do Bar — v2.23
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.22) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.23) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v2.23** — correção: filtrar por datas nos Relatórios travava a tela (período personalizado gerava data inválida); agora busca normalmente.
 
 - **v2.22** — novo relatório **Horário de pico na cozinha** (pedidos e itens enviados para a Cozinha por hora), logo abaixo de Horários de pico.
 
