@@ -2,9 +2,25 @@
   "versao": "2.16",
   "notas": "v2.16: Cancelar comanda so para o admin.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "5fe5ae55fdfb5ad410057822735f5715d88c48a7acc93091e49b2cf9c6cc2bf1"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "47a9295441f27e023368b19d31809b36ca792336ed83aa4c320a9cf4104650f3"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "4990f68f27a4864c90644ed92bab36b0af27ba18b471f59d2a220f6251717fdd77e37a"},
-    {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
+    {
+      "nome": "app.py",
+      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
+      "sha256": "5fe5ae55fdfb5ad410057822735f5715d88c48a7acc93091e49b2cf9c6cc2bf1"
+    },
+    {
+      "nome": "index.html",
+      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
+      "sha256": "47a9295441f27e023368b19d31809b36ca792336ed83aa4c320a9cf4104650f3"
+    },
+    {
+      "nome": "README.md",
+      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
+      "sha256": "4990f68f27a4864c90644ed92bab36b0dd394a1932f7d2de15f7296016d848c5"
+    },
+    {
+      "nome": "iniciar-bar.bat",
+      "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat",
+      "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"
+    }
   ]
 }
