@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.3"
+VERSAO = "2.4"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -2555,7 +2555,7 @@ def texto_relatorio_dia(cfg, rel):
 
 ROTAS_ADMIN = (
     "/api/estoque", "/api/usuarios", "/api/caixa", "/api/relatorio",
-    "/api/fornecedores", "/api/compras", "/api/config", "/api/categorias",
+    "/api/config", "/api/categorias",
     "/api/impressoras",
     "/api/bar", "/api/atualizacao", "/api/painel",
 )
@@ -2934,14 +2934,6 @@ class Handler(BaseHTTPRequestHandler):
                 rows = [dict(r) for r in conn.execute(
                     "SELECT id,nome,login,perfil,ativo,criado_em FROM usuarios ORDER BY perfil,nome")]
                 return self.send_json({"usuarios": rows})
-            if path == "/api/fornecedores":
-                rows = [dict(r) for r in conn.execute(
-                    "SELECT * FROM fornecedores ORDER BY nome")]
-                compras = [dict(r) for r in conn.execute(
-                    "SELECT c.*, f.nome AS fornecedor FROM compras c"
-                    " LEFT JOIN fornecedores f ON f.id=c.fornecedor_id"
-                    " ORDER BY c.id DESC LIMIT 50")]
-                return self.send_json({"fornecedores": rows, "compras": compras})
             if path == "/api/config":
                 return self.send_json({"config": cfg, "versao": VERSAO})
             if path == "/api/atualizacao":
@@ -3572,6 +3564,21 @@ class Handler(BaseHTTPRequestHandler):
                 conn.commit()
                 return self.send_json({"ok": True, "estoque": saldo})
 
+            if path == "/api/produtos/reajustar":
+                # v2.4: reajuste percentual de precos (tudo ou categoria)
+                pct = _num(dados.get("percentual") or 0, -90, 500, "percentual")
+                if not pct:
+                    return self.send_json({"erro": "informe o percentual"}, 400)
+                categoria = _txt(dados.get("categoria"), 80)
+                sql = "UPDATE produtos SET preco=ROUND(preco*(1+?/100.0),2)"
+                params = [pct]
+                if categoria:
+                    sql += " WHERE categoria=?"
+                    params.append(categoria)
+                cur = conn.execute(sql, params)
+                conn.commit()
+                return self.send_json({"ok": True, "atualizados": cur.rowcount})
+
             # ---- usuarios (admin) ----
             if path == "/api/usuarios":
                 login = _txt(dados.get("login"), 60).lower()
@@ -3656,43 +3663,6 @@ class Handler(BaseHTTPRequestHandler):
                     (agora(), dados.get("comanda_id"), dados.get("destino")))
                 conn.commit()
                 return self.send_json({"ok": True, "prontos": cur.rowcount})
-
-            # ---- fornecedores e compras (admin) ----
-            if path == "/api/fornecedores":
-                nome = (dados.get("nome") or "").strip()
-                if not nome:
-                    return self.send_json({"erro": "nome obrigatorio"}, 400)
-                if dados.get("id"):
-                    conn.execute("UPDATE fornecedores SET nome=?, telefone=?, obs=?, ativo=?"
-                                 " WHERE id=?",
-                                 (nome, (dados.get("telefone") or "").strip(),
-                                  _txt(dados.get("obs"), 200),
-                                  1 if dados.get("ativo", True) else 0, dados["id"]))
-                    conn.commit()
-                    return self.send_json({"ok": True})
-                cur = conn.execute(
-                    "INSERT INTO fornecedores(nome,telefone,obs) VALUES(?,?,?)",
-                    (nome, (dados.get("telefone") or "").strip(),
-                     _txt(dados.get("obs"), 200)))
-                conn.commit()
-                return self.send_json({"id": cur.lastrowid})
-            if path == "/api/compras":
-                prod = conn.execute("SELECT * FROM produtos WHERE id=?",
-                                    (dados.get("produto_id"),)).fetchone()
-                qtd = _num(dados.get("qtd") or 0, 0, 1000000, "quantidade")
-                if not prod or qtd <= 0:
-                    return self.send_json({"erro": "produto e quantidade obrigatorios"}, 400)
-                custo = _num(dados.get("custo_unit") or 0, 0, 1000000, "custo")
-                cur = conn.execute(
-                    "INSERT INTO compras(fornecedor_id,produto_id,nome,qtd,custo_unit,total,usuario,criado_em)"
-                    " VALUES(?,?,?,?,?,?,?,?)",
-                    (dados.get("fornecedor_id") or None, prod["id"], prod["nome"], qtd,
-                     custo, round(qtd * custo, 2), nome_user, agora()))
-                if custo:
-                    conn.execute("UPDATE produtos SET custo=? WHERE id=?", (custo, prod["id"]))
-                movimentar_estoque(conn, prod, qtd, "entrada", "compra", nome_user)
-                conn.commit()
-                return self.send_json({"id": cur.lastrowid})
 
             # ---- caixa (admin) ----
             if path == "/api/caixa/abrir":

@@ -51,6 +51,20 @@
     display: flex; justify-content: space-between; }
   .painel-lista h3 button { background: none; border: 0; color: #e8a020; cursor: pointer; font-size: 13px; }
   .painel-linha { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #2c2c2c; }
+  .cardapio-grade { display: grid; grid-template-columns: 230px 1fr; gap: 12px; align-items: start; }
+  @media (max-width: 760px) { .cardapio-grade { grid-template-columns: 1fr; }
+    .cardapio-tabela .col-cat, .cardapio-tabela .col-est { display: none; } }
+  .cardapio-cats { background: #1f1f1f; border: 1px solid #2c2c2c; border-radius: 14px; padding: 14px; }
+  .cardapio-cats button.cat { display: flex; justify-content: space-between; width: 100%;
+    background: transparent; color: #ddd; border: 0; padding: 9px 11px; border-radius: 9px;
+    font-size: 14px; cursor: pointer; text-align: left; }
+  .cardapio-cats button.cat.ativo { background: #e8a020; color: #141414; font-weight: 800; }
+  .cardapio-tabela { width: 100%; border-collapse: collapse; }
+  .cardapio-tabela th { text-align: left; color: #aaa; font-size: 12px; text-transform: uppercase;
+    letter-spacing: .04em; padding: 8px 6px; border-bottom: 1px solid #2c2c2c; }
+  .cardapio-tabela td { padding: 10px 6px; border-bottom: 1px solid #2c2c2c; vertical-align: middle; }
+  .cardapio-tabela .preco { font-weight: 800; white-space: nowrap; }
+  .estacao { background: #2a2a2a; border-radius: 99px; padding: 3px 10px; font-size: 12px; white-space: nowrap; }
   .prod-filtros { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
   .prod-filtros button { background: #2a2a2a; color: #fff; border: 1px solid #3a3a3a;
     padding: 8px 14px; border-radius: 99px; font-size: 14px; cursor: pointer; }
@@ -680,7 +694,7 @@ function imprimirPedidosNoNavegador(d) {
 }
 const TELAS = [
   ['inicio', 'Início', '🏠', true], ['mesas', 'Mesas', '🪑', false],
-  ['producao', 'Produção', '👨‍🍳', false],
+  ['producao', 'Produção', '👨‍🍳', false], ['cardapio', 'Cardápio', '🍽️', true],
   ['estoque', 'Estoque', '📦', true], ['caixa', 'Caixa', '💰', true],
   ['relatorios', 'Relatórios', '📊', true],
   ['cadastros', 'Cadastros', '🗂️', true], ['config', 'Config', '⚙️', true],
@@ -850,7 +864,7 @@ function mostrar(t) {
   if (t !== 'producao' && timerProducao) { clearInterval(timerProducao); timerProducao = null; }
   if (t !== 'mesas') modoMesas = null;
   tela = t; montarMenu();
-  ({ inicio: telaInicio, producao: telaProducao, mesas: telaMesas, estoque: telaEstoque, caixa: telaCaixa,
+  ({ inicio: telaInicio, producao: telaProducao, cardapio: telaProdutos, mesas: telaMesas, estoque: telaEstoque, caixa: telaCaixa,
      relatorios: telaRelatorios, cadastros: telaCadastros,
      config: telaConfig }[t] || telaMesas)();
 }
@@ -1732,11 +1746,8 @@ async function cancelarComanda() {
   if (d.ok) { divisaoConta = null; mostrar('mesas'); }
 }
 /* ---------- Cadastros (Produtos, Compras, Fornecedores, Usuários, Impressoras) ---------- */
-let cadastroAtual = 'produtos';
+let cadastroAtual = 'usuarios';
 const CADASTROS = [
-  ['produtos', 'Cadastro de Produtos', telaProdutos],
-  ['compras', 'Cadastro de Compras', telaCompras],
-  ['fornecedores', 'Cadastro de Fornecedores', telaFornecedores],
   ['usuarios', 'Cadastro de Usuários', telaUsuarios],
   ['impressoras', 'Cadastro de Impressoras', telaImpressoras],
 ];
@@ -1765,8 +1776,10 @@ async function telaProdutos() {
   const editando = produtos.find(p => p.id === editandoProduto) || null;
   if (editandoProduto && !editando) editandoProduto = null;
   const semCategoria = !categorias.length;
-  renderCadastro(`
-    <div class="card"><h2>${editando ? 'Editar produto' : 'Cadastrar produto'}</h2><div class="form">
+  $('conteudo').innerHTML = `
+    <h2 style="font-size:26px;margin-bottom:2px">Cardápio</h2>
+    <p class="obs" style="margin-bottom:12px">Categorias, itens e preços</p>
+    <div class="card" id="card-form-item" style="display:${editando || mostrandoFormItem ? '' : 'none'}"><h2>${editando ? 'Editar item' : 'Adicionar item'}</h2><div class="form">
       <p class="obs">Aqui é o <b>cadastro do cardápio</b>: nome, preço, categoria,
         meia porção e ativo/inativo. Saldo, custo e estoque mínimo ficam na tela
         <b>Estoque</b>. Tocando num produto da lista, o botão <b>🚫 Acabou hoje</b> marca o item como
@@ -1790,19 +1803,36 @@ async function telaProdutos() {
         ${editando ? 'Salvar edição' : 'Cadastrar'}</button>
       ${editando ? '<button class="btn sec" onclick="cancelarEdicaoProduto()">Cancelar edição</button>' : ''}
       </div></div>
-    <div class="card"><h2>Produtos do cardápio</h2>
-      <p class="obs">Toque numa categoria para abrir os itens e num produto
-        para editar, marcar acabou hoje, ativar/desativar ou excluir.
-        Em <b>↕ Ordenar</b>, use as setas para definir a sequência das
-        categorias e dos produtos ao lançar nas mesas.</p>
-      <button class="btn sec" id="btn-ordenar-produtos" style="margin-top:10px"
-        onclick="alternarModoOrdenarProdutos()">${modoOrdenarProdutos ? '✅ Concluir ordenação' : '↕ Ordenar sequência de lançamento'}</button>
-      <input id="prod-busca" style="margin-top:10px" placeholder="🔎 Buscar por nome..."
-             value="${esc(buscaProdutos)}" ${modoOrdenarProdutos ? 'disabled style="margin-top:10px;opacity:.4"' : ''}
-             oninput="buscaProdutos = this.value; categoriasProdutosAbertas = {}; renderProdutosLista()">
-      <div id="produtos-lista"></div>
+    <div class="cardapio-grade">
+      <div class="cardapio-cats">
+        <div class="obs" style="text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">
+          Categorias <span style="float:right">${categorias.length}</span></div>
+        <button class="cat ${!filtroCardapio ? 'ativo' : ''}" onclick="filtrarCardapio('')">
+          <span>Todos os itens</span><span>${produtos.length}</span></button>
+        <button class="cat ${filtroCardapio === 'pausados' ? 'ativo' : ''}" onclick="filtrarCardapio('pausados')">
+          <span>Pausados</span><span>${produtos.filter(p => p.esgotado_hoje || !p.ativo).length}</span></button>
+        ${categorias.map(c => `<button class="cat ${filtroCardapio === c.nome ? 'ativo' : ''}"
+          onclick="filtrarCardapio('${esc(c.nome)}')"><span>${esc(c.nome)}</span>
+          <span>${produtos.filter(p => p.categoria === c.nome).length}</span></button>`).join('')}
+        <button class="btn sec" style="margin-top:10px" onclick="document.getElementById('card-categorias').scrollIntoView({behavior:'smooth'})">Adicionar categoria</button>
+      </div>
+      <div class="card" style="margin:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div><h2 style="margin:0">${filtroCardapio === 'pausados' ? 'Pausados' : esc(filtroCardapio || 'Todos os itens')}</h2>
+          <p class="obs">Itens: <span id="cardapio-qtd"></span></p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn pequeno sec" onclick="reajustarPrecos()">% Alterar todos os preços</button>
+            <button class="btn pequeno sec" onclick="alternarModoOrdenarProdutos()">${modoOrdenarProdutos ? '✅ Concluir ordenação' : '↕ Ordenar'}</button>
+            <button class="btn pequeno" onclick="mostrandoFormItem = true; telaProdutos()">+ Adicionar item</button>
+          </div>
+        </div>
+        <input id="prod-busca" style="margin-top:10px" placeholder="🔎 Buscar por nome..."
+               value="${esc(buscaProdutos)}" ${modoOrdenarProdutos ? 'disabled style="margin-top:10px;opacity:.4"' : ''}
+               oninput="buscaProdutos = this.value; renderProdutosLista()">
+        <div id="produtos-lista"></div>
+      </div>
     </div>
-    ${htmlCategorias()}`);
+    <div id="card-categorias" style="margin-top:12px">${htmlCategorias()}</div>`;
   renderProdutosLista();
   if (detalheProdutoId) renderDetalheProduto();
 }
@@ -1829,68 +1859,62 @@ function alternarCategoriaProduto(indice) {
   categoriasProdutosAbertas[categoria] = !categoriaProdutoAberta(categoria);
   renderProdutosLista();
 }
+let filtroCardapio = '', mostrandoFormItem = false;
+function filtrarCardapio(f) { filtroCardapio = f; telaProdutos(); }
+async function reajustarPrecos() {
+  const escopo = filtroCardapio && filtroCardapio !== 'pausados' ? filtroCardapio : '';
+  const pct = prompt(`Reajuste percentual ${escopo ? 'da categoria ' + escopo : 'de TODOS os itens'} (ex.: 5 para +5%, -10 para -10%):`, '');
+  if (pct === null || !pct.trim()) return;
+  const valor = num(pct);
+  if (!valor) { alert('Informe um percentual diferente de zero.'); return; }
+  if (!confirm(`Aplicar ${valor > 0 ? '+' : ''}${valor}% ${escopo ? 'na categoria ' + escopo : 'em todos os itens'}?`)) return;
+  const d = await api('/api/produtos/reajustar', { percentual: valor, categoria: escopo });
+  if (d.ok) { aviso(`Preços reajustados em ${d.atualizados} item(ns).`); telaProdutos(); }
+}
 function renderProdutosLista() {
   const el = $('produtos-lista');
   if (!el) return;
   const busca = modoOrdenarProdutos ? '' : buscaProdutos.trim().toLowerCase();
-  const lista = busca
-    ? produtos.filter(p => p.nome.toLowerCase().includes(busca)) : produtos;
+  let lista = produtos.filter(p =>
+    (!filtroCardapio || (filtroCardapio === 'pausados'
+      ? (p.esgotado_hoje || !p.ativo) : p.categoria === filtroCardapio))
+    && (!busca || p.nome.toLowerCase().includes(busca)));
+  const qtd = $('cardapio-qtd'); if (qtd) qtd.textContent = lista.length;
   if (!lista.length) {
-    el.innerHTML = '<p style="padding:12px 0">Nenhum produto encontrado.</p>';
+    el.innerHTML = '<p style="padding:12px 0">Nenhum item encontrado.</p>';
     return;
   }
-  const ordemCats = categorias.map(c => c.nome);
-  const secoes = [];
-  for (const prod of lista) {
-    let secao = secoes.find(x => x.categoria === prod.categoria);
-    if (!secao) { secao = { categoria: prod.categoria, itens: [] }; secoes.push(secao); }
-    secao.itens.push(prod);
-  }
-  secoes.sort((a, b) => {
-    const ia = ordemCats.indexOf(a.categoria), ib = ordemCats.indexOf(b.categoria);
-    return ((ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib))
-      || a.categoria.localeCompare(b.categoria);
-  });
-  secoesProdutosAtual = secoes.map(x => x.categoria);
-  el.innerHTML = secoes.map((secao, indice) => {
-    if (modoOrdenarProdutos) {
-      const cat = categorias.find(c => c.nome === secao.categoria);
-      const cab = `
-    <div class="estoque-categoria" style="cursor:default">
-      <span class="ordenar-pos">${indice + 1}</span>
-      <span class="nome">${esc(secao.categoria)}
-        <span class="obs">${secao.itens.length} ${secao.itens.length === 1 ? 'item' : 'itens'}</span></span>
-      <span class="ordenar-setas">
-        <button ${!cat || indice === 0 ? 'disabled' : ''} onclick="moverCategoriaOrdem(${cat ? cat.id : 0}, -1)" aria-label="Subir categoria">↑</button>
-        <button ${!cat || indice === secoes.length - 1 ? 'disabled' : ''} onclick="moverCategoriaOrdem(${cat ? cat.id : 0}, 1)" aria-label="Descer categoria">↓</button>
-      </span>
-    </div>`;
-      return cab + secao.itens.map((p, i) => `
+  if (modoOrdenarProdutos) {
+    el.innerHTML = lista.map((p, i) => `
     <div class="estoque-linha" style="cursor:default">
       <span class="ordenar-pos">${i + 1}</span>
-      <span class="nome">${esc(p.nome)}${selosProduto(p)}</span>
+      <span class="nome">${esc(p.nome)} <span class="obs">${esc(p.categoria)}</span>${selosProduto(p)}</span>
       <span class="ordenar-setas">
-        <button ${i === 0 ? 'disabled' : ''} onclick="moverProdutoOrdem(${p.id}, -1)" aria-label="Subir produto">↑</button>
-        <button ${i === secao.itens.length - 1 ? 'disabled' : ''} onclick="moverProdutoOrdem(${p.id}, 1)" aria-label="Descer produto">↓</button>
+        <button onclick="moverProdutoOrdem(${p.id}, -1)" aria-label="Subir produto">↑</button>
+        <button onclick="moverProdutoOrdem(${p.id}, 1)" aria-label="Descer produto">↓</button>
       </span>
     </div>`).join('');
-    }
-    const aberta = categoriaProdutoAberta(secao.categoria);
-    const atencao = secao.itens.filter(p => !p.ativo || p.esgotado_hoje).length;
-    const cabecalho = `
-    <button class="estoque-categoria" onclick="alternarCategoriaProduto(${indice})">
-      <span class="seta">${aberta ? '▾' : '▸'}</span>
-      <span class="nome">${esc(secao.categoria)}
-        <span class="obs">${secao.itens.length} ${secao.itens.length === 1 ? 'item' : 'itens'}</span></span>
-      ${atencao ? `<span class="situacao baixo">⚠️ ${atencao} em atenção</span>` : ''}
-    </button>`;
-    if (!aberta) return cabecalho;
-    return cabecalho + secao.itens.map(p => `
-    <button class="estoque-linha" onclick="abrirDetalheProduto(${p.id})">
-      <span class="nome">${esc(p.nome)}${selosProduto(p)}${p.permite_meia ? '<span class="obs" style="display:block">meia porção permitida</span>' : ''}</span>
-      <span class="estoque-saldo">${fmt(p.preco)}</span>
-    </button>`).join('');
-  }).join('');
+    return;
+  }
+  const destino = p => {
+    const c = categorias.find(x => x.nome === p.categoria);
+    return c && c.impressora_nome ? c.impressora_nome : '—';
+  };
+  el.innerHTML = `<table class="cardapio-tabela"><thead><tr>
+      <th>Item</th><th class="col-cat">Categoria</th><th class="col-est">Estação</th>
+      <th>Preço</th><th></th></tr></thead><tbody>
+    ${lista.map(p => `<tr>
+      <td><b>${esc(p.nome)}</b>${selosProduto(p)}${p.permite_meia ? '<div class="obs">meia porção permitida</div>' : ''}</td>
+      <td class="col-cat">${esc(p.categoria)}</td>
+      <td class="col-est"><span class="estacao">${esc(destino(p))}</span></td>
+      <td class="preco">${fmt(p.preco)}</td>
+      <td style="white-space:nowrap;text-align:right">
+        <button class="btn pequeno ${p.esgotado_hoje ? 'verde' : 'sec'}"
+          onclick="alternarEsgotadoHoje(${p.id}, ${p.esgotado_hoje ? 0 : 1}, 'produto')">${p.esgotado_hoje ? '▶ Retomar' : '⏸ Pausar vendas'}</button>
+        <button class="btn pequeno sec" onclick="editarProduto(${p.id})" title="Editar">✏️</button>
+        <button class="btn pequeno vermelho" onclick="excluirProduto(${p.id})" title="Excluir">🗑️</button>
+      </td></tr>`).join('')}
+    </tbody></table>`;
 }
 function alternarModoOrdenarProdutos() {
   modoOrdenarProdutos = !modoOrdenarProdutos;
@@ -2029,10 +2053,10 @@ async function salvarProduto() {
   if (editandoProduto) {
     d = await api('/api/produtos/editar',
       { ...dados, id: editandoProduto, ativo: $('p-ativo').value === '1' });
-    if (d.ok) { editandoProduto = null; aviso('Produto atualizado!'); telaProdutos(); }
+    if (d.ok) { editandoProduto = null; mostrandoFormItem = false; aviso('Item atualizado!'); telaProdutos(); }
   } else {
     d = await api('/api/produtos', dados);
-    if (d.id) { aviso('Produto cadastrado! Lance o saldo inicial na tela Estoque.'); telaProdutos(); }
+    if (d.id) { mostrandoFormItem = false; aviso('Item cadastrado! Lance o saldo inicial na tela Estoque.'); telaProdutos(); }
   }
 }
 function editarProduto(id) {
@@ -2487,62 +2511,6 @@ function verFechamentoBar(id) {
     (f.relatorio_estoque_texto
       ? `<button class="btn sec" onclick="imprimirNoNavegador(window._fechamentosBar.find(x => x.id === ${id}).relatorio_estoque_texto)">🖨️ Imprimir só o estoque</button>`
       : '');
-}
-/* ---------- Cadastro de Compras e de Fornecedores ---------- */
-let fornecedores = [];
-async function telaCompras() {
-  const d = await api('/api/fornecedores');
-  fornecedores = d.fornecedores || [];
-  produtos = (await api('/api/produtos')).produtos.filter(p => p.ativo);
-  renderCadastro(`
-    <div class="card"><h2>Registrar compra (dá entrada no estoque)</h2><div class="form">
-      <select id="c-fornecedor"><option value="">Fornecedor (opcional)</option>
-        ${fornecedores.filter(f => f.ativo).map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('')}</select>
-      <select id="c-produto">${produtos.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select>
-      <div class="dupla"><input id="c-qtd" placeholder="Quantidade" inputmode="decimal">
-        <input id="c-custo" placeholder="Custo por unidade" inputmode="decimal"></div>
-      <button class="btn verde" onclick="registrarCompra()">Registrar compra</button></div></div>
-    <div class="card"><h2>Compras recentes</h2>
-      ${(d.compras || []).length ? d.compras.map(c => `<div class="linha">
-        <div class="nome">${c.qtd}x ${esc(c.nome)}<div class="obs">${c.criado_em}
-        ${c.fornecedor ? ' · ' + esc(c.fornecedor) : ''} · ${esc(c.usuario)}</div></div>
-        <div>${fmt(c.total)}</div></div>`).join('') : '<p>Nenhuma compra registrada.</p>'}
-    </div>`);
-}
-async function registrarCompra() {
-  const d = await api('/api/compras', { fornecedor_id: $('c-fornecedor').value || null,
-    produto_id: Number($('c-produto').value), qtd: num($('c-qtd').value),
-    custo_unit: num($('c-custo').value) });
-  if (d.id) { aviso('Compra registrada e estoque atualizado!'); telaCompras(); }
-}
-async function telaFornecedores() {
-  const d = await api('/api/fornecedores');
-  fornecedores = d.fornecedores || [];
-  renderCadastro(`
-    <div class="card"><h2>Cadastrar fornecedor</h2><div class="form">
-      <input id="f-nome" placeholder="Nome do fornecedor">
-      <div class="dupla"><input id="f-telefone" placeholder="Telefone">
-        <input id="f-obs" placeholder="Observação"></div>
-      <button class="btn" onclick="salvarFornecedor()">Cadastrar</button></div>
-      ${fornecedores.map(f => `<div class="linha"><div class="nome">${esc(f.nome)}
-        <div class="obs">${esc(f.telefone)}${f.obs ? ' · ' + esc(f.obs) : ''}${f.ativo ? '' : ' · inativo'}</div></div>
-        <button class="btn pequeno sec" onclick="editarFornecedor(${f.id})">Editar</button></div>`).join('')}
-    </div>`);
-}
-async function salvarFornecedor() {
-  if (!$('f-nome').value.trim()) { alert('Informe o nome.'); return; }
-  await api('/api/fornecedores', { nome: $('f-nome').value, telefone: $('f-telefone').value,
-    obs: $('f-obs').value });
-  aviso('Fornecedor cadastrado!'); telaFornecedores();
-}
-async function editarFornecedor(id) {
-  const f = fornecedores.find(x => x.id === id);
-  const nome = prompt('Nome:', f.nome); if (nome === null) return;
-  const telefone = prompt('Telefone:', f.telefone); if (telefone === null) return;
-  const obs = prompt('Observação:', f.obs); if (obs === null) return;
-  const ativo = confirm('Fornecedor ativo? OK = sim, Cancelar = inativo');
-  await api('/api/fornecedores', { id, nome, telefone, obs, ativo });
-  telaFornecedores();
 }
 /* ---------- Cadastro de Usuários (igual ao de produtos: lista
    enxuta, toque abre a folha de detalhe com Editar/Excluir) ---------- */
