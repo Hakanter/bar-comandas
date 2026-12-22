@@ -1,11 +1,11 @@
 {
-  "versao": "2.31",
-  "notas": "v2.31: cadastros menu lateral.",
+  "versao": "2.32",
+  "notas": "v2.32: corrige relatorios.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "31bb49d003ab3e9ed659eee604ef8f765f4f436bb6176106b5cda4b3d4f16d83"
+      "sha256": "90440192bba9042c397258d149eba3cf2f03d10b10a294c605168eb85c106173"
     },
     {
       "nome": "index.html",
@@ -15,7 +15,7 @@
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "92b203ab04210b16e123fa62ef4918062d4a5b8bb5414c43ac60a3a8bb464ce0"
+      "sha256": "c79964a258c296ff1fdbfc9e1cd4d16ee273d56822ab6a055bdfc28618bc8d7d"
     },
     {
       "nome": "iniciar-bar.bat",
