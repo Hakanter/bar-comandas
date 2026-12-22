@@ -1,10 +1,10 @@
 {
-  "versao": "1.46",
-  "notas": "v1.46: impressora da conferencia nas Configuracoes. Escolha em qual impressora do cadastro a conferencia imprime; sem escolha, principal.",
+  "versao": "1.47",
+  "notas": "v1.47: barra vermelha Ambiente de Teste fixa no topo de todas as telas.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "be79e9d49a60dc38b407034f971a523a59975aafc0038286286af80005683989"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "9f8520eeef76b5084a756a9893679f093ef48af0638d6104a8214549ac4e2aad"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "a4f28e457078fb41eac852dd1b3e6f11b043d8ee518446261881db11ff58906d"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "6d3aca9ee1e929a0ef8b5003d7f09988a73a480a60c775f4980460b5b050b2bd"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "7562b4699426895aca1cccc6a6ea3760eb98a95f6bf3a542ab4b6eb04e22ac94"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "0c3e9b59116b6d1fd5b8b08c92bb1a50dfd0b8bfb71f93e67f2bc5a83ab8993b"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

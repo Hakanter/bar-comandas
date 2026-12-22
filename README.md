@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.46
+# Sistema de Gestão do Bar — v1.47
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.46) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.47) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.47** — **barra "Ambiente de Teste"**: faixa vermelha fixa no topo de todas as telas (inclusive login) identificando este sistema como o ambiente de desenvolvimento/teste. A futura produção v1.0, em computador separado no bar, não terá a barra.
 
 - **v1.46** — **impressora da conferência nas Configurações**: em Configurações, "Impressora da conferência (pré-conta do cliente)" escolhe em qual impressora do cadastro a conferência imprime; sem escolha, sai na principal (caixa), como antes. O relatório do fechamento continua na principal. Excluir a impressora escolhida volta a conferência para a principal.
 

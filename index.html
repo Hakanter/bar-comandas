@@ -235,6 +235,11 @@
   .aviso.erro { background: #c0392b; }
   #tela-login { max-width: 380px; margin: 12vh auto 0; }
   #impressao { display: none; }
+  /* v1.47: este e o ambiente de TESTE (desenvolvimento); a producao
+     v1.0 nao tera esta barra */
+  .barra-teste { position: sticky; top: 0; z-index: 60; background: #c0392b;
+    color: #fff; text-align: center; font-weight: 900; letter-spacing: 2px;
+    text-transform: uppercase; padding: 8px 10px; font-size: 15px; }
   @media print { body * { visibility: hidden; } #impressao, #impressao * { visibility: visible; }
     #impressao { display: block; position: absolute; top: 0; left: 0; color: #000; font-family: monospace; white-space: pre-wrap; }
     /* pedido da cozinha no fallback: mesmo visual da bobina */
@@ -259,6 +264,7 @@
 </style>
 </head>
 <body>
+<div class="barra-teste">⚠️ Ambiente de Teste</div>
 <header id="cabecalho" style="display:none">
   <div class="topo"><h1 id="titulo-bar">🍻 Gestão do Bar</h1>
     <span class="quem" id="quem"></span>
