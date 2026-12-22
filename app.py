@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.30"
+VERSAO = "2.31"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3622,9 +3622,7 @@ class Handler(BaseHTTPRequestHandler):
                      _num(dados["estoque_minimo"], 0, 1000000, "estoque minimo")
                      if "estoque_minimo" in dados
                      else atual_prod["estoque_minimo"],
-                     (1 if dados.get("controla_estoque") else 0),
-                     (dados.get("validade") or None)
-                     if "validade" in dados else prod["validade"],
+                     (1 if dados.get("controla_estoque") else 0)
                      if "controla_estoque" in dados
                      else atual_prod["controla_estoque"],
                      1 if dados.get("permite_meia") else 0, ordem_ed,
@@ -3688,6 +3686,8 @@ class Handler(BaseHTTPRequestHandler):
                      (1 if dados.get("controla_estoque") else 0)
                      if "controla_estoque" in dados
                      else prod["controla_estoque"],
+                     (dados.get("validade") or None)
+                     if "validade" in dados else prod["validade"],
                      prod["id"]))
                 conn.commit()
                 return self.send_json({"ok": True})

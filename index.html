@@ -1781,13 +1781,15 @@ const CADASTROS = [
 ];
 function telaCadastros() {
   $('conteudo').innerHTML = `
-    <div class="card"><h2>🗂️ Cadastros</h2>
-      <div class="cadastro-botoes">
-        ${CADASTROS.map(c => `<button class="${cadastroAtual === c[0] ? 'ativo' : ''}"
-          onclick="abrirCadastro('${c[0]}')">${c[1]}</button>`).join('')}
+    <h2 style="font-size:26px;margin-bottom:12px">🗂️ Cadastros</h2>
+    <div class="cardapio-grade">
+      <div class="cardapio-cats">
+        <div class="obs" style="text-transform:uppercase;letter-spacing:.05em;margin:10px 0 6px">Cadastros</div>
+        ${CADASTROS.map(c => `<button class="cat ${cadastroAtual === c[0] ? 'ativo' : ''}"
+          onclick="abrirCadastro('${c[0]}')"><span>${c[1]}</span></button>`).join('')}
       </div>
-    </div>
-    <div id="cadastro-conteudo"><p class="obs">Carregando…</p></div>`;
+      <div id="cadastro-conteudo"><p class="obs">Carregando…</p></div>
+    </div>`;
   (CADASTROS.find(c => c[0] === cadastroAtual) || CADASTROS[0])[2]();
 }
 function abrirCadastro(c) { cadastroAtual = c; telaCadastros(); }

@@ -1,21 +1,21 @@
 {
-  "versao": "2.30",
-  "notas": "v2.30: cards estoque + validade.",
+  "versao": "2.31",
+  "notas": "v2.31: cadastros menu lateral.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "af39731d580d9e4364ce0afc5f6e39d7a5c7675db2242644835f3f1b4cf9bb12"
+      "sha256": "31bb49d003ab3e9ed659eee604ef8f765f4f436bb6176106b5cda4b3d4f16d83"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "7aee6f3870d5cf1cd18359272d5db8d538809020e4bb63ac04eb3f5293ae1386"
+      "sha256": "aa848353cd551f98d43123ede0271279260440fad8f6a28e7964855c7fdf8dba"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "45d75b03ea06f8e3b36f20ff481c6141d7090dbd219f10cadcd01573cc2f31e4"
+      "sha256": "92b203ab04210b16e123fa62ef4918062d4a5b8bb5414c43ac60a3a8bb464ce0"
     },
     {
       "nome": "iniciar-bar.bat",
