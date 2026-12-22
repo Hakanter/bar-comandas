@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.41"
+VERSAO = "2.42"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3916,11 +3916,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(self.caixa_estado(conn))
             if path == "/api/caixa/movimentar":
                 if dados.get("tipo") == "sangria" and not dados.get("confirmar"):
-                    cx_atual = caixa_atual(conn)
-                    if cx_atual and _num(dados.get("valor") or 0, 0, 1000000, "valor") > cx_atual["esperado"]:
+                    cx_atual = self.caixa_estado(conn)["atual"]
+                    if cx_atual and _num(dados.get("valor") or 0, 0, 1000000, "valor") > cx_atual["esperado_dinheiro"]:
                         return self.send_json({"precisa_confirmacao": True,
                             "mensagem": "A sangria e maior que o dinheiro esperado no caixa ("
-                            + _reais(cx_atual["esperado"]) + "). Registrar mesmo assim?"})
+                            + _reais(cx_atual["esperado_dinheiro"]) + "). Registrar mesmo assim?"})
                 atual = conn.execute(
                     "SELECT * FROM caixa WHERE status='aberto'").fetchone()
                 tipo = dados.get("tipo")

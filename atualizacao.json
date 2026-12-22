@@ -1,11 +1,11 @@
 {
-  "versao": "2.41",
-  "notas": "v2.41: botao inventario topo + filtro.",
+  "versao": "2.42",
+  "notas": "v2.42: corrige sangria.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "dd449fa648e4fe15f00ee1381ab44a0a79c3cc603f2549a37640b81e3a466900"
+      "sha256": "71adc0e346ad8fd9f92cbfe5bc7a631e0a0c2b4141d2d6395b6a25f70b371d39"
     },
     {
       "nome": "index.html",
@@ -15,7 +15,7 @@
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "f2953ffe328c9139f4cd1793ff718a787604fa7685c78901aa8b6b917679538f"
+      "sha256": "4159cf7ecdc8696e65ddd16b38a5d6616a1fd2214ff514fdf067a5a91e2854d4"
     },
     {
       "nome": "iniciar-bar.bat",
