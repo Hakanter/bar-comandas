@@ -13,20 +13,9 @@
   header .topo { display: flex; align-items: center; gap: 10px; }
   header h1 { font-size: 17px; flex: 1; }
   header .quem { color: #aaa; font-size: 13px; }
-  /* v2.0: navegacao lateral fixa (icones), conteudo deslocado */
-  nav#menu { position: fixed; left: 0; top: 34px; bottom: 0; width: 64px;
-    background: #1a1a1a; border-right: 1px solid #2c2c2c; z-index: 20;
-    display: none; flex-direction: column; align-items: stretch;
-    gap: 4px; padding: 10px 6px; overflow-y: auto; }
-  body.com-menu nav#menu { display: flex; }
-  body.com-menu header, body.com-menu main { margin-left: 64px; }
-  nav#menu button { background: transparent; color: #bbb; border: 0;
-    padding: 8px 2px; border-radius: 11px; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; gap: 2px;
-    font-size: 9px; font-weight: 600; position: relative; }
-  nav#menu button .icone { font-size: 21px; line-height: 1.1; }
-  nav#menu button.ativo { background: #e8a020; color: #141414; font-weight: 800; }
-  nav#menu .badge { position: absolute; top: 2px; right: 4px; }
+  /* v2.7: sem menu lateral; opcoes na tela inicial e botao Inicio no topo */
+  #btn-inicio { display: none; }
+  .painel-acoes .badge { margin-left: 6px; }
   .painel-topo { margin-bottom: 14px; }
   .painel-saudacao { font-size: 26px; font-weight: 800; }
   .painel-data { color: #aaa; font-size: 13px; margin-bottom: 4px; }
@@ -336,9 +325,9 @@
 <header id="cabecalho" style="display:none">
   <div class="topo"><h1 id="titulo-bar">🍻 Gestão do Bar</h1>
     <span class="quem" id="quem"></span>
+    <button class="btn pequeno" id="btn-inicio" onclick="voltarInicio()">🏠 Início</button>
     <button class="btn pequeno sec" onclick="sair()">Sair</button></div>
 </header>
-<nav id="menu"></nav>
 <main>
   <div class="aviso" id="aviso"></div>
   <div class="instrucao-mesas" id="aviso-atualizacao" style="display:none"></div>
@@ -706,9 +695,15 @@ const TELAS = [
   ['cadastros', 'Cadastros', '🗂️', true], ['config', 'Config', '⚙️', true],
 ];
 function montarMenu() {
-  $('menu').innerHTML = TELAS.filter(t => !t[3] || eu.perfil === 'admin').map(t =>
-    `<button class="${tela === t[0] || (tela === 'comanda' && t[0] === 'mesas') ? 'ativo' : ''}"
-      onclick="mostrar('${t[0]}')" title="${t[1]}"><span class="icone">${t[2]}</span>${t[1]}${t[0] === 'estoque' && alertasEstoque ? `<span class="badge">${alertasEstoque}</span>` : ''}</button>`).join('');
+  // v2.7: sem lateral; dentro dos menus aparece o botao de voltar
+  const btn = $('btn-inicio');
+  if (!btn || !eu) return;
+  const inicial = eu.perfil === 'admin' ? 'inicio' : 'mesas';
+  btn.style.display = tela === inicial ? 'none' : '';
+  btn.textContent = eu.perfil === 'admin' ? '🏠 Início' : '🪑 Mesas';
+}
+function voltarInicio() {
+  mostrar(eu && eu.perfil === 'admin' ? 'inicio' : 'mesas');
 }
 /* ---------- Painel inicial (v2.0, admin) ---------- */
 async function telaInicio() {
@@ -731,10 +726,8 @@ async function telaInicio() {
       <div class="painel-saudacao">${saudacao}, ${esc(eu.nome)}</div>
       <div class="painel-acoes">
         <button class="destaque" onclick="mostrar('mesas')">+ Novo pedido</button>
-        <button onclick="mostrar('mesas')">🪑 Mesas</button>
-        <button onclick="mostrar('estoque')">📦 Estoque</button>
-        <button onclick="mostrar('caixa')">💰 Caixa</button>
-        <button onclick="mostrar('relatorios')">📊 Relatórios</button>
+        ${TELAS.filter(t => t[0] !== 'inicio').map(t =>
+          `<button onclick="mostrar('${t[0]}')">${t[2]} ${t[1]}${t[0] === 'estoque' && alertasEstoque ? `<span class="badge">${alertasEstoque}</span>` : ''}</button>`).join('')}
       </div>
     </div>
     <div class="painel-grade">
@@ -797,7 +790,6 @@ async function iniciar() {
 }
 function mostrarLogin() {
   eu = null; atualizacaoAviso = null; renderAvisoAtualizacao();
-  document.body.classList.remove('com-menu');
   $('cabecalho').style.display = 'none';
   $('conteudo').style.display = 'none'; $('tela-login').style.display = '';
   $('versao-login').textContent = 'Versão v' + exibirVersao(versao);
@@ -848,7 +840,6 @@ function renderAvisoAtualizacao() {
 function entrarNaApp() {
   $('tela-login').style.display = 'none'; $('cabecalho').style.display = '';
   $('conteudo').style.display = '';
-  document.body.classList.add('com-menu');
   $('titulo-bar').textContent = '🍻 ' + (cfg.nome_bar || 'Gestão do Bar') + ' · v' + exibirVersao(versao);
   $('quem').textContent = `${eu.nome} (${eu.perfil === 'admin' ? 'admin' : 'garçom'})`;
   renderAvisoAtualizacao();
@@ -877,9 +868,10 @@ function mostrar(t) {
 function graficoLinha(serie, campo, cor, moeda) {
   const valores = serie.map(s => s[campo] || 0);
   const max = Math.max(...valores, 1);
-  const W = 320, H = 110, pad = 6;
+  const W = 320, H = 110, pad = 16, topo = 20;
+  const yDe = v => H - 6 - v / max * (H - 6 - topo);
   const pontos = valores.map((v, i) =>
-    `${(pad + i * (W - 2 * pad) / (valores.length - 1)).toFixed(1)},${(H - pad - v / max * (H - 2 * pad)).toFixed(1)}`).join(' ');
+    `${(pad + i * (W - 2 * pad) / (valores.length - 1)).toFixed(1)},${yDe(v).toFixed(1)}`).join(' ');
   const rotulo = s => { const [a, m, dia] = s.dia.split('-'); return `${+dia}/${m}`; };
   const datas = serie.map((s, i) => {
     const x = pad + i * (W - 2 * pad) / (serie.length - 1);
@@ -888,7 +880,7 @@ function graficoLinha(serie, campo, cor, moeda) {
   }).join('');
   const valoresRot = valores.map((v, i) => v ? `<text
       x="${(pad + i * (W - 2 * pad) / (valores.length - 1)).toFixed(1)}"
-      y="${(H - pad - v / max * (H - 2 * pad) - 4).toFixed(1)}" fill="#ddd"
+      y="${(yDe(v) - 5).toFixed(1)}" fill="#ddd"
       font-size="8.5" text-anchor="middle">${moeda ? Math.round(v) : v}</text>` : '').join('');
   return `<svg viewBox="0 0 ${W} ${H + 34}" style="width:100%;height:auto" role="img">
     <polyline points="${pontos}" fill="none" stroke="${cor}" stroke-width="2.5" stroke-linejoin="round"/>

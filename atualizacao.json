@@ -1,10 +1,10 @@
 {
-  "versao": "2.6",
-  "notas": "v2.6: ordenar categorias no Cardapio (setas no modo Ordenar); ordem do Cardapio vale no lancamento da comanda.",
+  "versao": "2.7",
+  "notas": "v2.7: sem menu lateral, opcoes na tela inicial, botao Inicio nos menus, numeros dos graficos sem cortar.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "ae9e30106006145adf46db187ebc2cd2b05b17a3fa932d817d92d0c6b323c53c"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "3d759c1fc9d13c01201f347cf5b8661e35b8bfce454a2917df71c6348019e84d"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "984bcfcb9b316417d3c6e4327e9316caf5351d72b963d5bced7d2598e9e9a29b"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "2e35f4c1e35a55349343c9dc267e753bc8f078d70f1a9d75079dc59dcc1de9ea"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "ca4e9328b3909f58ff9e7e4d4c19b2fc274151b2d7d7b43c80fdb7309c4bc7b6"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "e6e17d5127ed94d6ab2c4f8aadb0a2dd788e6b3687dd869b74d028f5917204aa"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }
