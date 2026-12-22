@@ -778,9 +778,9 @@ async function telaInicio() {
           <span>${t.tipo === 'delivery' ? '🛵 Delivery' : '🪑 Mesa'} <b>${esc(t.rotulo)}</b> · ${esc(t.destino)}
             ${t.pronto ? '<span class="obs">✅ pronto</span>' : ''}
             <span class="obs" style="display:block">${t.itens.map(esc).join(' · ')}</span>
-            <span class="obs">enviado há ${minutosDesde(t.desde)} min</span></span>
+            <span class="obs">enviado há ${minutosDesde(t.quando || t.desde)} min</span></span>
           <button class="btn pequeno verde" style="flex:none"
-            onclick="marcarEntregue(${t.comanda_id}, ${argJS(t.destino)})">Entregue</button>
+            onclick="marcarEntregue(${t.comanda_id}, ${argJS(t.destino)}, ${argJS(t.desde)})">Entregue</button>
         </div>`).join('') : '<p class="obs">Nenhum pedido aguardando na produção.</p>'}
         <div class="painel-linha"><span>🟢 Prontos hoje</span><b>${d.fila_estados.prontos_hoje}</b></div>
       </div>
@@ -913,7 +913,7 @@ async function telaProducao() {
   const destinos = [...new Set(d.tickets.map(t => t.destino))];
   if (filtroProducao && !destinos.includes(filtroProducao)) filtroProducao = '';
   const tickets = d.tickets.filter(t => !filtroProducao || t.destino === filtroProducao);
-  const esperaMin = t => minutosDesde(t.desde);
+  const esperaMin = t => minutosDesde(t.quando || t.desde);
   $('conteudo').innerHTML = `
     <h2 style="margin-bottom:10px">👨‍🍳 Produção</h2>
     <div class="prod-filtros">
@@ -937,7 +937,7 @@ async function telaProducao() {
   timerProducao = setInterval(() => { if (tela === 'producao') telaProducao(); }, 15000);
 }
 function filtrarProducao(destino) { filtroProducao = destino; telaProducao(); }
-async function marcarEntregue(comandaId, destino) {
+async function marcarEntregue(comandaId, destino, desde) {
   const d = await api('/api/producao/entregue', { comanda_id: comandaId, destino, desde });
   if (d.ok) { aviso('Pedido entregue, baixa feita!'); telaInicio(); }
 }

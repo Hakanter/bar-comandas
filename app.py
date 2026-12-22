@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.47"
+VERSAO = "2.48"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -2929,7 +2929,7 @@ class Handler(BaseHTTPRequestHandler):
                     " ORDER BY i.criado_em, i.id")]
                 tickets = {}
                 for i in rows:
-                    chave = (i["comanda_id"], i["impressora_nome"])
+                    chave = (i["comanda_id"], i["impressora_nome"], i["lote"] or i["criado_em"])
                     t = tickets.setdefault(chave, {
                         "comanda_id": i["comanda_id"],
                         "destino": i["impressora_nome"],
