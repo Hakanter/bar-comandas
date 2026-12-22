@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.46"
+VERSAO = "2.47"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -464,6 +464,7 @@ def init_db():
                 # v2.1: tela de producao marca item pronto
                 ("itens", "pronto_em", "TEXT"),
                 # v2.3: baixa de entrega a partir do painel inicial
+                ("itens", "lote", "TEXT"),
                 ("itens", "entregue_em", "TEXT"),
                 # v2.10: ultimo acesso da sessao (equipe logada no painel)
                 ("sessoes", "ultimo_acesso", "TEXT"),
@@ -2876,17 +2877,17 @@ class Handler(BaseHTTPRequestHandler):
                 _tickets = {}
                 for i in conn.execute(
                         "SELECT i.comanda_id, i.nome, i.nome2, i.qtd,"
-                        " i.impressora_nome, i.criado_em, i.pronto_em,"
+                        " i.impressora_nome, i.criado_em, i.pronto_em, i.lote,"
                         " c.mesa, c.tipo FROM itens i"
                         " JOIN comandas c ON c.id=i.comanda_id"
                         " WHERE c.status='aberta' AND i.entregue_em IS NULL"
                         " AND COALESCE(i.impressora_nome,'')<>''"
                         " ORDER BY i.criado_em, i.id"):
-                    chave = (i["comanda_id"], i["impressora_nome"], i["criado_em"])
+                    chave = (i["comanda_id"], i["impressora_nome"], i["lote"] or i["criado_em"])
                     t = _tickets.setdefault(chave, {
                         "comanda_id": i["comanda_id"], "destino": i["impressora_nome"],
                         "rotulo": rotulo_mesa(i["mesa"], i["tipo"] or "salao"),
-                        "tipo": i["tipo"] or "salao", "desde": i["criado_em"],
+                        "tipo": i["tipo"] or "salao", "desde": i["lote"] or i["criado_em"], "quando": i["criado_em"],
                         "pronto": True, "itens": []})
                     if not i["pronto_em"]:
                         t["pronto"] = False
@@ -2920,7 +2921,7 @@ class Handler(BaseHTTPRequestHandler):
                 # com destino e ainda nao prontos, comandas abertas)
                 rows = [dict(x) for x in conn.execute(
                     "SELECT i.id, i.comanda_id, i.nome, i.nome2, i.qtd, i.obs,"
-                    " i.enviado_cozinha, i.impressora_nome, i.criado_em,"
+                    " i.enviado_cozinha, i.impressora_nome, i.criado_em, i.lote,"
                     " c.mesa, c.tipo, c.garcom, c.cliente_nome"
                     " FROM itens i JOIN comandas c ON c.id=i.comanda_id"
                     " WHERE c.status='aberta' AND i.pronto_em IS NULL AND i.entregue_em IS NULL"
@@ -2935,7 +2936,7 @@ class Handler(BaseHTTPRequestHandler):
                         "mesa": i["mesa"], "tipo": i["tipo"],
                         "rotulo": rotulo_mesa(i["mesa"], i["tipo"] or "salao"),
                         "garcom": i["garcom"], "cliente": i["cliente_nome"],
-                        "desde": i["criado_em"], "itens": []})
+                        "desde": i["lote"] or i["criado_em"], "quando": i["criado_em"], "itens": []})
                     nome = i["nome"] + ((" + " + i["nome2"]) if i["nome2"] else "")
                     t["itens"].append({"id": i["id"], "nome": nome,
                                        "qtd": i["qtd"], "obs": i["obs"],
@@ -3905,7 +3906,7 @@ class Handler(BaseHTTPRequestHandler):
                     "UPDATE itens SET entregue_em=?,"
                     " pronto_em=COALESCE(pronto_em, ?) WHERE comanda_id=?"
                     " AND impressora_nome=? AND entregue_em IS NULL"
-                    + (" AND criado_em=?" if dados.get("desde") else ""),
+                    + (" AND COALESCE(lote, criado_em)=?" if dados.get("desde") else ""),
                     (agora(), agora(), dados.get("comanda_id"),
                      dados.get("destino"))
                     + ((dados.get("desde"),) if dados.get("desde") else ()))
@@ -3915,7 +3916,7 @@ class Handler(BaseHTTPRequestHandler):
                 cur = conn.execute(
                     "UPDATE itens SET pronto_em=? WHERE comanda_id=?"
                     " AND impressora_nome=? AND pronto_em IS NULL"
-                    + (" AND criado_em=?" if dados.get("desde") else ""),
+                    + (" AND COALESCE(lote, criado_em)=?" if dados.get("desde") else ""),
                     (agora(), dados.get("comanda_id"), dados.get("destino"))
                     + ((dados.get("desde"),) if dados.get("desde") else ()))
                 conn.commit()
@@ -4280,17 +4281,18 @@ class Handler(BaseHTTPRequestHandler):
                          "impressao": {"ok": True, "impresso": False,
                                        "itens": [], "grupos": []}})
                 novos_ids = []
+                lote = secrets.token_hex(6)
                 for prod, preco, qtd, meia, obs, prod2 in validados:
                     destino = _destino_item(conn, prod, prod2)
                     cur = conn.execute(
                         "INSERT INTO itens(comanda_id,produto_id,nome,preco,qtd,obs,meia,"
-                        "produto2_id,nome2,criado_em,impressora_id,impressora_nome)"
-                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "produto2_id,nome2,criado_em,impressora_id,impressora_nome,lote)"
+                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (cid, prod["id"], prod["nome"], preco, qtd, obs,
                          meia, prod2["id"] if prod2 else None,
                          prod2["nome"] if prod2 else "", agora(),
                          destino["id"] if destino else None,
-                         destino["nome"] if destino else ""))
+                         destino["nome"] if destino else "", lote))
                     novos_ids.append(cur.lastrowid)
                 conn.commit()  # lancado antes de imprimir: nada se perde
                 novos = [dict(r) for r in conn.execute(

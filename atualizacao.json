@@ -1,11 +1,11 @@
 {
-  "versao": "2.46",
-  "notas": "v2.46: producao por lancamento.",
+  "versao": "2.47",
+  "notas": "v2.47: lote producao.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "ce8e352171fb2c5d373426cef687254a4ceb6ed46842618104342f170a816f28"
+      "sha256": "6a3398f34d3ae8b8d1cc049868022a042678d564bee3910c0b05e4d33e245187"
     },
     {
       "nome": "index.html",
@@ -15,7 +15,7 @@
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "9044fc1484d7847b20b3b94b906f483bac1ea943b10890b3a32fda709bc922a3"
+      "sha256": "411b8f34b43c15a009eee9899229bd9acdef9ab893767b067a9d2939b215a110"
     },
     {
       "nome": "iniciar-bar.bat",
