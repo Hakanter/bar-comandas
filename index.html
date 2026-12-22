@@ -1841,7 +1841,7 @@ async function telaProdutos() {
       ${semCategoria ? '<p class="baixo">Nenhuma categoria cadastrada. Adicione uma categoria no card Categorias, ao lado.</p>' : ''}
       <button class="btn" ${semCategoria ? 'disabled style="opacity:.5"' : ''} onclick="salvarProduto()">
         ${editando ? 'Salvar edição' : 'Cadastrar'}</button>
-      ${editando ? '<button class="btn sec" onclick="cancelarEdicaoProduto()">Cancelar edição</button>' : ''}
+      <button class="btn sec" onclick="cancelarEdicaoProduto()">${editando ? 'Cancelar edição' : 'Cancelar'}</button>
       </div></div>
     <div class="cardapio-grade">
       <div class="cardapio-cats">
