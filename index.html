@@ -90,6 +90,9 @@
   .mesa.delivery.ocupada { background: #ca6f1e; }
   .mesa.delivery.juntada { background: #6c3483; outline-color: #85c1e9; }
   .titulo-secao { font-size: 17px; margin: 16px 0 10px; }
+  .mesa.conta-pedida { background: #e8a020; color: #141414; }
+  .mesa .conta-pedida-selo { background: #141414; color: #e8a020;
+    border-radius: 99px; padding: 1px 8px; }
   .mesa.juntada { background: #7d3c98; outline: 3px dashed #d2b4de; outline-offset: -6px; }
   .mesa .grupo { background: #fff; color: #7d3c98; border-radius: 99px; padding: 1px 8px; }
   .mesa .pendente { background: #fff; color: #c0392b; border-radius: 99px; padding: 1px 8px; }
@@ -754,6 +757,7 @@ async function telaInicio() {
         <div class="painel-linha"><span>🟢 Disponível</span><b>${d.mesas_total - d.mesas_ocupadas}</b></div>
         <div class="painel-linha"><span>🔴 Ocupada</span><b>${d.mesas_ocupadas}</b></div>
         <div class="painel-linha"><span>⏳ Pagamento pendente</span><b>${d.pagamentos_pendentes}</b></div>
+        <div class="painel-linha"><span>🧾 Conta pedida</span><b>${d.conta_pedida || 0}</b></div>
       </div>
       <div class="painel-lista"><h3>👨‍🍳 Fila de produção <button onclick="mostrar('producao')">Produção</button></h3>
         ${d.producao_pendentes.length ? d.producao_pendentes.map(t => `
@@ -1096,7 +1100,8 @@ function htmlTempoMesa(c) {
 }
 function botaoMesa(m) {
   let classe = 'mesa' + (m.tipo === 'delivery' ? ' delivery' : '') +
-    (m.ocupada ? (m.juntada_com ? ' juntada' : ' ocupada') : '');
+    (m.ocupada ? (m.juntada_com ? ' juntada' : ' ocupada') : '') +
+    (m.ocupada && m.comanda.conta_pedida_em ? ' conta-pedida' : '');
   if (modoMesas && modoMesas.origem && m.ocupada && m.principal &&
       m.comanda.id === modoMesas.origem.comanda_id) classe += ' selecionada';
   else if (modoMesas && modoMesas.origem)
@@ -1112,6 +1117,7 @@ function botaoMesa(m) {
     (grupo.length > 1 ? `<small><span class="grupo">🔗 ${grupo.join(' + ')}</span></small>` : '') +
     (m.tipo === 'delivery' && m.comanda.cliente_nome ? `<small>${esc(m.comanda.cliente_nome)}</small>` : '') +
     `<small>${m.comanda.total_pago ? 'saldo ' + fmt(m.comanda.saldo) : fmt(m.comanda.total_calculado)}</small><small>${esc(m.comanda.garcom)}</small>` +
+    (m.comanda.conta_pedida_em ? `<small><span class="conta-pedida-selo">🧾 conta pedida há ${minutosDesde(m.comanda.conta_pedida_em)} min</span></small>` : '') +
     (m.comanda.pendentes_cozinha ? `<small><span class="pendente">${m.comanda.pendentes_cozinha} p/ imprimir</span></small>` : '') +
     htmlTempoMesa(m.comanda) + '</button>';
 }
@@ -1291,6 +1297,7 @@ function renderComanda() {
           ? '⚠️ Conferência desatualizada: houve alteração depois da impressão. Imprima de novo para fechar.'
           : '🧾 Conferência ainda não impressa: imprima a conferência antes de fechar a mesa.')}</p>
       <div class="acoes-comanda">
+        <button class="btn ${c.conta_pedida_em ? 'verde' : 'sec'}" onclick="alternarContaPedida()">${c.conta_pedida_em ? '✅ Conta pedida — tocar para desmarcar' : '🧾 Cliente pediu a conta'}</button>
         <button class="btn sec" onclick="imprimirConferencia()"${c.itens.length ? '' : ' disabled title="Nada lançado na mesa"'}>🧾 Imprimir conferência${c.itens.length ? ' (pré-conta do cliente)' : ' — nada lançado'}</button>
         <button class="btn" onclick="fecharConta()"${c.itens.length ? '' : ' disabled title="Nada lançado na mesa"'}>Fechar conta${c.itens.length ? ' — cobrar saldo de ' + fmt(c.saldo) : ' — nada lançado'}</button>
         <div class="destrutiva">
@@ -1737,6 +1744,15 @@ async function fecharConta() {
       aviso(`${c.tipo === 'delivery' ? 'Delivery ' + c.rotulo : 'Mesa ' + c.mesa} fechada: ${fmt(d.comanda.valor_fechamento)}.`);
     }
   } finally { fechandoConta = false; }
+}
+async function alternarContaPedida() {
+  const d = await api('/api/comandas/conta-pedida', { comanda_id: comanda.id });
+  if (d.comanda) {
+    comanda = d.comanda;
+    aviso(d.conta_pedida_em ? '🧾 Conta pedida marcada: a mesa fica destacada na grade.'
+                            : 'Marca de conta pedida removida.');
+    renderComandaMantendoRolagem();
+  }
 }
 async function cancelarComanda() {
   if (!confirm('Cancelar esta comanda sem cobrar?')) return;

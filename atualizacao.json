@@ -1,10 +1,10 @@
 {
-  "versao": "2.10",
-  "notas": "v2.10: Equipe ativa mostra usuarios logados agora, com nomes.",
+  "versao": "2.11",
+  "notas": "v2.11: status conta pedida (mesa laranja na grade, limpa ao imprimir conferencia).",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "51fc8c663a4658dba1c5ab8cea3db32b9680f21846b135b2eff67d3e9749780e"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "dbd221fd7e83df47268a8522a2abb631458624053e1c8a4ae3a25f63ed1fa01e"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "3b6355ff8843b16a42234469f823db5798e9c22d54eabe39897286cf47eba1d6"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "fdcd3ee576f67c0c3c66ec28c41ce9b9e2a799c2c7dcdeba9ea7ec33c77b118c"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "0904a6155349ab3c4dab284da0af27ba18b471f59d2a220f6251717fdd77e37a"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "c9a3457f0003443fc7ef1d489c054d7523d0f7ce457fb30d209a72e6ce5e5a57"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

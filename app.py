@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.10"
+VERSAO = "2.11"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -465,6 +465,8 @@ def init_db():
                 ("itens", "entregue_em", "TEXT"),
                 # v2.10: ultimo acesso da sessao (equipe logada no painel)
                 ("sessoes", "ultimo_acesso", "TEXT"),
+                # v2.11: cliente pediu a conta (status na grade de mesas)
+                ("comandas", "conta_pedida_em", "TEXT"),
                 ("itens", "meia", "INTEGER NOT NULL DEFAULT 0"),
                 ("itens", "produto2_id", "INTEGER"),
                 ("itens", "nome2", "TEXT DEFAULT ''"),
@@ -2807,6 +2809,9 @@ class Handler(BaseHTTPRequestHandler):
                     "serie_14d": serie, "fila_estados": fila_estados,
                     "pedidos_recentes": pedidos, "canais_hoje": canais,
                     "producao_pendentes": producao_pendentes,
+                    "conta_pedida": conn.execute(
+                        "SELECT COUNT(*) c FROM comandas WHERE status='aberta'"
+                        " AND conta_pedida_em IS NOT NULL").fetchone()["c"],
                     "faturamento_hoje": faturamento,
                     "comandas_hoje": comandas_hoje,
                     "mesas_ocupadas": mesas_ocupadas,
@@ -4142,7 +4147,8 @@ class Handler(BaseHTTPRequestHandler):
                 if row["status"] == "aberta":
                     conn.execute(
                         "UPDATE comandas SET conferencia_em=?,"
-                        " conferencia_usuario=?, conferencia_hash=? WHERE id=?",
+                        " conferencia_usuario=?, conferencia_hash=?,"
+                        " conta_pedida_em=NULL WHERE id=?",
                         (agora(), nome_user, _hash_conferencia(c), cid))
                     conn.commit()
                     row = conn.execute("SELECT * FROM comandas WHERE id=?",
@@ -4151,6 +4157,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "impresso": impresso,
                                        "texto": texto, "mesa": row["mesa"],
                                        "comanda": c})
+            if path == "/api/comandas/conta-pedida":
+                cid = dados.get("comanda_id")
+                row = conn.execute("SELECT * FROM comandas WHERE id=?",
+                                   (cid,)).fetchone()
+                if not row or row["status"] != "aberta":
+                    return self.send_json({"erro": "comanda nao esta aberta"}, 400)
+                novo = None if row["conta_pedida_em"] else agora()
+                conn.execute("UPDATE comandas SET conta_pedida_em=? WHERE id=?",
+                             (novo, cid))
+                conn.commit()
+                row = conn.execute("SELECT * FROM comandas WHERE id=?",
+                                   (cid,)).fetchone()
+                return self.send_json({
+                    "ok": True, "conta_pedida_em": novo,
+                    "comanda": comanda_dict(conn, row, taxa_padrao(cfg))})
             if path == "/api/comandas/fechar":
                 cid = dados.get("comanda_id")
                 row = conn.execute("SELECT * FROM comandas WHERE id=?", (cid,)).fetchone()
