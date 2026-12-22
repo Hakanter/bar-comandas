@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.1"
+VERSAO = "2.2"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -2727,7 +2727,43 @@ class Handler(BaseHTTPRequestHandler):
                     if situacao_estoque(dict(p)) in ("baixo", "zerado", "negativo"))
                 equipe = conn.execute(
                     "SELECT COUNT(*) c FROM usuarios WHERE ativo=1").fetchone()["c"]
+                # v2.2: parte de baixo do painel (graficos e listas)
+                from datetime import timedelta as _td
+                serie = []
+                for i in range(13, -1, -1):
+                    dia = (date.today() - _td(days=i)).isoformat()
+                    serie.append({
+                        "dia": dia,
+                        "receita": round(sum(recebido_por_forma(
+                            conn, inicio=dia, fim=dia).values()), 2),
+                        "comandas": conn.execute(
+                            "SELECT COUNT(*) c FROM comandas WHERE date(abertura)=?",
+                            (dia,)).fetchone()["c"]})
+                fila_estados = {
+                    "aguardando": conn.execute(
+                        "SELECT COUNT(*) c FROM itens i JOIN comandas c"
+                        " ON c.id=i.comanda_id WHERE c.status='aberta'"
+                        " AND i.pronto_em IS NULL"
+                        " AND COALESCE(i.impressora_nome,'')<>''").fetchone()["c"],
+                    "prontos_hoje": conn.execute(
+                        "SELECT COUNT(*) c FROM itens WHERE date(pronto_em)=?",
+                        (hoje,)).fetchone()["c"]}
+                pedidos = []
+                for c in conn.execute(
+                        "SELECT * FROM comandas WHERE date(abertura)=?"
+                        " ORDER BY id DESC LIMIT 5", (hoje,)):
+                    d = comanda_dict(conn, c, taxa=float(cfg.get("taxa_servico") or 0))
+                    pedidos.append({
+                        "id": c["id"], "rotulo": rotulo_mesa(c["mesa"], c["tipo"] or "salao"),
+                        "tipo": c["tipo"] or "salao", "status": c["status"],
+                        "total": d["total_calculado"], "saldo": d["saldo"]})
+                canais = {t: conn.execute(
+                    "SELECT COUNT(*) c FROM comandas WHERE date(abertura)=?"
+                    " AND COALESCE(tipo,'salao')=?", (hoje, t)).fetchone()["c"]
+                    for t in ("salao", "delivery")}
                 return self.send_json({
+                    "serie_14d": serie, "fila_estados": fila_estados,
+                    "pedidos_recentes": pedidos, "canais_hoje": canais,
                     "faturamento_hoje": faturamento,
                     "comandas_hoje": comandas_hoje,
                     "mesas_ocupadas": mesas_ocupadas,

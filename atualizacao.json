@@ -1,10 +1,10 @@
 {
-  "versao": "2.1",
-  "notas": "v2.1: tela de Producao por destino com tempo de espera e botao Pronto.",
+  "versao": "2.2",
+  "notas": "v2.2: parte de baixo do painel (graficos 14 dias, mesas, fila de producao, pedidos recentes, canais).",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "2041bb0517a4f184399fb86ddf39d94881a1f80fb0161219e074b560b64c1608"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "16d27456523243497816fba58113a0fdc6b869c461ba1c2b2aa22a32cc6dd36b"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "95cda50646c7fc3962b1f4362858823d3bb48e0460264eeb1f1dccb19e590526"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "0727be11b88ba62413a29eb8174b4840d23570de1e8843a35ebff8a79bc2b8c4"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "cadedf99361e0c52b69d49f71969b659bb308ea6fc363b8beff7ecbce4570665"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "e0315877ad5f8dbb53a4395b69821df48f574f287ee66590b5121692d9a5baaa"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

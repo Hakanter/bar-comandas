@@ -42,6 +42,15 @@
   .painel-card .valor { font-size: 26px; font-weight: 800; margin-top: 10px; }
   .painel-card .detalhe { color: #aaa; font-size: 12px; margin-top: 3px; }
   .painel-card.alerta { border-color: #7a4a12; }
+  .painel-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-top: 10px; }
+  .painel-grafico { background: #1f1f1f; border: 1px solid #2c2c2c; border-radius: 14px; padding: 14px; }
+  .painel-grafico h3 { color: #f2f2f2; text-transform: none; letter-spacing: 0; font-size: 15px; margin: 0 0 8px; }
+  .painel-listas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+  .painel-lista { background: #1f1f1f; border: 1px solid #2c2c2c; border-radius: 14px; padding: 14px; }
+  .painel-lista h3 { color: #f2f2f2; text-transform: none; letter-spacing: 0; font-size: 15px; margin: 0 0 8px;
+    display: flex; justify-content: space-between; }
+  .painel-lista h3 button { background: none; border: 0; color: #e8a020; cursor: pointer; font-size: 13px; }
+  .painel-linha { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #2c2c2c; }
   .prod-filtros { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
   .prod-filtros button { background: #2a2a2a; color: #fff; border: 1px solid #3a3a3a;
     padding: 8px 14px; border-radius: 99px; font-size: 14px; cursor: pointer; }
@@ -722,6 +731,32 @@ async function telaInicio() {
       ${card('Itens com estoque baixo', '📦', d.estoque_baixo, '', 'estoque',
         d.estoque_baixo > 0)}
       ${card('Equipe ativa', '👥', d.equipe_ativa, 'usuários cadastrados', 'cadastros')}
+    </div>
+    <div class="painel-graficos">
+      <div class="painel-grafico"><h3>📈 Receita — últimos 14 dias</h3>${graficoLinha(d.serie_14d, 'receita', '#7ee2a0', true)}</div>
+      <div class="painel-grafico"><h3>🧾 Comandas — últimos 14 dias</h3>${graficoLinha(d.serie_14d, 'comandas', '#e8a020', false)}</div>
+    </div>
+    <div class="painel-listas">
+      <div class="painel-lista"><h3>Mesas <button onclick="mostrar('mesas')">Mesas</button></h3>
+        <div class="painel-linha"><span>🟢 Disponível</span><b>${d.mesas_total - d.mesas_ocupadas}</b></div>
+        <div class="painel-linha"><span>🔴 Ocupada</span><b>${d.mesas_ocupadas}</b></div>
+        <div class="painel-linha"><span>⏳ Pagamento pendente</span><b>${d.pagamentos_pendentes}</b></div>
+      </div>
+      <div class="painel-lista"><h3>👨‍🍳 Fila de produção <button onclick="mostrar('producao')">Produção</button></h3>
+        <div class="painel-linha"><span>🟣 Aguardando</span><b>${d.fila_estados.aguardando}</b></div>
+        <div class="painel-linha"><span>🟢 Prontos hoje</span><b>${d.fila_estados.prontos_hoje}</b></div>
+        <div class="painel-linha"><span>🖨️ Aguardando impressão</span><b>${d.fila_impressao}</b></div>
+      </div>
+      <div class="painel-lista"><h3>🧾 Pedidos recentes <button onclick="mostrar('relatorios')">Relatórios</button></h3>
+        ${d.pedidos_recentes.length ? d.pedidos_recentes.map(p => `
+        <div class="painel-linha"><span>#${p.id} · ${p.tipo === 'delivery' ? '🛵' : '🪑'} ${esc(p.rotulo)}
+          <span class="obs">${p.status === 'aberta' ? 'aberta' : 'fechada'}</span></span>
+          <b>${fmt(p.total)}</b></div>`).join('') : '<p class="obs">Nenhum pedido hoje ainda.</p>'}
+      </div>
+      <div class="painel-lista"><h3>📋 Canais de pedido (hoje)</h3>
+        <div class="painel-linha"><span>🪑 Salão</span><b>${d.canais_hoje.salao}</b></div>
+        <div class="painel-linha"><span>🛵 Delivery</span><b>${d.canais_hoje.delivery}</b></div>
+      </div>
     </div>`;
 }
 async function iniciar() {
@@ -811,6 +846,20 @@ function mostrar(t) {
   ({ inicio: telaInicio, producao: telaProducao, mesas: telaMesas, estoque: telaEstoque, caixa: telaCaixa,
      relatorios: telaRelatorios, cadastros: telaCadastros,
      config: telaConfig }[t] || telaMesas)();
+}
+function graficoLinha(serie, campo, cor, moeda) {
+  const valores = serie.map(s => s[campo] || 0);
+  const max = Math.max(...valores, 1);
+  const W = 320, H = 110, pad = 6;
+  const pontos = valores.map((v, i) =>
+    `${(pad + i * (W - 2 * pad) / (valores.length - 1)).toFixed(1)},${(H - pad - v / max * (H - 2 * pad)).toFixed(1)}`).join(' ');
+  const rotulo = s => { const [a, m, dia] = s.dia.split('-'); return `${+dia}/${m}`; };
+  return `<svg viewBox="0 0 ${W} ${H + 16}" style="width:100%;height:auto" role="img">
+    <polyline points="${pontos}" fill="none" stroke="${cor}" stroke-width="2.5" stroke-linejoin="round"/>
+    <text x="${pad}" y="12" fill="#aaa" font-size="10">${moeda ? fmt(max) : max}</text>
+    <text x="${pad}" y="${H + 14}" fill="#aaa" font-size="10">${rotulo(serie[0])}</text>
+    <text x="${W - pad}" y="${H + 14}" fill="#aaa" font-size="10" text-anchor="end">${rotulo(serie[serie.length - 1])}</text>
+  </svg>`;
 }
 /* ---------- Produção por destino (v2.1) ---------- */
 let filtroProducao = '';
