@@ -13,9 +13,14 @@
   header .topo { display: flex; align-items: center; gap: 10px; }
   header h1 { font-size: 17px; flex: 1; }
   header .quem { color: #aaa; font-size: 13px; }
-  /* v2.7: sem menu lateral; opcoes na tela inicial e botao Inicio no topo */
-  #btn-inicio { display: none; }
-  .painel-acoes .badge { margin-left: 6px; }
+  /* v2.8: navegacao no cabecalho, igual em todas as telas */
+  #menu-topo { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  #menu-topo button { background: #2a2a2a; color: #fff; border: 1px solid #3a3a3a;
+    padding: 9px 14px; border-radius: 99px; font-size: 14px; cursor: pointer; }
+  #menu-topo button.destaque { background: #e8a020; color: #141414;
+    font-weight: 800; border-color: #e8a020; }
+  #menu-topo button.ativo { outline: 2px solid #e8a020; outline-offset: 1px; }
+  #menu-topo .badge { margin-left: 6px; }
   .painel-topo { margin-bottom: 14px; }
   .painel-saudacao { font-size: 26px; font-weight: 800; }
   .painel-data { color: #aaa; font-size: 13px; margin-bottom: 4px; }
@@ -325,8 +330,8 @@
 <header id="cabecalho" style="display:none">
   <div class="topo"><h1 id="titulo-bar">🍻 Gestão do Bar</h1>
     <span class="quem" id="quem"></span>
-    <button class="btn pequeno" id="btn-inicio" onclick="voltarInicio()">🏠 Início</button>
     <button class="btn pequeno sec" onclick="sair()">Sair</button></div>
+  <nav id="menu-topo"></nav>
 </header>
 <main>
   <div class="aviso" id="aviso"></div>
@@ -695,15 +700,13 @@ const TELAS = [
   ['cadastros', 'Cadastros', '🗂️', true], ['config', 'Config', '⚙️', true],
 ];
 function montarMenu() {
-  // v2.7: sem lateral; dentro dos menus aparece o botao de voltar
-  const btn = $('btn-inicio');
-  if (!btn || !eu) return;
-  const inicial = eu.perfil === 'admin' ? 'inicio' : 'mesas';
-  btn.style.display = tela === inicial ? 'none' : '';
-  btn.textContent = eu.perfil === 'admin' ? '🏠 Início' : '🪑 Mesas';
-}
-function voltarInicio() {
-  mostrar(eu && eu.perfil === 'admin' ? 'inicio' : 'mesas');
+  // v2.8: cabecalho de navegacao igual em todas as telas;
+  // Mesas em destaque (sem "Novo pedido" duplicado)
+  const nav = $('menu-topo');
+  if (!nav || !eu) return;
+  nav.innerHTML = TELAS.filter(t => !t[3] || eu.perfil === 'admin').map(t =>
+    `<button class="${t[0] === 'mesas' ? 'destaque' : ''}${tela === t[0] || (tela === 'comanda' && t[0] === 'mesas') ? ' ativo' : ''}"
+      onclick="mostrar('${t[0]}')">${t[2]} ${t[1]}${t[0] === 'estoque' && alertasEstoque ? `<span class="badge">${alertasEstoque}</span>` : ''}</button>`).join('');
 }
 /* ---------- Painel inicial (v2.0, admin) ---------- */
 async function telaInicio() {
@@ -724,11 +727,6 @@ async function telaInicio() {
     <div class="painel-topo">
       <div class="painel-data"><span class="ponto">●</span> Em tempo real · ${data}</div>
       <div class="painel-saudacao">${saudacao}, ${esc(eu.nome)}</div>
-      <div class="painel-acoes">
-        <button class="destaque" onclick="mostrar('mesas')">+ Novo pedido</button>
-        ${TELAS.filter(t => t[0] !== 'inicio').map(t =>
-          `<button onclick="mostrar('${t[0]}')">${t[2]} ${t[1]}${t[0] === 'estoque' && alertasEstoque ? `<span class="badge">${alertasEstoque}</span>` : ''}</button>`).join('')}
-      </div>
     </div>
     <div class="painel-grade">
       ${card('Faturamento de hoje', '💵', fmt(d.faturamento_hoje), '', 'relatorios')}

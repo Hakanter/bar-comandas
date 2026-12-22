@@ -1,10 +1,10 @@
 {
-  "versao": "2.7",
-  "notas": "v2.7: sem menu lateral, opcoes na tela inicial, botao Inicio nos menus, numeros dos graficos sem cortar.",
+  "versao": "2.8",
+  "notas": "v2.8: cabecalho de navegacao em todas as telas, Mesas em destaque sem duplicar.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "2e35f4c1e35a55349343c9dc267e753bc8f078d70f1a9d75079dc59dcc1de9ea"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "ca4e9328b3909f58ff9e7e4d4c19b2fc274151b2d7d7b43c80fdb7309c4bc7b6"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "e6e17d5127ed94d6ab2c4f8aadb0a2dd788e6b3687dd869b74d028f5917204aa"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "9b2c4fa9614d9e71451b6dda6be77b6fdebd3e78cfef5604d02f6b0b5f166434"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "89f0dcd53ae66c2ef4b1c6d24fd0cf43fe155002152c67f51dd58192a451037c"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "eaf324e584ccedbacd8efbc0a1dd81c7b31e42c12d770cace6ce5c4473ea644f"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }
