@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.47
+# Sistema de Gestão do Bar — v1.48
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.47) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.48) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.48** — barra de teste sem cobrir o cabeçalho: o cabeçalho fixo desce a altura da barra vermelha, então nome do bar, usuário e Sair ficam visíveis ao rolar.
 
 - **v1.47** — **barra "Ambiente de Teste"**: faixa vermelha fixa no topo de todas as telas (inclusive login) identificando este sistema como o ambiente de desenvolvimento/teste. A futura produção v1.0, em computador separado no bar, não terá a barra.
 

@@ -9,7 +9,7 @@
   /* v1.39: sem zoom ao tocar rapido (double-tap) nem pinca; rolagem normal */
   html, body { touch-action: pan-x pan-y; }
   body { font-family: system-ui, -apple-system, sans-serif; background: #141414; color: #f2f2f2; }
-  header { background: #1f1f1f; padding: 10px 14px; position: sticky; top: 0; z-index: 10; }
+  header { background: #1f1f1f; padding: 10px 14px; position: sticky; top: 34px; z-index: 10; }
   header .topo { display: flex; align-items: center; gap: 10px; }
   header h1 { font-size: 17px; flex: 1; }
   header .quem { color: #aaa; font-size: 13px; }
@@ -239,7 +239,8 @@
      v1.0 nao tera esta barra */
   .barra-teste { position: sticky; top: 0; z-index: 60; background: #c0392b;
     color: #fff; text-align: center; font-weight: 900; letter-spacing: 2px;
-    text-transform: uppercase; padding: 8px 10px; font-size: 15px; }
+    text-transform: uppercase; padding: 8px 10px; font-size: 15px;
+    height: 34px; box-sizing: border-box; line-height: 18px; }
   @media print { body * { visibility: hidden; } #impressao, #impressao * { visibility: visible; }
     #impressao { display: block; position: absolute; top: 0; left: 0; color: #000; font-family: monospace; white-space: pre-wrap; }
     /* pedido da cozinha no fallback: mesmo visual da bobina */
