@@ -2229,11 +2229,7 @@ async function telaEstoque() {
       </div>
       <div id="estoque-lista"></div>
     </div>
-    <div class="card"><h2>Movimentações recentes</h2>
-      <div id="estoque-movs">${estoqueDados.movimentacoes.length
-        ? htmlMovPorDia(estoqueDados.movimentacoes, 'recentes', estoqueDados.hoje, true)
-        : '<p>Nenhuma movimentação ainda.</p>'}</div>
-    </div>`;
+  `;
   renderEstoqueLista();
   if (detalheEstoqueId) renderDetalheEstoque();
 }
@@ -2479,6 +2475,7 @@ const RELATORIOS = [
   ['ANÁLISES', [['pico', 'Horários de pico'], ['pico-cozinha', 'Horário de pico na cozinha']]],
   ['EQUIPE', [['funcionario', 'Vendas por funcionário']]],
   ['FECHAMENTOS', [['diarios', 'Fechamentos diários']]],
+  ['ESTOQUE', [['mov-estoque', 'Movimentações de estoque']]],
 ];
 function periodoRelatorio(preset) {
   const hoje = new Date(), iso = d => d.toISOString().slice(0, 10);
@@ -2530,7 +2527,11 @@ async function telaRelatorios() {
                    <div class="obs">${esc(f.usuario_fechamento || '')}</div></div>
                    <button class="btn pequeno sec" onclick="verFechamentoBar(${f.id})">Ver</button></div>`).join('')
                  : '<p>Nenhum fechamento registrado ainda.</p>'}`
-            : htmlRelatorio(d)}</div>
+            : relatorioAtual === 'mov-estoque'
+              ? (d.movimentacoes_estoque.length
+                  ? htmlMovPorDia(d.movimentacoes_estoque, 'recentes', d.hoje, true)
+                  : '<p class="obs" style="padding:12px 0">Sem movimentações neste período.</p>')
+              : htmlRelatorio(d)}</div>
         </div>
       </div>
     </div>

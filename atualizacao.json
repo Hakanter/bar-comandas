@@ -1,21 +1,21 @@
 {
-  "versao": "2.23",
-  "notas": "v2.23: corrige trava ao filtrar datas nos relatorios.",
+  "versao": "2.24",
+  "notas": "v2.24: movimentacoes de estoque nos Relatorios.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "4e693dbc6a1c5a3ed4bba32495519e6e4c8ceb263ded869cf60508293ea8e16d"
+      "sha256": "7588e6dc0bca0cdc2266778e0fc094663b8bb07d69d0e888c968f1a446ad9e7a"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "c898dfecde5e2a288440771b772f43888f5b11546d9ec8e23f8e6005cba52e4b"
+      "sha256": "168b56adf0c246145e00f4199ecb87798ad89d8cac3d6bb2b19e58c546ec89dc"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "d8887957ef381cb00da8fe26b3351e84d07861e83b11902c650434f32febec44"
+      "sha256": "e5926f5c7537a35e0d91d3270f2ad7faff99c9c6b7ae4c684084c49a572e197f"
     },
     {
       "nome": "iniciar-bar.bat",
