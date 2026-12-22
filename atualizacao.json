@@ -1,21 +1,21 @@
 {
-  "versao": "2.25",
-  "notas": "v2.25: corrige expandir dias movimentacoes estoque.",
+  "versao": "2.26",
+  "notas": "v2.26: auditoria noturna - periodos relatorios data local, CSV fechamentos/estoque, tabelas celular, nome bar vazio recusado.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "f1b06f7c88c865c9f2c218058464cd58499ce863ecd33c76562feca9e734a44e"
+      "sha256": "221cc1a49bd27d93e4b9b9145fc5289a3a279e3eca0c255157314267d3fe3d37"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "30e28933b93b7d50e127cadca3b3475d1dadeaadf5ea3e973e64f31d28ac43a5"
+      "sha256": "69603491732ac9b9bc65c7bf22aaca3bb41deb1829e815568e4e3fb0a2559d13"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "8f14a4fab9674efedacbfb462ef58c8fca76a56fa0f61436bb14c16986d8463a"
+      "sha256": "43bf7cfd7d19be8ee6c56584d71933f0dbfe32c0e698b63c52f603ca027fa848"
     },
     {
       "nome": "iniciar-bar.bat",

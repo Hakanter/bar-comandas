@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.25"
+VERSAO = "2.26"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3859,6 +3859,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/config":
                 limites = {"num_mesas": (1, 500), "num_mesas_delivery": (0, 200),
                            "taxa_servico": (0, 100), "impressora_porta": (1, 65535)}
+                if "nome_bar" in dados and not _txt(dados["nome_bar"], 120):
+                    return self.send_json(
+                        {"erro": "Informe o nome do bar."}, 400)
                 for chave in CONFIG_PADRAO:
                     if chave in dados:
                         valor = _txt(dados[chave], 120)

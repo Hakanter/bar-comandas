@@ -29,7 +29,7 @@
   .painel-acoes button { background: #2a2a2a; color: #fff; border: 1px solid #3a3a3a;
     padding: 9px 14px; border-radius: 99px; font-size: 14px; cursor: pointer; }
   .painel-acoes button.destaque { background: #e8a020; color: #141414; font-weight: 800; border-color: #e8a020; }
-  .painel-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+  .painel-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
   .painel-card { background: #1f1f1f; border: 1px solid #2c2c2c; border-radius: 14px;
     padding: 14px; text-align: left; color: #f2f2f2; cursor: pointer; width: 100%; }
   .painel-card .rotulo { color: #aaa; font-size: 13px; display: flex; justify-content: space-between; }
@@ -47,7 +47,14 @@
   .painel-linha { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #2c2c2c; }
   .cardapio-grade { display: grid; grid-template-columns: 230px 1fr; gap: 12px; align-items: start; }
   @media (max-width: 760px) { .cardapio-grade { grid-template-columns: 1fr; }
-    .cardapio-tabela .col-cat, .cardapio-tabela .col-est { display: none; } }
+    .cardapio-tabela .col-cat, .cardapio-tabela .col-est { display: none; }
+    /* v2.26 auditoria: acoes da tabela do Cardapio nao estouram o celular */
+    .cardapio-tabela td { padding: 9px 4px; }
+    .cardapio-tabela .acoes-item-tabela { white-space: normal !important; }
+    .cardapio-tabela .btn.pequeno { padding: 6px 8px; font-size: 12px; margin: 1px 0; }
+    header .topo { flex-wrap: wrap; }
+    header h1 { min-width: 0; overflow-wrap: break-word; } }
+  .tabela-rolavel { overflow-x: auto; }
   .cardapio-cats { background: #1f1f1f; border: 1px solid #2c2c2c; border-radius: 14px; padding: 14px; }
   .cardapio-cats button.cat { display: flex; justify-content: space-between; width: 100%;
     background: transparent; color: #ddd; border: 0; padding: 9px 11px; border-radius: 9px;
@@ -186,13 +193,13 @@
   .barra-selecao .btn { margin-top: 10px; }
   /* v12: escolha inteira/meia em janela que sobe de baixo (bottom sheet),
      por cima da lista, sem empurrar o conteudo no celular */
-  #sheet-meia-fundo, #sheet-estoque-fundo, #sheet-pagar-fundo, #sheet-produto-fundo, #sheet-usuario-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.65);
+  #sheet-meia-fundo, #sheet-estoque-fundo, #sheet-pagar-fundo, #sheet-usuario-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.65);
     display: none; align-items: flex-end; justify-content: center; z-index: 50;
     overscroll-behavior: none; }
   /* v1.29: folha aberta trava a rolagem da pagina atras (Safari iOS) */
   body.folha-aberta { overflow: hidden; }
-  #sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto, #sheet-pagar-fundo.aberto, #sheet-produto-fundo.aberto, #sheet-usuario-fundo.aberto { display: flex; }
-  #sheet-meia, #sheet-estoque, #sheet-pagar, #sheet-produto, #sheet-usuario { background: #1f1f1f; width: 100%; max-width: 560px;
+  #sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto, #sheet-pagar-fundo.aberto, #sheet-usuario-fundo.aberto { display: flex; }
+  #sheet-meia, #sheet-estoque, #sheet-pagar, #sheet-usuario { background: #1f1f1f; width: 100%; max-width: 560px;
     border-radius: 20px 20px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
     max-height: 85vh; max-height: 85dvh; overflow-y: auto;
     -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
@@ -200,9 +207,9 @@
     animation: sheet-sobe .18s ease-out; }
   @keyframes sheet-sobe { from { transform: translateY(48px); opacity: .5; }
     to { transform: translateY(0); opacity: 1; } }
-  #sheet-meia .puxador, #sheet-estoque .puxador, #sheet-pagar .puxador, #sheet-produto .puxador, #sheet-usuario .puxador { width: 46px; height: 5px; border-radius: 99px;
+  #sheet-meia .puxador, #sheet-estoque .puxador, #sheet-pagar .puxador, #sheet-usuario .puxador { width: 46px; height: 5px; border-radius: 99px;
     background: #555; margin: 2px auto 12px; }
-  #sheet-meia h2, #sheet-estoque h2, #sheet-pagar h2, #sheet-produto h2, #sheet-usuario h2 { margin-bottom: 2px; }
+  #sheet-meia h2, #sheet-estoque h2, #sheet-pagar h2, #sheet-usuario h2 { margin-bottom: 2px; }
   /* v1.28: pagar por item */
   .item-pagar { border: 2px solid #3a3a3a; border-radius: 12px; padding: 11px 12px; margin-top: 10px; }
   .item-pagar.selecionado { border-color: #e8a020; background: #3a2c07; }
@@ -360,8 +367,6 @@
 <div id="sheet-pagar-fundo" onclick="if (event.target === this) fecharPagarItens()">
   <div id="sheet-pagar" role="dialog" aria-modal="true" aria-label="Pagar por item"></div>
 </div>
-<div id="sheet-produto-fundo" onclick="if (event.target === this) fecharDetalheProduto()">
-  <div id="sheet-produto" role="dialog" aria-modal="true" aria-label="Detalhe do produto do cardápio"></div>
 </div>
 <div id="sheet-usuario-fundo" onclick="if (event.target === this) fecharDetalheUsuario()">
   <div id="sheet-usuario" role="dialog" aria-modal="true" aria-label="Detalhe do usuário"></div>
@@ -379,6 +384,9 @@ let eu = null, cfg = {}, avisoSenhaPadrao = false, tela = 'mesas', comanda = nul
 const fmt = v => (v||0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = v => parseFloat(String(v).replace(',', '.')) || 0;
 const $ = id => document.getElementById(id);
+// v2.26 auditoria: argumento texto dentro de onclick sem quebrar com
+// apostrofo/aspas no nome (categoria, impressora, backup)
+const argJS = s => esc(JSON.stringify(String(s ?? '')));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* v1.29: padrao comum das folhas (meia+meia, estoque, pagar por item):
    fundo travado enquanto aberta e rolagem interna preservada ao
@@ -386,7 +394,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
    pagina atras rolava junto no celular (cartoes "pulando"/sobrepostos). */
 function travarFundoFolha() { document.body.classList.add('folha-aberta'); }
 function destravarFundoFolha() {
-  if (!document.querySelector('#sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto, #sheet-pagar-fundo.aberto, #sheet-produto-fundo.aberto, #sheet-usuario-fundo.aberto'))
+  if (!document.querySelector('#sheet-meia-fundo.aberto, #sheet-estoque-fundo.aberto, #sheet-pagar-fundo.aberto, #sheet-usuario-fundo.aberto'))
     document.body.classList.remove('folha-aberta');
 }
 function redesenharFolha(el, html, seletorRolagem) {
@@ -767,7 +775,7 @@ async function telaInicio() {
             <span class="obs" style="display:block">${t.itens.map(esc).join(' · ')}</span>
             <span class="obs">enviado há ${minutosDesde(t.desde)} min</span></span>
           <button class="btn pequeno verde" style="flex:none"
-            onclick="marcarEntregue(${t.comanda_id}, '${esc(t.destino)}')">Entregue</button>
+            onclick="marcarEntregue(${t.comanda_id}, ${argJS(t.destino)})">Entregue</button>
         </div>`).join('') : '<p class="obs">Nenhum pedido aguardando na produção.</p>'}
         <div class="painel-linha"><span>🟢 Prontos hoje</span><b>${d.fila_estados.prontos_hoje}</b></div>
       </div>
@@ -906,7 +914,7 @@ async function telaProducao() {
     <div class="prod-filtros">
       <button class="${!filtroProducao ? 'ativo' : ''}" onclick="filtrarProducao('')">Todos (${d.tickets.length})</button>
       ${destinos.map(x => `<button class="${filtroProducao === x ? 'ativo' : ''}"
-        onclick="filtrarProducao('${esc(x)}')">${esc(x)} (${d.tickets.filter(t => t.destino === x).length})</button>`).join('')}
+        onclick="filtrarProducao(${argJS(x)})">${esc(x)} (${d.tickets.filter(t => t.destino === x).length})</button>`).join('')}
     </div>
     ${tickets.length ? `<div class="prod-grade">${tickets.map(t => {
       const min = esperaMin(t);
@@ -917,7 +925,7 @@ async function telaProducao() {
         <div class="obs">${esc(t.destino)}${t.garcom ? ' · garçom ' + esc(t.garcom) : ''}${t.cliente ? ' · ' + esc(t.cliente) : ''}</div>
         ${t.itens.map(i => `<div class="item">${i.qtd}x ${esc(i.nome)}${i.obs ? `<div class="obs">OBS: ${esc(i.obs)}</div>` : ''}${i.impresso ? '' : '<div class="obs baixo">🕐 ainda não impresso</div>'}</div>`).join('')}
         <button class="btn verde" style="margin-top:12px"
-          onclick="marcarPronto(${t.comanda_id}, '${esc(t.destino)}')">✅ Pronto</button>
+          onclick="marcarPronto(${t.comanda_id}, ${argJS(t.destino)})">✅ Pronto</button>
       </div>`; }).join('')}</div>`
     : '<div class="card"><p>Nada na fila de produção. 🎉</p></div>'}`;
   if (timerProducao) clearInterval(timerProducao);
@@ -1569,10 +1577,6 @@ function confirmarDividirItem(id) {
   pagamentoItens.dividirAberto = null;
   atualizarSheetPagar();
 }
-function limparSelecaoPagar(id) {
-  delete pagamentoItens.selecoes[id];
-  atualizarSheetPagar();
-}
 function painelDividirItem(i) {
   const r = pagamentoItens.rascunhoDivisao[i.id];
   const plano = planoDivisaoItem(i);
@@ -1769,7 +1773,7 @@ async function cancelarComanda() {
   const d = await api('/api/comandas/cancelar', { comanda_id: comanda.id });
   if (d.ok) { divisaoConta = null; mostrar('mesas'); }
 }
-/* ---------- Cadastros (Produtos, Compras, Fornecedores, Usuários, Impressoras) ---------- */
+/* ---------- Cadastros (Usuários, Impressoras) ---------- */
 let cadastroAtual = 'usuarios';
 const CADASTROS = [
   ['usuarios', 'Cadastro de Usuários', telaUsuarios],
@@ -1806,7 +1810,7 @@ async function telaProdutos() {
     <div class="card" id="card-form-item" style="display:${editando || mostrandoFormItem ? '' : 'none'}"><h2>${editando ? 'Editar item' : 'Adicionar item'}</h2><div class="form">
       <p class="obs">Aqui é o <b>cadastro do cardápio</b>: nome, preço, categoria,
         meia porção e ativo/inativo. Saldo, custo e estoque mínimo ficam na tela
-        <b>Estoque</b>. Tocando num produto da lista, o botão <b>🚫 Acabou hoje</b> marca o item como
+        <b>Estoque</b>. Na lista, <b>⏸ Pausar vendas</b> marca o item como
         esgotado do dia (garçom não lança; volta sozinho ao fechar o bar).</p>
       <input id="p-nome" placeholder="Nome do produto" value="${editando ? esc(editando.nome) : ''}">
       <div class="dupla"><input id="p-preco" placeholder="Preço venda" inputmode="decimal"
@@ -1822,7 +1826,7 @@ async function telaProdutos() {
           : '<p class="obs">Produto novo nasce ativo, com saldo zero; a contagem inicial é lançada na tela Estoque.</p>'}
       <select id="p-meia"><option value="0" ${!editando || !editando.permite_meia ? 'selected' : ''}>Não permite meia porção</option>
         <option value="1" ${editando && editando.permite_meia ? 'selected' : ''}>Permitido meia porção</option></select>
-      ${semCategoria ? '<p class="baixo">Nenhuma categoria cadastrada. Cadastre as categorias no card Categorias de produtos, logo abaixo.</p>' : ''}
+      ${semCategoria ? '<p class="baixo">Nenhuma categoria cadastrada. Adicione uma categoria no card Categorias, ao lado.</p>' : ''}
       <button class="btn" ${semCategoria ? 'disabled style="opacity:.5"' : ''} onclick="salvarProduto()">
         ${editando ? 'Salvar edição' : 'Cadastrar'}</button>
       ${editando ? '<button class="btn sec" onclick="cancelarEdicaoProduto()">Cancelar edição</button>' : ''}
@@ -1837,7 +1841,7 @@ async function telaProdutos() {
           <span>Pausados</span><span>${produtos.filter(p => p.esgotado_hoje || !p.ativo).length}</span></button>
         ${categorias.map((c, i) => `<div class="cat-linha">
           <button class="cat ${filtroCardapio === c.nome ? 'ativo' : ''}"
-            onclick="filtrarCardapio('${esc(c.nome)}')"><span>${modoOrdenarProdutos ? (i + 1) + '. ' : ''}${esc(c.nome)}</span>
+            onclick="filtrarCardapio(${argJS(c.nome)})"><span>${modoOrdenarProdutos ? (i + 1) + '. ' : ''}${esc(c.nome)}</span>
             <span>${produtos.filter(p => p.categoria === c.nome).length}</span></button>
           ${modoOrdenarProdutos ? `
           <button class="cat-acao" ${i === 0 ? 'disabled style="opacity:.3"' : ''}
@@ -1868,30 +1872,15 @@ async function telaProdutos() {
     </div>
     `;
   renderProdutosLista();
-  if (detalheProdutoId) renderDetalheProduto();
 }
 /* v1.32: lista de produtos limpa no celular (mesmo padrao do Estoque
    v24) — secoes por categoria expansives e detalhe em folha ao tocar,
    em vez de preco e botoes espremendo o nome na linha. */
 let buscaProdutos = '';
-let categoriasProdutosAbertas = {};  // categoria -> aberta? (undefined = automatico)
-let secoesProdutosAtual = [];
-let detalheProdutoId = null;
 let modoOrdenarProdutos = false;  // v1.37: setas de ordem na lista
 function selosProduto(p) {
   return (p.ativo ? '' : ' <span class="situacao inativo">inativo</span>')
     + (p.esgotado_hoje ? ' <span class="situacao esgotado">🚫 acabou hoje</span>' : '');
-}
-function categoriaProdutoAberta(categoria) {
-  if (categoria in categoriasProdutosAbertas)
-    return categoriasProdutosAbertas[categoria];
-  return !!buscaProdutos.trim();  // busca abre as secoes com resultado
-}
-function alternarCategoriaProduto(indice) {
-  const categoria = secoesProdutosAtual[indice];
-  if (categoria === undefined) return;
-  categoriasProdutosAbertas[categoria] = !categoriaProdutoAberta(categoria);
-  renderProdutosLista();
 }
 let filtroCardapio = '', mostrandoFormItem = false;
 function filtrarCardapio(f) { filtroCardapio = f; telaProdutos(); }
@@ -1944,7 +1933,7 @@ function renderProdutosLista() {
       <td class="col-cat">${esc(p.categoria)}</td>
       <td class="col-est">${destino(p)}</td>
       <td class="preco">${fmt(p.preco)}</td>
-      <td style="white-space:nowrap;text-align:right">
+      <td class="acoes-item-tabela" style="white-space:nowrap;text-align:right">
         <button class="btn pequeno ${p.esgotado_hoje ? 'verde' : 'sec'}"
           onclick="alternarEsgotadoHoje(${p.id}, ${p.esgotado_hoje ? 0 : 1}, 'produto')">${p.esgotado_hoje ? '▶ Retomar' : '⏸ Pausar vendas'}</button>
         <button class="btn pequeno sec" onclick="editarProduto(${p.id})" title="Editar">✏️</button>
@@ -1971,51 +1960,6 @@ async function moverProdutoOrdem(id, direcao) {
 async function moverCategoriaOrdem(id, direcao) {
   const d = await api('/api/categorias/ordenar', { id, direcao });
   if (d.ok) telaProdutos();  // recarrega card da esquerda e tabela na ordem nova
-}
-function abrirDetalheProduto(id) {
-  detalheProdutoId = id;
-  renderDetalheProduto();
-}
-function fecharDetalheProduto() {
-  detalheProdutoId = null;
-  const fundo = $('sheet-produto-fundo');
-  if (fundo) fundo.classList.remove('aberto');
-  destravarFundoFolha();
-}
-function renderDetalheProduto() {
-  const fundo = $('sheet-produto-fundo'), sheet = $('sheet-produto');
-  const p = produtos.find(x => x.id === detalheProdutoId);
-  if (!fundo || !sheet || !p) { fecharDetalheProduto(); return; }
-  redesenharFolha(sheet, `
-    <div class="puxador"></div>
-    <h2>${esc(p.nome)}${selosProduto(p)}</h2>
-    <p class="obs" style="text-align:center">${esc(p.categoria)}${p.permite_meia ? ' · meia porção permitida' : ''}</p>
-    <div class="detalhe-estoque-saldo">${fmt(p.preco)}</div>
-    <p class="obs" style="text-align:center;margin-bottom:12px">preço de venda</p>
-    <div class="form">
-      <button class="btn" style="margin:0" onclick="editarProduto(${p.id})">Editar produto</button>
-      <div class="dupla">
-        <button class="btn ${p.esgotado_hoje ? 'verde' : 'sec'}" style="margin:0"
-          onclick="alternarEsgotadoHoje(${p.id}, ${p.esgotado_hoje ? 0 : 1}, 'produto')">${p.esgotado_hoje ? '✅ Voltou' : '🚫 Acabou hoje'}</button>
-        <button class="btn sec" style="margin:0" onclick="alternarAtivoProduto(${p.id})">${p.ativo ? 'Desativar' : 'Ativar'}</button>
-      </div>
-      <button class="btn vermelho" style="margin:0" onclick="excluirProduto(${p.id})">Excluir produto</button>
-      <button class="btn sec" style="margin:0" onclick="fecharDetalheProduto()">Fechar</button>
-    </div>`);
-  fundo.classList.add('aberto');
-  travarFundoFolha();
-}
-async function alternarAtivoProduto(id) {
-  const p = produtos.find(x => x.id === id);
-  if (!p) return;
-  const d = await api('/api/produtos/editar', { id, nome: p.nome,
-    preco: p.preco, categoria: p.categoria,
-    permite_meia: !!p.permite_meia, ativo: !p.ativo });
-  if (d.ok) {
-    aviso(p.ativo ? `"${p.nome}" desativado: some do lançar do garçom.`
-                  : `"${p.nome}" ativado de novo.`);
-    telaProdutos();  // recarrega lista e detalhe com o estado novo
-  }
 }
 function opcoesImpressora(selecionada) {
   return `<option value="" ${!selecionada ? 'selected' : ''}>🚫 Não imprimir</option>` +
@@ -2062,7 +2006,7 @@ async function excluirCategoria(id) {
 }
 async function salvarProduto() {
   if (!$('p-nome').value.trim()) { alert('Informe o nome.'); return; }
-  if (!$('p-categoria').value) { alert('Cadastre uma categoria no card Categorias de produtos, nesta tela, primeiro.'); return; }
+  if (!$('p-categoria').value) { alert('Adicione uma categoria no card Categorias, nesta tela, primeiro.'); return; }
   // so cadastro do cardapio; custo/saldo/minimo sao da tela Estoque
   const dados = { nome: $('p-nome').value, preco: num($('p-preco').value),
     categoria: $('p-categoria').value,
@@ -2078,7 +2022,6 @@ async function salvarProduto() {
   }
 }
 function editarProduto(id) {
-  fecharDetalheProduto();
   editandoProduto = id; telaProdutos();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -2095,7 +2038,6 @@ async function alternarEsgotadoHoje(id, esgotado, origem) {
 async function excluirProduto(id) {
   if (!confirm('Excluir este produto?')) return;
   if (editandoProduto === id) editandoProduto = null;
-  if (detalheProdutoId === id) fecharDetalheProduto();
   await api('/api/produtos/excluir', { id }); telaProdutos();
 }
 /* ---------- Estoque ---------- */
@@ -2481,7 +2423,10 @@ const RELATORIOS = [
   ['ESTOQUE', [['mov-estoque', 'Movimentações de estoque']]],
 ];
 function periodoRelatorio(preset) {
-  const hoje = new Date(), iso = d => d.toISOString().slice(0, 10);
+  const hoje = new Date();
+  // v2.26 auditoria: data LOCAL (toISOString e UTC e virava o dia as
+  // 21h no Brasil, fazendo "Hoje" mostrar o dia seguinte vazio)
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const menos = n => { const d = new Date(hoje); d.setDate(d.getDate() - n); return iso(d); };
   if (preset === 'hoje') return [iso(hoje), iso(hoje)];
   if (preset === 'ontem') return [menos(1), menos(1)];
@@ -2503,7 +2448,7 @@ async function telaRelatorios() {
     ['ano', 'Este ano'], ['tudo', 'Todo o período']];
   $('conteudo').innerHTML = `
     <h2 style="font-size:26px;margin-bottom:2px">Relatórios</h2>
-    <p class="obs" style="margin-bottom:12px">Escolha um dia ou período e exporte para CSV (abre no Excel) ou imprima</p>
+    <p class="obs" style="margin-bottom:12px">Escolha um dia ou período e exporte para Excel (CSV)</p>
     <div class="cardapio-grade">
       <div class="cardapio-cats">
         ${RELATORIOS.map(([grupo, itens]) => `
@@ -2544,9 +2489,9 @@ async function telaRelatorios() {
 }
 function tabelaRelatorio(colunas, linhas) {
   if (!linhas.length) return '<p class="obs" style="padding:12px 0">Sem dados neste período.</p>';
-  return `<table class="cardapio-tabela"><thead><tr>${colunas.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+  return `<div class="tabela-rolavel"><table class="cardapio-tabela"><thead><tr>${colunas.map(c => `<th>${c}</th>`).join('')}</tr></thead>
     <tbody>${linhas.map(l => `<tr>${l.map((v, i) =>
-      `<td class="${i === l.length - 1 ? 'preco' : ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      `<td class="${i === l.length - 1 ? 'preco' : ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function htmlRelatorio(d) {
   const dia = s => s.split('-').reverse().join('/');
@@ -2556,7 +2501,9 @@ function htmlRelatorio(d) {
   if (relatorioAtual === 'contas') return tabelaRelatorio(['Conta', 'Garçom', 'Fechamento', 'Total'],
     d.comandas.slice().reverse().map(c => [
       (c.tipo === 'delivery' ? '🛵 Delivery D' + c.mesa : 'Mesa ' + c.mesa),
-      esc(c.garcom), esc(c.fechamento), fmt(c.total)]));
+      esc(c.garcom),
+      esc((c.fechamento || '').slice(0, 10).split('-').reverse().join('/') +
+          ' ' + (c.fechamento || '').slice(11, 16)), fmt(c.total)]));
   if (relatorioAtual === 'item') return tabelaRelatorio(['Item', 'Qtd', 'Valor'],
     d.por_item.map(x => [esc(x.nome), x.qtd, fmt(x.valor)]));
   if (relatorioAtual === 'categoria') return tabelaRelatorio(['Categoria', 'Qtd', 'Valor'],
@@ -2573,10 +2520,30 @@ function htmlRelatorio(d) {
     Object.entries(d.por_garcom).map(([g, v]) => [esc(g), v.comandas, fmt(v.total)]));
 }
 function exportarRelatorioCSV() {
-  const tabela = document.querySelector('#relatorio-conteudo table');
-  if (!tabela) { aviso('Sem dados para exportar neste período.', true); return; }
-  const linhas = [...tabela.querySelectorAll('tr')].map(tr =>
-    [...tr.children].map(td => '"' + td.textContent.trim().replace(/"/g, '""') + '"').join(';'));
+  // v2.26 auditoria: Fechamentos diarios e Movimentacoes de estoque
+  // nao sao tabela na tela; exporta dos dados carregados
+  let linhas = null;
+  if (relatorioAtual === 'mov-estoque') {
+    const movs = (window._relatorioDados || {}).movimentacoes_estoque || [];
+    if (movs.length) linhas = [['Data', 'Hora', 'Produto', 'Tipo', 'Qtd', 'Saldo apos', 'Usuario', 'Obs']]
+      .concat(movs.map(m => [(m.criado_em || '').slice(0, 10).split('-').reverse().join('/'),
+        (m.criado_em || '').slice(11, 16), m.nome, TIPO_MOV[m.tipo] || m.tipo,
+        String(m.qtd).replace('.', ','), String(m.saldo_apos).replace('.', ','),
+        m.usuario || '', m.obs || '']))
+      .map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';'));
+  } else if (relatorioAtual === 'diarios') {
+    const fech = window._fechamentosBar || [];
+    if (fech.length) linhas = [['Fechamento', 'Quem fechou']]
+      .concat(fech.map(f => [(f.fechamento || '').slice(0, 10).split('-').reverse().join('/') +
+        ' ' + (f.fechamento || '').slice(11, 16), f.usuario_fechamento || '']))
+      .map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';'));
+  }
+  if (!linhas) {
+    const tabela = document.querySelector('#relatorio-conteudo table');
+    if (!tabela) { aviso('Sem dados para exportar neste período.', true); return; }
+    linhas = [...tabela.querySelectorAll('tr')].map(tr =>
+      [...tr.children].map(td => '"' + td.textContent.trim().replace(/"/g, '""') + '"').join(';'));
+  }
   const blob = new Blob(['\ufeff' + linhas.join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2697,8 +2664,8 @@ async function telaImpressoras() {
     <div class="card"><h2>🖨️ ${editando ? 'Editar impressora' : 'Cadastrar impressora'}</h2>
       <div class="form">
         <p class="obs">Um cadastro para cada ponto de impressão do bar —
-          ex.: <b>Cozinha</b>, <b>Bar</b>, <b>Churrascaria</b>. Depois, em
-          <b>Cadastro de Produtos → Categorias</b>, escolha em qual impressora
+          ex.: <b>Cozinha</b>, <b>Bar</b>, <b>Churrascaria</b>. Depois, no
+          <b>Cardápio</b>, na coluna <b>Estação</b>, escolha em qual impressora
           cada categoria imprime (ou não imprime). A impressora
           <b>principal</b> é a do caixa: nela saem a conferência e o
           relatório do fechamento. IP vazio = imprimir pela tela do navegador.</p>
@@ -2786,8 +2753,8 @@ async function telaConfig() {
       <button class="btn" onclick="salvarConfig()">Salvar</button>
       <p class="obs">Sistema do bar — versão v${exibirVersao(versao)}.</p>
       <p class="obs">Impressoras (Cozinha, Bar, Churrascaria...) ficam em
-      <b>Cadastros → Cadastro de Impressoras</b>; em <b>Cadastro de Produtos →
-      Categorias</b> você escolhe onde cada categoria imprime. Precisam ser
+      <b>Cadastros → Cadastro de Impressoras</b>; no <b>Cardápio</b>, na coluna
+      <b>Estação</b>, você escolhe onde cada categoria imprime. Precisam ser
       térmicas de rede (ESC/POS); se uma não responder, o pedido dela fica
       pendente e o garçom é avisado.</p>
     </div></div>
@@ -2826,7 +2793,7 @@ async function telaConfig() {
         ${backupsAtual.map(b => `<div class="linha">
           <div class="nome">Versão v${esc(exibirVersao(b.versao))}
             <div class="obs">${esc(b.quando || '')} · ${esc(b.nome)}</div></div>
-          <button class="btn pequeno sec" onclick="restaurarBackup('${esc(b.nome)}')">Restaurar</button>
+          <button class="btn pequeno sec" onclick="restaurarBackup(${argJS(b.nome)})">Restaurar</button>
         </div>`).join('')}
         <p class="obs">Restaurar volta só os arquivos do programa daquela versão;
         o banco de dados atual (vendas, mesas, estoque) é mantido.</p>` : ''}
