@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "1.49"
+VERSAO = "1.50"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3472,12 +3472,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not alvo:
                     return self.send_json({"erro": "usuario nao encontrado"}, 404)
                 perfil = dados.get("perfil") if dados.get("perfil") in ("admin", "garcom") else alvo["perfil"]
-                ativo = 1 if dados.get("ativo", True) else 0
-                if alvo["id"] == user["id"] and (not ativo or perfil != "admin"):
+                if alvo["id"] == user["id"] and perfil != "admin":
                     return self.send_json(
-                        {"erro": "Voce nao pode desativar nem rebaixar o proprio usuario."}, 400)
-                conn.execute("UPDATE usuarios SET nome=?, perfil=?, ativo=? WHERE id=?",
-                             ((dados.get("nome") or alvo["nome"]).strip(), perfil, ativo, alvo["id"]))
+                        {"erro": "Voce nao pode rebaixar o proprio usuario."}, 400)
+                # v1.50: sem desativar; quem sai e excluido (rota abaixo)
+                conn.execute("UPDATE usuarios SET nome=?, perfil=? WHERE id=?",
+                             ((dados.get("nome") or alvo["nome"]).strip(), perfil, alvo["id"]))
                 if dados.get("senha"):
                     erro_senha = _senha_valida(dados.get("senha"))
                     if erro_senha:
@@ -3486,8 +3486,28 @@ class Handler(BaseHTTPRequestHandler):
                                  (hash_senha(dados["senha"]), alvo["id"]))
                     conn.execute("DELETE FROM sessoes WHERE usuario_id=? AND token<>?",
                                  (alvo["id"], _hash_token(self.token())))
-                if not ativo:
-                    conn.execute("DELETE FROM sessoes WHERE usuario_id=?", (alvo["id"],))
+                conn.commit()
+                return self.send_json({"ok": True})
+            if path == "/api/usuarios/excluir":
+                # v1.50: excluir substitui desativar (mais seguro: o
+                # login deixa de existir e as sessoes caem na hora).
+                # Historico de comandas guarda o nome do garcom.
+                alvo = conn.execute("SELECT * FROM usuarios WHERE id=?",
+                                    (dados.get("id"),)).fetchone()
+                if not alvo:
+                    return self.send_json({"erro": "usuario nao encontrado"}, 404)
+                if alvo["id"] == user["id"]:
+                    return self.send_json(
+                        {"erro": "Voce nao pode excluir o proprio usuario."}, 400)
+                if alvo["perfil"] == "admin":
+                    admins = conn.execute(
+                        "SELECT COUNT(*) c FROM usuarios WHERE perfil='admin' AND ativo=1"
+                    ).fetchone()["c"]
+                    if admins <= 1:
+                        return self.send_json(
+                            {"erro": "Este e o unico administrador; crie outro antes de excluir."}, 400)
+                conn.execute("DELETE FROM sessoes WHERE usuario_id=?", (alvo["id"],))
+                conn.execute("DELETE FROM usuarios WHERE id=?", (alvo["id"],))
                 conn.commit()
                 return self.send_json({"ok": True})
 

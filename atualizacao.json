@@ -1,10 +1,10 @@
 {
-  "versao": "1.49",
-  "notas": "v1.49: opcao de importar cardapio retirada da tela de Produtos. Cardapio segue semeado em instalacao limpa.",
+  "versao": "1.50",
+  "notas": "v1.50: usuarios editados igual as categorias (perfil na linha, Renomear, Senha) e botao excluir usuario no lugar de desativar.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "4e7f35e079066ed45768a63f836a5552775be507f5af9cf83b01af3e04a8af10"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "58cd75606e96376528c8555a0a5faee78cf1b2110a8dd47f2c669714fab0b06f"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "0379def6486278828122f4332dde63e7f567f72ff5a8ac0f6283345048bc238a"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "4f678e5aef1f92b599fe0b75a2d5605924144ef14af864d50463f5d61e7fbee4"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "ae6c3373139b3c24cb56a0870581f50196d6ae4e7d57199e30758fa55b009c06"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "1f81e9c4403e369714d22e7be5275264abb6d78c214ea5bb1e461d83eba4b0d5"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }

@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v1.49
+# Sistema de Gestão do Bar — v1.50
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v1.49) e substitui todas as anteriores.**
+**Esta é a versão atual (v1.50) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v1.50** — **usuários editados igual às categorias**: cada usuário vira uma linha com seletor de perfil (Garçom/Administrador, salva na hora), **Renomear**, **Senha** e **✕ excluir** — sem a sequência de perguntas de antes. **Excluir substitui desativar**: o login deixa de existir e as sessões caem na hora (histórico das comandas continua). Não dá para excluir o próprio usuário nem o único administrador.
 
 - **v1.49** — **opção de importar cardápio retirada**: o card "Cardápio Zero Grau Cervejaria" e o botão de importar saíram de Cadastros → Produtos (não será usado). O cardápio continua semeado automaticamente numa instalação limpa, com os 49 itens e preços.
 
@@ -510,7 +512,7 @@ toque em **Abrir o bar** para começar o dia.
   **Cadastro de Produtos** (cardápio e categorias), **Cadastro de Compras** (registro de compras, que dão
   entrada automática no estoque e atualizam o custo),
   **Cadastro de Fornecedores** (cadastrar/editar/ativar fornecedores)
-  e **Cadastro de Usuários** (criar/editar/desativar garçons e admins,
+  e **Cadastro de Usuários** (criar/editar/excluir garçons e admins,
   trocar senhas). Cada botão ajusta a tela para aquele cadastro, com
   manutenção dos itens já cadastrados.
 - **Configurações** (admin): exclusiva para configurações do sistema —

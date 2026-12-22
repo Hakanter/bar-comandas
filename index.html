@@ -2363,9 +2363,16 @@ async function telaUsuarios() {
         <option value="admin">Administrador (todas as telas)</option></select>
       <button class="btn" onclick="salvarUsuario()">Cadastrar</button></div></div>
     <div class="card"><h2>Usuários</h2>
-      ${usuarios.map(u => `<div class="linha"><div class="nome">${esc(u.nome)}
-        <div class="obs">login ${esc(u.login)} · ${u.perfil === 'admin' ? 'administrador' : 'garçom'}${u.ativo ? '' : ' · desativado'}</div></div>
-        <button class="btn pequeno sec" onclick="editarUsuario(${u.id})">Editar</button></div>`).join('')}
+      ${usuarios.map(u => `<div class="linha" style="flex-wrap:wrap">
+        <div class="nome" style="flex:1 1 100%">${esc(u.nome)}
+          <div class="obs">login ${esc(u.login)}${u.ativo ? '' : ' · desativado (exclua para remover de vez)'}</div></div>
+        <select style="flex:1 1 160px" onchange="definirPerfilUsuario(${u.id}, this.value)">
+          <option value="garcom" ${u.perfil === 'garcom' ? 'selected' : ''}>Garçom (só mesas e comandas)</option>
+          <option value="admin" ${u.perfil === 'admin' ? 'selected' : ''}>Administrador (todas as telas)</option>
+        </select>
+        <button class="btn pequeno sec" onclick="renomearUsuario(${u.id})">Renomear</button>
+        <button class="btn pequeno sec" onclick="trocarSenhaUsuario(${u.id})">Senha</button>
+        <button class="btn pequeno vermelho" onclick="excluirUsuario(${u.id})">✕</button></div>`).join('')}
     </div>`);
 }
 async function salvarUsuario() {
@@ -2373,15 +2380,34 @@ async function salvarUsuario() {
     senha: $('u-senha').value, perfil: $('u-perfil').value });
   if (d.id) { aviso('Usuário cadastrado!'); telaUsuarios(); }
 }
-async function editarUsuario(id) {
+async function definirPerfilUsuario(id, perfil) {
+  const d = await api('/api/usuarios/editar', { id, perfil });
+  if (d.ok) { aviso('Perfil atualizado!'); }
+  telaUsuarios();
+}
+async function renomearUsuario(id) {
   const u = usuarios.find(x => x.id === id);
-  const nome = prompt('Nome:', u.nome); if (nome === null) return;
-  const senha = prompt('Nova senha (deixe vazio para manter):', ''); if (senha === null) return;
-  const admin = confirm('É administrador? OK = admin, Cancelar = garçom');
-  const ativo = confirm('Usuário ativo? OK = sim, Cancelar = desativado');
-  const d = await api('/api/usuarios/editar', { id, nome, senha,
-    perfil: admin ? 'admin' : 'garcom', ativo });
-  if (d.ok) { aviso('Usuário atualizado!'); telaUsuarios(); }
+  const nome = prompt('Novo nome do usuário:', u.nome);
+  if (nome === null || !nome.trim()) return;
+  const d = await api('/api/usuarios/editar', { id, nome: nome.trim() });
+  if (d.ok) { aviso('Usuário renomeado!'); telaUsuarios(); }
+}
+async function trocarSenhaUsuario(id) {
+  const u = usuarios.find(x => x.id === id);
+  const senha = prompt(`Nova senha de ${u.nome} (mínimo 6 caracteres):`, '');
+  if (senha === null || !senha) return;
+  const d = await api('/api/usuarios/editar', { id, senha });
+  if (d.ok) { aviso('Senha trocada!'); telaUsuarios(); }
+}
+async function excluirUsuario(id) {
+  const u = usuarios.find(x => x.id === id);
+  if (!confirm(`Excluir o usuário "${u.nome}" (login ${u.login})?
+
+` +
+      'O login deixa de existir e ele é desconectado na hora. ' +
+      'O histórico das comandas dele continua guardado.')) return;
+  const d = await api('/api/usuarios/excluir', { id });
+  if (d.ok) { aviso('Usuário excluído.'); telaUsuarios(); }
 }
 /* ---------- Configurações ---------- */
 let pacoteAtualizacao = null; // { arquivo, versao_pacote, pode_atualizar }
