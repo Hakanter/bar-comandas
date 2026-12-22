@@ -2160,14 +2160,17 @@ function diaMovAberto(contexto, dia, indice) {
   return indice === 0;  // dia mais recente comeca expandido
 }
 function alternarDiaMov(contexto, dia) {
-  const grupos = agruparMovPorDia(contexto === 'produto'
-    ? (historicoProdutoDados || {}).movimentacoes
-    : (estoqueDados || {}).movimentacoes);
+  const dados = contexto === 'produto' ? (historicoProdutoDados || {})
+    : contexto === 'relatorio' ? (window._relatorioDados || {}) : {};
+  const movs = contexto === 'relatorio' ? dados.movimentacoes_estoque : dados.movimentacoes;
+  const grupos = agruparMovPorDia(movs);
   const indice = grupos.findIndex(g => g.dia === dia);
   diasMovAbertos[contexto + '|' + dia] = !diaMovAberto(contexto, dia, indice);
   if (contexto === 'produto') renderHistoricoProduto();
-  else { const el = $('estoque-movs'); if (el) el.innerHTML = htmlMovPorDia(
-    estoqueDados.movimentacoes, 'recentes', estoqueDados.hoje, true); }
+  else if (contexto === 'relatorio') {
+    const el = $('relatorio-conteudo');
+    if (el) el.innerHTML = htmlMovPorDia(movs, 'relatorio', dados.hoje, true);
+  }
 }
 function htmlMovPorDia(movs, contexto, hoje, comNome) {
   return agruparMovPorDia(movs).map((grupo, indice) => {
@@ -2529,7 +2532,7 @@ async function telaRelatorios() {
                  : '<p>Nenhum fechamento registrado ainda.</p>'}`
             : relatorioAtual === 'mov-estoque'
               ? (d.movimentacoes_estoque.length
-                  ? htmlMovPorDia(d.movimentacoes_estoque, 'recentes', d.hoje, true)
+                  ? htmlMovPorDia(d.movimentacoes_estoque, 'relatorio', d.hoje, true)
                   : '<p class="obs" style="padding:12px 0">Sem movimentações neste período.</p>')
               : htmlRelatorio(d)}</div>
         </div>

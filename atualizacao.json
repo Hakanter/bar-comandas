@@ -1,21 +1,21 @@
 {
-  "versao": "2.24",
-  "notas": "v2.24: movimentacoes de estoque nos Relatorios.",
+  "versao": "2.25",
+  "notas": "v2.25: corrige expandir dias movimentacoes estoque.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "7588e6dc0bca0cdc2266778e0fc094663b8bb07d69d0e888c968f1a446ad9e7a"
+      "sha256": "f1b06f7c88c865c9f2c218058464cd58499ce863ecd33c76562feca9e734a44e"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "168b56adf0c246145e00f4199ecb87798ad89d8cac3d6bb2b19e58c546ec89dc"
+      "sha256": "30e28933b93b7d50e127cadca3b3475d1dadeaadf5ea3e973e64f31d28ac43a5"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "e5926f5c7537a35e0d91d3270f2ad7faff99c9c6b7ae4c684084c49a572e197f"
+      "sha256": "8f14a4fab9674efedacbfb462ef58c8fca76a56fa0f61436bb14c16986d8463a"
     },
     {
       "nome": "iniciar-bar.bat",

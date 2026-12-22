@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.24
+# Sistema de Gestão do Bar — v2.25
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.24) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.25) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v2.25** — correção: expandir/recolher os dias no relatório de Movimentações de estoque não respondia (apontava para a antiga tela Estoque); agora alterna normalmente.
 
 - **v2.24** — **Movimentações de estoque** saíram da tela Estoque e viraram categoria **ESTOQUE** nos Relatórios, com o mesmo agrupamento por dia e filtro de período dos outros relatórios.
 
