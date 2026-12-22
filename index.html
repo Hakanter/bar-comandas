@@ -756,7 +756,7 @@ async function telaInicio() {
       <div class="painel-lista"><h3>👨‍🍳 Fila de produção <button onclick="mostrar('producao')">Produção</button></h3>
         ${d.producao_pendentes.length ? d.producao_pendentes.map(t => `
         <div class="painel-linha" style="align-items:flex-start">
-          <span>${t.tipo === 'delivery' ? '🛵' : '🪑'} <b>${esc(t.rotulo)}</b> · ${esc(t.destino)}
+          <span>${t.tipo === 'delivery' ? '🛵 Delivery' : '🪑 Mesa'} <b>${esc(t.rotulo)}</b> · ${esc(t.destino)}
             ${t.pronto ? '<span class="obs">✅ pronto</span>' : ''}
             <span class="obs" style="display:block">${t.itens.map(esc).join(' · ')}</span>
             <span class="obs">enviado há ${minutosDesde(t.desde)} min</span></span>
@@ -767,7 +767,7 @@ async function telaInicio() {
       </div>
       <div class="painel-lista"><h3>🧾 Pedidos recentes <button onclick="mostrar('relatorios')">Relatórios</button></h3>
         ${d.pedidos_recentes.length ? d.pedidos_recentes.map(p => `
-        <div class="painel-linha"><span>#${p.id} · ${p.tipo === 'delivery' ? '🛵' : '🪑'} ${esc(p.rotulo)}
+        <div class="painel-linha"><span>#${p.id} · ${p.tipo === 'delivery' ? '🛵 Delivery' : '🪑 Mesa'} ${esc(p.rotulo)}
           <span class="obs">${p.status === 'aberta' ? 'aberta' : 'fechada'}</span></span>
           <b>${fmt(p.total)}</b></div>`).join('') : '<p class="obs">Nenhum pedido hoje ainda.</p>'}
       </div>
@@ -906,7 +906,7 @@ async function telaProducao() {
       const min = esperaMin(t);
       const classe = min >= 20 ? 'vermelho' : min >= 10 ? 'ambar' : '';
       return `<div class="prod-ticket ${classe}">
-        <div class="cab"><span class="mesa-rot">${t.tipo === 'delivery' ? '🛵 ' : '🪑 '}${esc(t.rotulo)}</span>
+        <div class="cab"><span class="mesa-rot">${t.tipo === 'delivery' ? '🛵 Delivery ' : '🪑 Mesa '}${esc(t.rotulo)}</span>
           <span class="espera">⏱ ${min} min</span></div>
         <div class="obs">${esc(t.destino)}${t.garcom ? ' · garçom ' + esc(t.garcom) : ''}${t.cliente ? ' · ' + esc(t.cliente) : ''}</div>
         ${t.itens.map(i => `<div class="item">${i.qtd}x ${esc(i.nome)}${i.obs ? `<div class="obs">OBS: ${esc(i.obs)}</div>` : ''}${i.impresso ? '' : '<div class="obs baixo">🕐 ainda não impresso</div>'}</div>`).join('')}

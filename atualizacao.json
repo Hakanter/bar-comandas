@@ -1,10 +1,10 @@
 {
-  "versao": "2.8",
-  "notas": "v2.8: cabecalho de navegacao em todas as telas, Mesas em destaque sem duplicar.",
+  "versao": "2.9",
+  "notas": "v2.9: Mesa/Delivery por extenso na fila de producao e pedidos recentes.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "9b2c4fa9614d9e71451b6dda6be77b6fdebd3e78cfef5604d02f6b0b5f166434"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "89f0dcd53ae66c2ef4b1c6d24fd0cf43fe155002152c67f51dd58192a451037c"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "eaf324e584ccedbacd8efbc0a1dd81c7b31e42c12d770cace6ce5c4473ea644f"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "d3b4345e036be656bb05bc77f70b7c837a89d3d19a1b4ee51b5641cbc34c7f0d"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "42bf87f4d212c19ff3b7f91ef5a8a8e16feba776699649a9d959946f7be1ad2d"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "3717493770d74d055e6f826b31ccfb2c31a06d870672a20eda762eef1a0612a2"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }
