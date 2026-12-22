@@ -1,21 +1,21 @@
 {
-  "versao": "2.33",
-  "notas": "v2.33: obs item, maquininha, auditoria.",
+  "versao": "2.34",
+  "notas": "v2.34: cards estoque branco.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "1c3bd8508951d6ddb03345c482dce73d85a3bb7e6ea84887e53fd3316b36ebca"
+      "sha256": "ce7057c0a7e49e1a8664c2948b3a294c41d5e146e2caae6753845e169c87fe40"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "8b9ab14efe03815717c07f186df87197c40ee4998e0fa0022b6827f82ee5b7b8"
+      "sha256": "4e31ccfc4405755947dbb73e66b10d77e40b0f8a65955785deb9b22115e06450"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "81ce84a4e92d4a95af61dbd94c26cf7f5f8e0a3f8a4198c0d845d0d36e552811"
+      "sha256": "088e1449906a9c42f715ff96067af666cc4b4f6001896c9321ec096866876910"
     },
     {
       "nome": "iniciar-bar.bat",
