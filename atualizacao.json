@@ -1,10 +1,10 @@
 {
-  "versao": "2.14",
-  "notas": "v2.14: Lancar item recolhivel, recolhido ao abrir a mesa.",
+  "versao": "2.15",
+  "notas": "v2.15: Cancelar comanda no inicio da tela, acima dos itens.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "e004c8de1643b5a97d49240d73cff35e76cbfa789616807d30964c3952edf3e9"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "c179f2e6065270f112d042d72d3fe2c510d7226295882749475399c00659135f"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "b8c873ad5944c49e7217b28aed0ee082856bcf03efa636e0341920c9c39f89f3"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "61cb8d0f89472df39bb797769328a48fba12471df45717eddbe385df33084906"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "d3ca8ff36725435ddf41108fd30035cf1c1b1490771f211431ee7351e81ca2ec"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "7f5289b0b72df201edc4d27ce08a4ebc0df5152eb1c3a8f550f2ec323594f048"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }
