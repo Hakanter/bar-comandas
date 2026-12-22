@@ -59,6 +59,12 @@
     background: transparent; color: #ddd; border: 0; padding: 9px 11px; border-radius: 9px;
     font-size: 14px; cursor: pointer; text-align: left; }
   .cardapio-cats button.cat.ativo { background: #e8a020; color: #141414; font-weight: 800; }
+  .cardapio-cats .cat-linha { display: flex; align-items: center; gap: 2px; }
+  .cardapio-cats .cat-linha .cat { flex: 1; }
+  .cardapio-cats .cat-acao { background: transparent; border: 0; cursor: pointer;
+    font-size: 14px; padding: 6px 4px; opacity: .75; }
+  .cardapio-cats .cat-acao:hover { opacity: 1; }
+  .cardapio-tabela select.estacao-sel { width: auto; padding: 6px 8px; font-size: 13px; }
   .cardapio-tabela { width: 100%; border-collapse: collapse; }
   .cardapio-tabela th { text-align: left; color: #aaa; font-size: 12px; text-transform: uppercase;
     letter-spacing: .04em; padding: 8px 6px; border-bottom: 1px solid #2c2c2c; }
@@ -1811,10 +1817,14 @@ async function telaProdutos() {
           <span>Todos os itens</span><span>${produtos.length}</span></button>
         <button class="cat ${filtroCardapio === 'pausados' ? 'ativo' : ''}" onclick="filtrarCardapio('pausados')">
           <span>Pausados</span><span>${produtos.filter(p => p.esgotado_hoje || !p.ativo).length}</span></button>
-        ${categorias.map(c => `<button class="cat ${filtroCardapio === c.nome ? 'ativo' : ''}"
-          onclick="filtrarCardapio('${esc(c.nome)}')"><span>${esc(c.nome)}</span>
-          <span>${produtos.filter(p => p.categoria === c.nome).length}</span></button>`).join('')}
-        <button class="btn sec" style="margin-top:10px" onclick="document.getElementById('card-categorias').scrollIntoView({behavior:'smooth'})">Adicionar categoria</button>
+        ${categorias.map(c => `<div class="cat-linha">
+          <button class="cat ${filtroCardapio === c.nome ? 'ativo' : ''}"
+            onclick="filtrarCardapio('${esc(c.nome)}')"><span>${esc(c.nome)}</span>
+            <span>${produtos.filter(p => p.categoria === c.nome).length}</span></button>
+          <button class="cat-acao" onclick="renomearCategoria(${c.id})" title="Editar nome da categoria">✏️</button>
+          <button class="cat-acao" onclick="excluirCategoria(${c.id})" title="Excluir categoria">🗑️</button>
+        </div>`).join('')}
+        <button class="btn sec" style="margin-top:10px" onclick="adicionarCategoria()">Adicionar categoria</button>
       </div>
       <div class="card" style="margin:0">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
@@ -1832,7 +1842,7 @@ async function telaProdutos() {
         <div id="produtos-lista"></div>
       </div>
     </div>
-    <div id="card-categorias" style="margin-top:12px">${htmlCategorias()}</div>`;
+    `;
   renderProdutosLista();
   if (detalheProdutoId) renderDetalheProduto();
 }
@@ -1898,7 +1908,9 @@ function renderProdutosLista() {
   }
   const destino = p => {
     const c = categorias.find(x => x.nome === p.categoria);
-    return c && c.impressora_nome ? c.impressora_nome : '—';
+    if (!c) return '—';
+    return `<select class="estacao-sel" title="Estação (impressora) da categoria ${esc(c.nome)}"
+      onchange="definirImpressoraCategoria(${c.id}, this.value)">${opcoesImpressora(c.impressora_id)}</select>`;
   };
   el.innerHTML = `<table class="cardapio-tabela"><thead><tr>
       <th>Item</th><th class="col-cat">Categoria</th><th class="col-est">Estação</th>
@@ -1906,7 +1918,7 @@ function renderProdutosLista() {
     ${lista.map(p => `<tr>
       <td><b>${esc(p.nome)}</b>${selosProduto(p)}${p.permite_meia ? '<div class="obs">meia porção permitida</div>' : ''}</td>
       <td class="col-cat">${esc(p.categoria)}</td>
-      <td class="col-est"><span class="estacao">${esc(destino(p))}</span></td>
+      <td class="col-est">${destino(p)}</td>
       <td class="preco">${fmt(p.preco)}</td>
       <td style="white-space:nowrap;text-align:right">
         <button class="btn pequeno ${p.esgotado_hoje ? 'verde' : 'sec'}"
@@ -1983,36 +1995,18 @@ async function alternarAtivoProduto(id) {
 }
 function opcoesImpressora(selecionada) {
   return `<option value="" ${!selecionada ? 'selected' : ''}>🚫 Não imprimir</option>` +
-    impressoras.map(i => `<option value="${i.id}" ${selecionada === i.id ? 'selected' : ''}>🖨️ Imprimir em ${esc(i.nome)}${i.principal ? ' (principal)' : ''}</option>`).join('');
+    impressoras.map(i => `<option value="${i.id}" ${selecionada === i.id ? 'selected' : ''}>🖨️ ${esc(i.nome)}${i.principal ? ' (principal)' : ''}</option>`).join('');
 }
-function htmlCategorias() {
+async function adicionarCategoria() {
+  const nome = prompt('Nome da nova categoria (ex.: Espetinhos):', '');
+  if (nome === null || !nome.trim()) return;
   const principal = impressoras.find(i => i.principal);
-  return `<div class="card"><h2>Categorias de produtos</h2>
-      <div class="form">
-        <div class="dupla"><input id="cat-nome" placeholder="Nova categoria (ex.: Espetinhos)">
-          <select id="cat-impressora">${opcoesImpressora(principal ? principal.id : null)}</select></div>
-        <button class="btn" style="margin:0" onclick="salvarCategoria()">Cadastrar categoria</button>
-        <p class="obs">Cada categoria diz se os itens dela imprimem e onde:
-          ex.: Porções na Cozinha, Bebidas no Bar, Espetinhos na Churrascaria.
-          As impressoras ficam em <b>Cadastros → Cadastro de Impressoras</b>.</p>
-      </div>
-      ${categorias.length ? categorias.map(c => `<div class="linha" style="flex-wrap:wrap">
-        <div class="nome" style="flex:1 1 100%">${esc(c.nome)}
-          <div class="obs">${c.qtd_produtos} produto(s)${c.qtd_produtos ? ' · em uso, não pode excluir' : ''} ·
-            ${c.impressora_nome ? '🖨️ imprime em ' + esc(c.impressora_nome) : '🚫 não imprime'}</div></div>
-        <select style="flex:1 1 180px" onchange="definirImpressoraCategoria(${c.id}, this.value)">${opcoesImpressora(c.impressora_id)}</select>
-        <button class="btn pequeno sec" onclick="renomearCategoria(${c.id})">Renomear</button>
-        <button class="btn pequeno vermelho" onclick="excluirCategoria(${c.id})">✕</button></div>`).join('')
-        : '<p>Nenhuma categoria cadastrada. Cadastre uma categoria acima para ela aparecer na lista suspensa do cadastro de produtos.</p>'}
-    </div>`;
-}
-async function salvarCategoria() {
-  const nome = $('cat-nome').value.trim();
-  if (!nome) { alert('Informe o nome da categoria.'); return; }
-  const imp = $('cat-impressora') ? $('cat-impressora').value : '';
   const d = await api('/api/categorias',
-    { nome, impressora_id: imp ? Number(imp) : null });
-  if (d.id) { aviso('Categoria cadastrada!'); telaProdutos(); }
+    { nome: nome.trim(), impressora_id: principal ? principal.id : null });
+  if (d.id) {
+    aviso('Categoria cadastrada! Ajuste a estação (impressora) na coluna Estação.');
+    telaProdutos();
+  }
 }
 async function definirImpressoraCategoria(id, impId) {
   const d = await api('/api/categorias/impressora',

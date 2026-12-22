@@ -1,10 +1,10 @@
 {
-  "versao": "2.4",
-  "notas": "v2.4: tela Cardapio (categorias a esquerda, tabela com estacao, pausar vendas, reajuste percentual). Cadastros so usuarios e impressoras; fornecedores e compras removidos.",
+  "versao": "2.5",
+  "notas": "v2.5: categorias geridas no topo do Cardapio (lapis no card, adicionar ali, impressora na coluna Estacao); secao de baixo removida.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "3dd54efaa933ae9d2aabf5da08d7f3d2cd047327c613280845986ff0039098db"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "f31efe4d91ca607fa37b83584aba8af1cedd88ae057d089700b13f6a6295da19"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "d5fb8f5d5fa2f5509c850d22233a5cc7b24e56b318fc289f44fafc09ec9d6ff0"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "b4ce3f6a47c9683c47b4cfc34dd15138f8365eb4b7cf41b9e392b11ec7c0a126"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "fd2f4ecaf673641c88975df05c6687e84aad671fc960f924e4fdaa0559e7aaef"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "c854bf20822e35e0a51c02feb94a1e39db8b1ca3bea42d5b2ecc8689fb96fe83"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }
