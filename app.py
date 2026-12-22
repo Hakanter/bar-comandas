@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.26"
+VERSAO = "2.27"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -1713,6 +1713,54 @@ def rotulo_mesas(c):
     return " + ".join(rotulo_mesa(m, c.get("tipo") or "salao") for m in grupo)
 
 
+def _sessoes_bar(conn):
+    return [dict(x) for x in conn.execute(
+        "SELECT abertura, fechamento FROM bar_sessoes ORDER BY abertura")]
+
+
+def dia_negocio(sessoes, ts):
+    """Dia de faturamento: da abertura ao fechamento do bar, mesmo
+    passando da meia-noite (abriu 21/12 18h, fechou 22/12 1h -> tudo
+    conta para 21/12). Fora de sessao (dados antigos/sem sessao),
+    vale a data do calendario."""
+    if not ts:
+        return ""
+    for s in sessoes:
+        if s["abertura"] <= ts and (not s["fechamento"] or ts <= s["fechamento"]):
+            return s["abertura"][:10]
+    return ts[:10]
+
+
+def dia_negocio_atual(conn):
+    atual = bar_sessao_atual(conn)
+    if atual:
+        return atual["abertura"][:10]
+    ultima = conn.execute(
+        "SELECT abertura, fechamento FROM bar_sessoes"
+        " WHERE status='fechado' ORDER BY id DESC").fetchone()
+    agora = datetime.now()
+    if (ultima and ultima["fechamento"]
+            and ultima["fechamento"][:10] == agora.date().isoformat()
+            and agora.hour < 12):
+        return ultima["abertura"][:10]
+    return agora.date().isoformat()
+
+
+def _pico_cozinha(conn, sessoes, inicio, fim):
+    por_hora = {}
+    for i in conn.execute(
+            "SELECT comanda_id, qtd, criado_em FROM itens"
+            " WHERE impressora_nome='Cozinha'"):
+        if not inicio <= dia_negocio(sessoes, i["criado_em"]) <= fim:
+            continue
+        hora = (i["criado_em"] or "")[11:13] + "h"
+        d = por_hora.setdefault(hora, {"hora": hora, "pedidos": set(), "itens": 0})
+        d["pedidos"].add(i["comanda_id"])
+        d["itens"] += i["qtd"]
+    return [{"hora": h, "pedidos": len(por_hora[h]["pedidos"]),
+             "itens": por_hora[h]["itens"]} for h in sorted(por_hora)]
+
+
 def recebido_por_forma(conn, inicio=None, fim=None, desde=None):
     """Valor recebido, sem duplicar: pagamentos parciais contam no dia em
     que foram feitos; no fechamento conta so o saldo restante
@@ -1730,16 +1778,20 @@ def recebido_por_forma(conn, inicio=None, fim=None, desde=None):
             "           WHERE p.comanda_id=c.id),0) AS pago"
             " FROM comandas c WHERE c.status='fechada' AND c.fechamento>=?", (desde,))
     else:
-        parciais = conn.execute(
-            "SELECT forma_pagamento, SUM(valor) v FROM pagamentos_parciais"
-            " WHERE date(criado_em) BETWEEN ? AND ? GROUP BY forma_pagamento",
-            (inicio, fim))
-        fechadas = conn.execute(
-            "SELECT c.total, c.forma_pagamento,"
-            " COALESCE((SELECT SUM(valor) FROM pagamentos_parciais p"
-            "           WHERE p.comanda_id=c.id),0) AS pago"
-            " FROM comandas c WHERE c.status='fechada'"
-            " AND date(c.fechamento) BETWEEN ? AND ?", (inicio, fim))
+        sessoes = _sessoes_bar(conn)
+        parciais = [
+            {"forma_pagamento": x["forma_pagamento"], "v": x["valor"]}
+            for x in conn.execute(
+                "SELECT forma_pagamento, valor, criado_em"
+                " FROM pagamentos_parciais")
+            if inicio <= dia_negocio(sessoes, x["criado_em"]) <= fim]
+        fechadas = [
+            x for x in conn.execute(
+                "SELECT c.total, c.forma_pagamento, c.fechamento,"
+                " COALESCE((SELECT SUM(valor) FROM pagamentos_parciais p"
+                "           WHERE p.comanda_id=c.id),0) AS pago"
+                " FROM comandas c WHERE c.status='fechada'")
+            if inicio <= dia_negocio(sessoes, x["fechamento"]) <= fim]
     for r in parciais:
         f = (r["forma_pagamento"] or "").strip() or ROTULO_RECEBIDO
         por_forma[f] = round(por_forma.get(f, 0) + (r["v"] or 0), 2)
@@ -2723,12 +2775,13 @@ class Handler(BaseHTTPRequestHandler):
             cfg = config(conn)
             if path == "/api/painel":
                 # v2.0: painel inicial do admin (cards do dia)
-                hoje = date.today().isoformat()
+                hoje = dia_negocio_atual(conn)
                 faturamento = round(sum(recebido_por_forma(
                     conn, inicio=hoje, fim=hoje).values()), 2)
-                comandas_hoje = conn.execute(
-                    "SELECT COUNT(*) c FROM comandas WHERE date(abertura)=?",
-                    (hoje,)).fetchone()["c"]
+                _sessoes = _sessoes_bar(conn)
+                comandas_hoje = sum(
+                    1 for x in conn.execute("SELECT abertura FROM comandas")
+                    if dia_negocio(_sessoes, x["abertura"]) == hoje)
                 abertas = [dict(x) for x in conn.execute(
                     "SELECT * FROM comandas WHERE status='aberta'")]
                 mesas_ocupadas = len(abertas)
@@ -2760,9 +2813,10 @@ class Handler(BaseHTTPRequestHandler):
                         "dia": dia,
                         "receita": round(sum(recebido_por_forma(
                             conn, inicio=dia, fim=dia).values()), 2),
-                        "comandas": conn.execute(
-                            "SELECT COUNT(*) c FROM comandas WHERE date(abertura)=?",
-                            (dia,)).fetchone()["c"]})
+                        "comandas": sum(
+                            1 for x in conn.execute(
+                                "SELECT abertura FROM comandas")
+                            if dia_negocio(_sessoes, x["abertura"]) == dia)})
                 fila_estados = {
                     "aguardando": conn.execute(
                         "SELECT COUNT(*) c FROM itens i JOIN comandas c"
@@ -2773,9 +2827,9 @@ class Handler(BaseHTTPRequestHandler):
                         "SELECT COUNT(*) c FROM itens WHERE date(pronto_em)=?",
                         (hoje,)).fetchone()["c"]}
                 pedidos = []
-                for c in conn.execute(
-                        "SELECT * FROM comandas WHERE date(abertura)=?"
-                        " ORDER BY id DESC LIMIT 5", (hoje,)):
+                for c in [x for x in conn.execute(
+                        "SELECT * FROM comandas ORDER BY id DESC")
+                        if dia_negocio(_sessoes, x["abertura"]) == hoje][:5]:
                     d = comanda_dict(conn, c, taxa=float(cfg.get("taxa_servico") or 0))
                     pedidos.append({
                         "id": c["id"], "rotulo": rotulo_mesa(c["mesa"], c["tipo"] or "salao"),
@@ -2992,10 +3046,11 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json({"erro": "rota nao encontrada"}, 404)
 
     def vendas_periodo(self, conn, inicio, fim):
+        sessoes = _sessoes_bar(conn)
         return [dict(r) for r in conn.execute(
             "SELECT * FROM comandas WHERE status='fechada'"
-            " AND date(fechamento) BETWEEN ? AND ? ORDER BY fechamento",
-            (inicio, fim))]
+            " ORDER BY fechamento")
+            if inicio <= dia_negocio(sessoes, r["fechamento"]) <= fim]
 
     def relatorio(self, conn, inicio, fim):
         fechadas = self.vendas_periodo(conn, inicio, fim)
@@ -3013,21 +3068,24 @@ class Handler(BaseHTTPRequestHandler):
             t = c.get("tipo") if c.get("tipo") in por_tipo else "salao"
             por_tipo[t]["comandas"] += 1
             por_tipo[t]["total"] = round(por_tipo[t]["total"] + c["total"], 2)
+        ids = [c["id"] for c in fechadas] or [0]
+        marcadores = ",".join("?" * len(ids))
         top = [dict(r) for r in conn.execute(
             "SELECT i.nome, COALESCE(i.nome2,'') AS nome2, COALESCE(i.meia,0) AS meia,"
             " SUM(i.qtd) AS qtd, SUM(i.qtd*i.preco) AS valor"
             " FROM itens i JOIN comandas c ON c.id=i.comanda_id"
-            " WHERE c.status='fechada' AND date(c.fechamento) BETWEEN ? AND ?"
+            f" WHERE c.id IN ({marcadores})"
             " GROUP BY i.nome, COALESCE(i.nome2,''), COALESCE(i.meia,0)"
             " ORDER BY qtd DESC LIMIT 15",
-            (inicio, fim))]
+            ids)]
         for t in top:
             t["nome"] = nome_item(t)
         # v2.18: relatorios no layout do Cardapio
+        sessoes = _sessoes_bar(conn)
         diarias = {}
         horarios = {}
         for c in fechadas:
-            dia = (c["fechamento"] or "")[:10]
+            dia = dia_negocio(sessoes, c["fechamento"])
             d = diarias.setdefault(dia, {"dia": dia, "comandas": 0, "total": 0.0})
             d["comandas"] += 1
             d["total"] = round(d["total"] + c["total"], 2)
@@ -3042,9 +3100,9 @@ class Handler(BaseHTTPRequestHandler):
             " COALESCE(i.meia,0) AS meia, SUM(i.qtd) AS qtd,"
             " SUM(i.qtd*i.preco) AS valor FROM itens i"
             " JOIN comandas c ON c.id=i.comanda_id"
-            " WHERE c.status='fechada' AND date(c.fechamento) BETWEEN ? AND ?"
+            f" WHERE c.id IN ({marcadores})"
             " GROUP BY i.nome, COALESCE(i.nome2,''), COALESCE(i.meia,0)"
-            " ORDER BY valor DESC", (inicio, fim))]
+            " ORDER BY valor DESC", ids)]
         for t in por_item:
             t["nome"] = nome_item(t)
             t["valor"] = round(t["valor"], 2)
@@ -3053,8 +3111,8 @@ class Handler(BaseHTTPRequestHandler):
             " SUM(i.qtd) AS qtd, SUM(i.qtd*i.preco) AS valor FROM itens i"
             " JOIN comandas c ON c.id=i.comanda_id"
             " LEFT JOIN produtos p ON p.id=i.produto_id"
-            " WHERE c.status='fechada' AND date(c.fechamento) BETWEEN ? AND ?"
-            " GROUP BY categoria ORDER BY valor DESC", (inicio, fim))]
+            f" WHERE c.id IN ({marcadores})"
+            " GROUP BY categoria ORDER BY valor DESC", ids)]
         for t in por_categoria:
             t["valor"] = round(t["valor"], 2)
         vendidos = {t["nome"]: t["qtd"] for t in por_item}
@@ -3071,16 +3129,10 @@ class Handler(BaseHTTPRequestHandler):
             "pouca_saida": pouca_saida,
             "horarios_pico": [horarios[k] for k in sorted(horarios)],
             "movimentacoes_estoque": [dict(x) for x in conn.execute(
-                "SELECT * FROM estoque_mov WHERE date(criado_em) BETWEEN ? AND ?"
-                " ORDER BY id DESC LIMIT 1000", (inicio, fim))],
+                "SELECT * FROM estoque_mov ORDER BY id DESC LIMIT 5000")
+                if inicio <= dia_negocio(sessoes, x["criado_em"]) <= fim][:1000],
             "hoje": date.today().isoformat(),
-            "horarios_pico_cozinha": [dict(x) for x in conn.execute(
-                "SELECT substr(i.criado_em,12,2) || 'h' AS hora,"
-                " COUNT(DISTINCT i.comanda_id) AS pedidos,"
-                " SUM(i.qtd) AS itens FROM itens i"
-                " WHERE i.impressora_nome='Cozinha'"
-                " AND date(i.criado_em) BETWEEN ? AND ?"
-                " GROUP BY hora ORDER BY hora", (inicio, fim))],
+            "horarios_pico_cozinha": _pico_cozinha(conn, sessoes, inicio, fim),
             "inicio": inicio, "fim": fim,
             "comandas_fechadas": len(fechadas), "total_vendido": total,
             "ticket_medio": round(total_fechadas / len(fechadas), 2) if fechadas else 0,

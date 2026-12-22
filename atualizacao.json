@@ -1,11 +1,11 @@
 {
-  "versao": "2.26",
-  "notas": "v2.26: auditoria noturna - periodos relatorios data local, CSV fechamentos/estoque, tabelas celular, nome bar vazio recusado.",
+  "versao": "2.27",
+  "notas": "v2.27: dia de faturamento abertura-fechamento.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "221cc1a49bd27d93e4b9b9145fc5289a3a279e3eca0c255157314267d3fe3d37"
+      "sha256": "340fa234810a63f3ebadb8253322c73259ff04514d2ce9d01187177446894738"
     },
     {
       "nome": "index.html",
@@ -15,7 +15,7 @@
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "43bf7cfd7d19be8ee6c56584d71933f0dbfe32c0e698b63c52f603ca027fa848"
+      "sha256": "4decce2ad7e4f6db2639837591945a6e4819e23b9d7bf1f6544f0ffa456ea766"
     },
     {
       "nome": "iniciar-bar.bat",
