@@ -1,21 +1,21 @@
 {
-  "versao": "2.39",
-  "notas": "v2.39: inventario estoque.",
+  "versao": "2.40",
+  "notas": "v2.40: inventarios por dia recolhidos.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "babb4e8c7d44addfb112c5f38c8fe92e5f0efdba289a1ffec3b3774fb8bba56d"
+      "sha256": "938be27deba1045338ededfa84b065302d5a67fc7f8ba0c2c697aca2707a769a"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "4467272a7e4a06d1a0777a4d7f242d38fd3dc2be202b51b0cc9d75dfa3e27cca"
+      "sha256": "c9340193f84f9398e718cfd415125ffd2cf5013a5826563fd04393a7577820b5"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "e376f20bfbb4eab120e7c1adbdbcb52fa894d612da96acb4238cac6d68b6f060"
+      "sha256": "a209db03bf0e6fc861ba442dc1a409e4fa758340c6b0deb40f2aa58b20a91535"
     },
     {
       "nome": "iniciar-bar.bat",

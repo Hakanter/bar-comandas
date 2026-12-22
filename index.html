@@ -2108,7 +2108,7 @@ function resumoDiaMov(itens) {
 function diaMovAberto(contexto, dia, indice) {
   const chave = contexto + '|' + dia;
   if (chave in diasMovAbertos) return diasMovAbertos[chave];
-  return indice === 0;  // dia mais recente comeca expandido
+  return false;  // v2.40: todos os dias comecam recolhidos
 }
 function alternarDiaMov(contexto, dia) {
   const dados = contexto === 'produto' ? (historicoProdutoDados || {})
@@ -2474,7 +2474,7 @@ async function fecharCaixa(esperado) {
   }
 }
 /* ---------- Relatórios ---------- */
-let relatorioAtual = 'diarias', relPeriodo = '7d';
+let relatorioAtual = 'diarias', relPeriodo = '7d', diasInvAbertos = {};
 const RELATORIOS = [
   ['VENDAS', [['diarias', 'Vendas diárias'], ['contas', 'Todas as contas (livro diário)'],
     ['item', 'Vendas por item'], ['categoria', 'Vendas por categoria'],
@@ -2588,13 +2588,27 @@ function htmlRelatorio(d) {
   if (relatorioAtual === 'pico') return tabelaRelatorio(['Hora de abertura', 'Comandas', 'Total'],
     d.horarios_pico.map(x => [x.hora, x.comandas, fmt(x.total)]));
   if (relatorioAtual === 'inventarios') {
-    const invs = (d.inventarios || []).filter(inv =>
-      (inv.criado_em || '').slice(0, 10) >= (window._relIni || '2000-01-01'));
+    const invs = d.inventarios || [];
     if (!invs.length) return '<p class="obs" style="padding:12px 0">Nenhum inventário neste período. Faça um em Estoque → Inventário.</p>';
-    return invs.map(inv => `<h3 style="margin:14px 0 6px">Inventário #${inv.id} · ${inv.criado_em} · ${esc(inv.usuario || '')} · ${inv.itens.length} itens contados</h3>`
-      + tabelaRelatorio(['Item', 'Categoria', 'Sistema', 'Contado', 'Diferença'],
-        inv.itens.map(x => [esc(x.nome), esc(x.categoria), x.sistema, x.contado,
-          `<b style="color:${x.diferenca ? '#ff6b6b' : '#7ee2a0'}">${x.diferenca > 0 ? '+' : ''}${x.diferenca}</b>`]))).join('');
+    const porDia = {};
+    for (const inv of invs) {
+      const dia = (inv.criado_em || '').slice(0, 10);
+      (porDia[dia] = porDia[dia] || []).push(inv);
+    }
+    return Object.keys(porDia).sort().reverse().map(dia => {
+      const lista = porDia[dia];
+      const aberta = !!diasInvAbertos[dia];
+      const cab = `<button class="estoque-categoria" onclick="diasInvAbertos['${dia}'] = !diasInvAbertos['${dia}']; document.getElementById('relatorio-conteudo').innerHTML = htmlRelatorio(window._relatorioDados)">
+        <span class="seta">${aberta ? '▾' : '▸'}</span>
+        <span class="nome">${rotuloDiaMov(dia, d.hoje)}
+          <span class="obs" style="display:block">${lista.length} ${lista.length === 1 ? 'inventário' : 'inventários'} · ${lista.reduce((s, i) => s + i.itens.length, 0)} itens contados</span></span>
+      </button>`;
+      if (!aberta) return cab;
+      return cab + lista.map(inv => `<h3 style="margin:14px 0 6px">Inventário #${inv.id} · ${inv.criado_em} · ${esc(inv.usuario || '')} · ${inv.itens.length} itens contados</h3>`
+        + tabelaRelatorio(['Item', 'Categoria', 'Sistema', 'Contado', 'Diferença'],
+          inv.itens.map(x => [esc(x.nome), esc(x.categoria), x.sistema, x.contado,
+            `<b style="color:${x.diferenca ? '#ff6b6b' : '#7ee2a0'}">${x.diferenca > 0 ? '+' : ''}${x.diferenca}</b>`]))).join('');
+    }).join('');
   }
   if (relatorioAtual === 'custo-estoque') return tabelaRelatorio(
     ['Item', 'Categoria', 'Em estoque', 'Custo unitário', 'Valor'],
