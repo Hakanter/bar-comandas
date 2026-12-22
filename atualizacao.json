@@ -1,10 +1,10 @@
 {
-  "versao": "1.50",
-  "notas": "v1.50: usuarios editados igual as categorias (perfil na linha, Renomear, Senha) e botao excluir usuario no lugar de desativar.",
+  "versao": "1.51",
+  "notas": "v1.51: usuarios igual aos produtos (lista enxuta, toque abre detalhe com Editar/Excluir). Excluir substitui desativar.",
   "arquivos": [
-    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "4f678e5aef1f92b599fe0b75a2d5605924144ef14af864d50463f5d61e7fbee4"},
-    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "ae6c3373139b3c24cb56a0870581f50196d6ae4e7d57199e30758fa55b009c06"},
-    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "1f81e9c4403e369714d22e7be5275264abb6d78c214ea5bb1e461d83eba4b0d5"},
+    {"nome": "app.py", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py", "sha256": "6841d3614d247a1fe5ab2a2461170a21bbf4482c6f9b203d3e1be3817fc29e5d"},
+    {"nome": "index.html", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html", "sha256": "f4a1a7e3b06b2011454c06f9ef17d0285d8ec207ce070278f93e73385c26ea4d"},
+    {"nome": "README.md", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md", "sha256": "0a981e132d805858e8ec7f3dba372e247d87a227858464d3f410188d12e79a82"},
     {"nome": "iniciar-bar.bat", "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/iniciar-bar.bat", "sha256": "e8c15f32da18bf8549941188a95351a76e66ca2b5826ae9053f970b3d5396a05"}
   ]
 }
