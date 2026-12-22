@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.38"
+VERSAO = "2.39"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -494,6 +494,17 @@ def init_db():
         ):
             _add_coluna(conn, _tabela, _coluna, _definicao)
         # v18: registro das atualizacoes feitas pelo atualizador
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS inventarios(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                criado_em TEXT, usuario TEXT);
+            CREATE TABLE IF NOT EXISTS inventario_itens(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                inventario_id INTEGER, produto_id INTEGER, nome TEXT,
+                categoria TEXT, sistema REAL, contado REAL,
+                diferenca REAL, criado_em TEXT,
+                UNIQUE(inventario_id, produto_id));
+        """)
         conn.execute(
             "CREATE TABLE IF NOT EXISTS atualizacoes("
             "id INTEGER PRIMARY KEY AUTOINCREMENT, quando TEXT, usuario TEXT,"
@@ -3154,6 +3165,15 @@ class Handler(BaseHTTPRequestHandler):
             "populares": sorted(por_item, key=lambda x: -x["qtd"])[:10],
             "pouca_saida": pouca_saida,
             "horarios_pico": [horarios[k] for k in sorted(horarios)],
+            "inventarios": [
+                {"id": inv["id"], "criado_em": inv["criado_em"],
+                 "usuario": inv["usuario"],
+                 "itens": [dict(x) for x in conn.execute(
+                     "SELECT nome, categoria, sistema, contado, diferenca"
+                     " FROM inventario_itens WHERE inventario_id=?"
+                     " ORDER BY categoria, nome", (inv["id"],))]}
+                for inv in conn.execute(
+                    "SELECT * FROM inventarios ORDER BY id DESC LIMIT 30")],
             "custo_estoque": [
                 {"nome": p["nome"], "categoria": p["categoria"],
                  "estoque": p["estoque"], "custo": p["custo"] or 0,
@@ -3711,6 +3731,38 @@ class Handler(BaseHTTPRequestHandler):
                                        "esgotado_hoje": esgotado})
 
             # ---- estoque (admin) ----
+            if path == "/api/estoque/inventario/iniciar":
+                cur = conn.execute(
+                    "INSERT INTO inventarios(criado_em, usuario) VALUES(?,?)",
+                    (agora(), nome_user))
+                conn.commit()
+                return self.send_json({"ok": True, "inventario_id": cur.lastrowid})
+            if path == "/api/estoque/inventario/item":
+                prod = conn.execute("SELECT * FROM produtos WHERE id=?",
+                                    (dados.get("produto_id"),)).fetchone()
+                inv = conn.execute("SELECT * FROM inventarios WHERE id=?",
+                                   (dados.get("inventario_id"),)).fetchone()
+                if not prod or not inv:
+                    return self.send_json({"erro": "inventario ou produto nao encontrado"}, 404)
+                contado = _num(dados.get("contado"), 0, 1000000, "contado")
+                anterior = conn.execute(
+                    "SELECT * FROM inventario_itens WHERE inventario_id=?"
+                    " AND produto_id=?", (inv["id"], prod["id"])).fetchone()
+                sistema = anterior["sistema"] if anterior else (prod["estoque"] or 0)
+                conn.execute(
+                    "INSERT INTO inventario_itens(inventario_id, produto_id,"
+                    " nome, categoria, sistema, contado, diferenca, criado_em)"
+                    " VALUES(?,?,?,?,?,?,?,?)"
+                    " ON CONFLICT(inventario_id, produto_id) DO UPDATE SET"
+                    " contado=excluded.contado, diferenca=excluded.diferenca,"
+                    " criado_em=excluded.criado_em",
+                    (inv["id"], prod["id"], prod["nome"], prod["categoria"],
+                     sistema, contado, round(contado - sistema, 3), agora()))
+                movimentar_estoque(conn, prod, round(contado - (prod["estoque"] or 0), 3),
+                                   "ajuste", f"inventario #{inv['id']}", nome_user)
+                conn.commit()
+                return self.send_json({"ok": True, "estoque": contado,
+                                       "diferenca": round(contado - sistema, 3)})
             if path == "/api/estoque/editar":
                 # v19: dados de quantidade ficam na tela Estoque (custo,
                 # minimo, controla ou nao). Nao mexe em preco/categoria.

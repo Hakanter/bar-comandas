@@ -2057,6 +2057,7 @@ const SELO_ESTOQUE = { baixo: '⚠️ baixo', zerado: '⛔ zerado', negativo: '�
 const ATALHOS_ESTOQUE = [['todos', 'Todos'], ['baixo', '⚠️ Baixo'],
   ['zerado', '⛔ Zerado'], ['acabou', '🚫 Acabou hoje']];
 let estoqueDados = null;
+let modoInventario = false, inventarioId = null, inventarioFeitos = {}, inventarioEditando = {};
 let filtroEstoque = { busca: '', categoria: '', atalho: 'todos', ordem: 'nome' };
 let filtrarEstoqueAberto = false;
 let detalheEstoqueId = null;
@@ -2170,6 +2171,7 @@ async function telaEstoque() {
       <div style="display:flex;gap:8px;margin-top:10px">
         <input id="est-busca" style="flex:1" placeholder="🔎 Buscar por nome..." value="${esc(filtroEstoque.busca)}"
                oninput="filtroEstoque.busca = this.value; categoriasEstoqueAbertas = {}; renderEstoqueLista()">
+        <button class="btn pequeno ${modoInventario ? '' : 'sec'}" style="align-self:center" onclick="alternarInventario()">${modoInventario ? '✅ Concluir inventário' : '📋 Inventário'}</button>
         <button class="btn pequeno sec" style="align-self:center" onclick="alternarFiltrarEstoque()">Filtrar${filtroEstoque.categoria || filtroEstoque.ordem !== 'nome' ? ' •' : ''}</button>
       </div>
       ${filtrarEstoqueAberto ? `<div class="dupla" style="margin-top:9px">
@@ -2193,6 +2195,37 @@ async function telaEstoque() {
   `;
   renderEstoqueLista();
   if (detalheEstoqueId) renderDetalheEstoque();
+}
+async function alternarInventario() {
+  if (!modoInventario) {
+    const d = await api('/api/estoque/inventario/iniciar', {});
+    if (!d.ok) return;
+    inventarioId = d.inventario_id; inventarioFeitos = {}; inventarioEditando = {};
+    modoInventario = true;
+    aviso('Inventário iniciado: conte cada item e aperte OK.');
+  } else {
+    modoInventario = false;
+    aviso('Inventário concluído! Veja em Relatórios → ESTOQUE → Inventários.');
+  }
+  telaEstoque();
+}
+async function okInventario(id) {
+  if (inventarioFeitos[id] !== undefined && !inventarioEditando[id]) {
+    inventarioEditando[id] = true; renderEstoqueLista();
+    const campo = $('inv-' + id); if (campo) { campo.focus(); campo.select(); }
+    return;
+  }
+  const campo = $('inv-' + id);
+  const valor = campo ? campo.value.trim() : '';
+  if (!valor) { aviso('Digite a quantidade contada.', true); if (campo) campo.focus(); return; }
+  const d = await api('/api/estoque/inventario/item',
+    { inventario_id: inventarioId, produto_id: id, contado: num(valor) });
+  if (d.ok) {
+    inventarioFeitos[id] = num(valor); inventarioEditando[id] = false;
+    const prod = estoqueDados.produtos.find(x => x.id === id);
+    if (prod) prod.estoque = d.estoque;
+    renderEstoqueLista();
+  }
 }
 async function recarregarEstoque() {
   // apos uma acao: atualiza lista/saldos preservando busca, filtros,
@@ -2276,7 +2309,17 @@ function renderEstoqueLista() {
       ${atencao ? `<span class="situacao baixo">⚠️ ${atencao} em atenção</span>` : ''}
     </button>`;
     if (!aberta) return cabecalho;
-    return cabecalho + secao.itens.map(p => `
+    return cabecalho + secao.itens.map(p => modoInventario && p.controla_estoque ? `
+    <div class="estoque-linha" style="cursor:default">
+      <span class="nome">${esc(p.nome)} <span class="obs">sistema: ${p.estoque}</span>${inventarioFeitos[p.id] !== undefined ? ' <span class="situacao ok">✓ contado</span>' : ''}</span>
+      <span style="display:flex;gap:6px;align-items:center">
+        <input id="inv-${p.id}" inputmode="decimal" placeholder="Contado" style="width:90px"
+          value="${inventarioFeitos[p.id] !== undefined ? inventarioFeitos[p.id] : ''}"
+          ${inventarioFeitos[p.id] !== undefined && !inventarioEditando[p.id] ? 'disabled style="width:90px;opacity:.55"' : ''}>
+        <button class="btn pequeno ${inventarioFeitos[p.id] !== undefined && !inventarioEditando[p.id] ? 'sec' : 'verde'}" style="margin:0"
+          onclick="okInventario(${p.id})">${inventarioFeitos[p.id] !== undefined && !inventarioEditando[p.id] ? 'Ajustar' : 'OK'}</button>
+      </span>
+    </div>` : `
     <button class="estoque-linha" onclick="abrirDetalheEstoque(${p.id})">
       <span class="nome">${esc(p.nome)}${SELO_ESTOQUE[p.situacao] ? ` <span class="situacao ${p.situacao}">${SELO_ESTOQUE[p.situacao]}</span>` : ''}${p.esgotado_hoje ? ' <span class="situacao esgotado">🚫 acabou hoje</span>' : ''}${p.controla_estoque ? '' : '<span class="obs" style="display:block">não controla estoque</span>'}</span>
       <span class="estoque-saldo ${p.estoque_baixo ? 'baixo' : ''}">${p.controla_estoque ? p.estoque : '—'}</span>
@@ -2439,7 +2482,7 @@ const RELATORIOS = [
   ['ANÁLISES', [['pico', 'Horários de pico'], ['pico-cozinha', 'Horário de pico na cozinha']]],
   ['EQUIPE', [['funcionario', 'Vendas por funcionário']]],
   ['FECHAMENTOS', [['diarios', 'Fechamentos diários'], ['caixa', 'Fechamentos de caixa']]],
-  ['ESTOQUE', [['mov-estoque', 'Movimentações de estoque'], ['custo-estoque', 'Custo do estoque']]],
+  ['ESTOQUE', [['mov-estoque', 'Movimentações de estoque'], ['custo-estoque', 'Custo do estoque'], ['inventarios', 'Inventários']]],
 ];
 function periodoRelatorio(preset) {
   const hoje = new Date();
@@ -2544,6 +2587,15 @@ function htmlRelatorio(d) {
     d.pouca_saida.map(x => [esc(x.nome), esc(x.categoria), x.qtd]));
   if (relatorioAtual === 'pico') return tabelaRelatorio(['Hora de abertura', 'Comandas', 'Total'],
     d.horarios_pico.map(x => [x.hora, x.comandas, fmt(x.total)]));
+  if (relatorioAtual === 'inventarios') {
+    const invs = (d.inventarios || []).filter(inv =>
+      (inv.criado_em || '').slice(0, 10) >= (window._relIni || '2000-01-01'));
+    if (!invs.length) return '<p class="obs" style="padding:12px 0">Nenhum inventário neste período. Faça um em Estoque → Inventário.</p>';
+    return invs.map(inv => `<h3 style="margin:14px 0 6px">Inventário #${inv.id} · ${inv.criado_em} · ${esc(inv.usuario || '')} · ${inv.itens.length} itens contados</h3>`
+      + tabelaRelatorio(['Item', 'Categoria', 'Sistema', 'Contado', 'Diferença'],
+        inv.itens.map(x => [esc(x.nome), esc(x.categoria), x.sistema, x.contado,
+          `<b style="color:${x.diferenca ? '#ff6b6b' : '#7ee2a0'}">${x.diferenca > 0 ? '+' : ''}${x.diferenca}</b>`]))).join('');
+  }
   if (relatorioAtual === 'custo-estoque') return tabelaRelatorio(
     ['Item', 'Categoria', 'Em estoque', 'Custo unitário', 'Valor'],
     d.custo_estoque.map(x => [esc(x.nome), esc(x.categoria), x.estoque,

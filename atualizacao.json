@@ -1,21 +1,21 @@
 {
-  "versao": "2.38",
-  "notas": "v2.38: cancelar fecha formulario.",
+  "versao": "2.39",
+  "notas": "v2.39: inventario estoque.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "2ad94d468fc67f73a1e14ce77d18b73d84ddc2265056aff9537ac18ca2ce62a2"
+      "sha256": "babb4e8c7d44addfb112c5f38c8fe92e5f0efdba289a1ffec3b3774fb8bba56d"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "460b464a2c6323957a2e06ad9fac4659d13ba782b97eff664b34ed2becbebb86"
+      "sha256": "4467272a7e4a06d1a0777a4d7f242d38fd3dc2be202b51b0cc9d75dfa3e27cca"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "558500b268aa122691571702ea1f9632d76deeacd3ee7c7a17197c73c5c4105b"
+      "sha256": "e376f20bfbb4eab120e7c1adbdbcb52fa894d612da96acb4238cac6d68b6f060"
     },
     {
       "nome": "iniciar-bar.bat",
