@@ -1,21 +1,21 @@
 {
-  "versao": "2.34",
-  "notas": "v2.34: cards estoque branco.",
+  "versao": "2.35",
+  "notas": "v2.35: fechamentos caixa relatorios.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "ce7057c0a7e49e1a8664c2948b3a294c41d5e146e2caae6753845e169c87fe40"
+      "sha256": "47cadff214ad5666c22de1a0f7d362babf63f4d7266495de8d9652347dd518c7"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "4e31ccfc4405755947dbb73e66b10d77e40b0f8a65955785deb9b22115e06450"
+      "sha256": "73d1f43c5942e48a86337208b408a9b2e801de58f2a44f669e8c788d385d3131"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "088e1449906a9c42f715ff96067af666cc4b4f6001896c9321ec096866876910"
+      "sha256": "260ea3ab485bf611ac012c1de080c530d67cbed0939d016c294c131c05ccece8"
     },
     {
       "nome": "iniciar-bar.bat",

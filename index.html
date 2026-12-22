@@ -2406,14 +2406,7 @@ async function telaCaixa() {
     <div class="card"><h2>Caixa fechado</h2><div class="form">
       <label>Fundo de troco (R$)</label>
       <input id="caixa-fundo" inputmode="decimal" placeholder="Ex.: 200">
-      <button class="btn verde" onclick="abrirCaixa()">Abrir caixa</button></div></div>`) + `
-    <div class="card"><h2>Fechamentos anteriores</h2>
-      ${d.historico.length ? d.historico.map(c => `<div class="linha">
-        <div class="nome">${c.abertura} → ${c.fechamento}
-        <div class="obs">vendas ${fmt(c.total_vendas)} · esperado ${fmt(c.esperado_dinheiro)}
-        ${c.contado !== null ? ` · contado ${fmt(c.contado)} · diferença ${fmt(c.diferenca)}` : ''}</div></div>
-        </div>`).join('') : '<p>Nenhum fechamento ainda.</p>'}
-    </div>`;
+      <button class="btn verde" onclick="abrirCaixa()">Abrir caixa</button></div></div>`);
 }
 async function abrirCaixa() {
   const d = await api('/api/caixa/abrir', { fundo: num($('caixa-fundo').value) });
@@ -2449,7 +2442,7 @@ const RELATORIOS = [
     ['populares', 'Itens populares'], ['pouca', 'Itens com pouca saída']]],
   ['ANÁLISES', [['pico', 'Horários de pico'], ['pico-cozinha', 'Horário de pico na cozinha']]],
   ['EQUIPE', [['funcionario', 'Vendas por funcionário']]],
-  ['FECHAMENTOS', [['diarios', 'Fechamentos diários']]],
+  ['FECHAMENTOS', [['diarios', 'Fechamentos diários'], ['caixa', 'Fechamentos de caixa']]],
   ['ESTOQUE', [['mov-estoque', 'Movimentações de estoque'], ['custo-estoque', 'Custo do estoque']]],
 ];
 function periodoRelatorio(preset) {
@@ -2471,6 +2464,7 @@ async function telaRelatorios() {
                             : periodoRelatorio(relPeriodo);
   const d = await api(`/api/relatorio?inicio=${ini}&fim=${fim}`);
   const bar = await api('/api/bar');
+  const caixaHist = relatorioAtual === 'caixa' ? ((await api('/api/caixa')).historico || []) : [];
   const fechamentos = (bar.historico || []).filter(f => {
     const dia = (f.abertura || f.fechamento || '').slice(0, 10);
     return dia >= ini && dia <= fim;
@@ -2501,7 +2495,13 @@ async function telaRelatorios() {
           <button class="btn pequeno sec" style="margin:0" onclick="exportarRelatorioCSV()">⬇️ Exportar para Excel (CSV)</button>
         </div>
         <div class="card" style="margin:0"><h2>${titulo}</h2>
-          <div id="relatorio-conteudo">${relatorioAtual === 'diarios'
+          <div id="relatorio-conteudo">${relatorioAtual === 'caixa'
+            ? (caixaHist.filter(c => (c.abertura || '').slice(0, 10) >= ini && (c.abertura || '').slice(0, 10) <= fim).length
+              ? caixaHist.filter(c => (c.abertura || '').slice(0, 10) >= ini && (c.abertura || '').slice(0, 10) <= fim).map(c => `<div class="linha">
+                  <div class="nome">${c.abertura} → ${c.fechamento}
+                  <div class="obs">vendas ${fmt(c.total_vendas)} · esperado ${fmt(c.esperado_dinheiro)}${c.contado !== null && c.contado !== undefined ? ` · contado ${fmt(c.contado)} · diferença ${fmt(c.diferenca)}` : ''}</div></div></div>`).join('')
+              : '<p>Nenhum fechamento de caixa neste período.</p>')
+            : relatorioAtual === 'diarios'
             ? `<div id="rel-fechamento-detalhe"></div>
                ${fechamentos.length ? fechamentos.map(f => `
                  <div class="linha"><div class="nome">${f.fechamento.slice(0, 10).split('-').reverse().join('/')}
