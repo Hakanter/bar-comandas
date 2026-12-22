@@ -1,21 +1,21 @@
 {
-  "versao": "2.44",
-  "notas": "v2.44: inventarios filtro/export + caixa colunas.",
+  "versao": "2.45",
+  "notas": "v2.45: cabecalho admin livre.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "e8b611f1054a303cbf4d363fa20f37e7486932af221fd3f60f259e35389a2aa8"
+      "sha256": "ced76180ce195dd6cfd390af2c508b97c224a8905dafd222ff3fd8ff31bfee9f"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "6bf8a12d1f49575eed61e35b6cd49934a2a3e07ec34cc347b92be529c9e40968"
+      "sha256": "b2439b107d72e14d1e9cdeff574763b319bfc26240e68c0adcb808c0bfa516a2"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "5cc48e9dcd690cb9a6e64fdcaaef40301dc96356d1867e21bb72b6015cedc19c"
+      "sha256": "012cb8e075f100aee187ecd107d035a5b6452055714d34f3b8669fa9381b5cd9"
     },
     {
       "nome": "iniciar-bar.bat",

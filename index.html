@@ -10,6 +10,7 @@
   html, body { touch-action: pan-x pan-y; }
   body { font-family: system-ui, -apple-system, sans-serif; background: #141414; color: #f2f2f2; }
   header { background: #1f1f1f; padding: 10px 14px; position: sticky; top: 34px; z-index: 10; }
+  header.admin-livre { position: static; }
   header .topo { display: flex; align-items: center; gap: 10px; }
   header h1 { font-size: 17px; flex: 1; }
   header .quem { color: #aaa; font-size: 13px; }
@@ -717,6 +718,8 @@ function montarMenu() {
   // Mesas em destaque (sem "Novo pedido" duplicado)
   const nav = $('menu-topo');
   if (!nav || !eu) return;
+  // admin: cabecalho nao fica congelado (muitas opcoes atrapalham)
+  $('cabecalho').classList.toggle('admin-livre', eu.perfil === 'admin');
   nav.innerHTML = TELAS.filter(t => !t[3] || eu.perfil === 'admin').map(t =>
     `<button class="${t[0] === 'mesas' ? 'destaque' : ''}${tela === t[0] || (tela === 'comanda' && t[0] === 'mesas') ? ' ativo' : ''}"
       onclick="mostrar('${t[0]}')">${t[2]} ${t[1]}${t[0] === 'estoque' && alertasEstoque ? `<span class="badge">${alertasEstoque}</span>` : ''}</button>`).join('');

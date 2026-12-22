@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.44
+# Sistema de Gestão do Bar — v2.45
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.44) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.45) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v2.45** — no perfil admin o cabeçalho não fica mais congelado ao rolar (garçom continua com cabeçalho fixo).
 
 - **v2.44** — Inventários filtrados pelo período e exportáveis para Excel; Fechamentos de caixa em colunas: entradas (vendas + suprimentos), saídas (sangrias), esperado, fechamento (contado) e diferença.
 
