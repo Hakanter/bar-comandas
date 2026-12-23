@@ -48,7 +48,8 @@
   .painel-linha { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #2c2c2c; }
   .cardapio-grade { display: grid; grid-template-columns: 230px 1fr; gap: 12px; align-items: start; }
   @media (max-width: 760px) { .cardapio-grade { grid-template-columns: 1fr; }
-    .cardapio-tabela .col-cat, .cardapio-tabela .col-est { display: none; }
+    .cardapio-tabela .col-cat { display: none; }
+    .cardapio-tabela select.estacao-sel { max-width: 104px; font-size: 12px; }
     /* v2.26 auditoria: acoes da tabela do Cardapio nao estouram o celular */
     .cardapio-tabela td { padding: 9px 4px; }
     .cardapio-tabela .acoes-item-tabela { white-space: normal !important; }
@@ -1127,18 +1128,6 @@ function formatarDuracao(min) {
   if (h < 24) return resto ? h + 'h' + String(resto).padStart(2, '0') : h + 'h';
   const d = Math.floor(h / 24);
   return d + 'd' + (h % 24 ? ' ' + (h % 24) + 'h' : '');
-}
-function htmlTempoMesa(c) {
-  if (!c) return '';
-  const aberta = minutosDesde(c.abertura);
-  if (aberta === null) return '';
-  let html = `<small class="tempo">🕐 aberta há ${formatarDuracao(aberta)}</small>`;
-  const semPedido = c.ultimo_item_em ? minutosDesde(c.ultimo_item_em) : null;
-  if (semPedido !== null)
-    html += semPedido >= 30
-      ? `<small><span class="tempo-alerta">⏰ sem pedido há ${formatarDuracao(semPedido)}</span></small>`
-      : `<small class="tempo">sem pedido há ${formatarDuracao(semPedido)}</small>`;
-  return html;
 }
 function botaoMesa(m) {
   const semLancamento = m.ocupada && m.comanda.ultimo_item_em

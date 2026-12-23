@@ -1,21 +1,21 @@
 {
-  "versao": "2.53",
-  "notas": "v2.53: rosa conta, vermelho escuro juntas.",
+  "versao": "2.54",
+  "notas": "v2.54: auditoria completa.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "f9a8ead024e5b33142abb5d0c7b1f785bd70775729d7a7d1b962ceb59b863bf7"
+      "sha256": "c38bd0cb62a4163f4d38a95cd4b504c6457c6be6b90488b157f66f61190f334a"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "cf9c9eacb27efdba21a2d06a61b0432f0f26e1bfbf7885249b3d6e6e94e9b241"
+      "sha256": "79450669558e335ecae1caaea5317832f754d901d64bcf102a4f3d5ef25ec22a"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "69c7b9a4c584aeb6516268900deee822c790e0f625ce0c20f581e0c212f98e99"
+      "sha256": "27d7ebd30eae98579641fc2b15228422d67e51f756ddcc66c12d4a29d59fb71b"
     },
     {
       "nome": "iniciar-bar.bat",

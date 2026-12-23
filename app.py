@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.53"
+VERSAO = "2.54"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -3066,7 +3066,7 @@ class Handler(BaseHTTPRequestHandler):
                 historico = []
                 for r in conn.execute(
                         "SELECT * FROM bar_sessoes WHERE status='fechado'"
-                        " ORDER BY id DESC LIMIT 30"):
+                        " ORDER BY id DESC LIMIT 1000"):
                     d = dict(r)
                     try:
                         d["relatorio"] = json.loads(d.pop("relatorio_json") or "{}")
@@ -3174,7 +3174,9 @@ class Handler(BaseHTTPRequestHandler):
                      " FROM inventario_itens WHERE inventario_id=?"
                      " ORDER BY categoria, nome", (inv["id"],))]}
                 for inv in conn.execute(
-                    "SELECT * FROM inventarios WHERE substr(criado_em,1,10)"
+                    "SELECT * FROM inventarios WHERE EXISTS (SELECT 1 FROM"
+                    " inventario_itens WHERE inventario_id=inventarios.id)"
+                    " AND substr(criado_em,1,10)"
                     " BETWEEN ? AND ? ORDER BY id DESC LIMIT 60",
                     (inicio, fim))],
             "custo_estoque": [
@@ -3202,7 +3204,7 @@ class Handler(BaseHTTPRequestHandler):
             "SELECT * FROM caixa WHERE status='aberto' ORDER BY id DESC").fetchone()
         historico = []
         for r in conn.execute(
-                "SELECT * FROM caixa WHERE status='fechado' ORDER BY id DESC LIMIT 60"):
+                "SELECT * FROM caixa WHERE status='fechado' ORDER BY id DESC LIMIT 1000"):
             d = dict(r)
             movs_h = conn.execute(
                 "SELECT tipo, COALESCE(SUM(valor),0) s FROM caixa_mov"
@@ -3462,6 +3464,9 @@ class Handler(BaseHTTPRequestHandler):
                 conn.execute(
                     "UPDATE categorias SET impressora_id=NULL, enviar_cozinha=0"
                     " WHERE impressora_id=?", (imp["id"],))
+                conn.execute(
+                    "UPDATE produtos SET impressora_id=NULL WHERE impressora_id=?",
+                    (imp["id"],))
                 conn.execute("DELETE FROM impressoras WHERE id=?", (imp["id"],))
                 if (config(conn).get("conferencia_impressora_id") or "") == str(imp["id"]):
                     _set_config(conn, "conferencia_impressora_id", "")
@@ -3647,14 +3652,19 @@ class Handler(BaseHTTPRequestHandler):
                     "SELECT COALESCE(MAX(ordem),0)+1 n FROM produtos"
                     " WHERE categoria=? COLLATE NOCASE", (categoria,)
                 ).fetchone()["n"]
+                cat_row = conn.execute(
+                    "SELECT impressora_id FROM categorias WHERE nome=? COLLATE NOCASE",
+                    (categoria,)).fetchone()
                 cur = conn.execute(
                     "INSERT INTO produtos(nome,preco,categoria,custo,estoque_minimo,"
-                    "controla_estoque,permite_meia,ordem) VALUES(?,?,?,?,?,?,?,?)",
+                    "controla_estoque,permite_meia,ordem,impressora_id)"
+                    " VALUES(?,?,?,?,?,?,?,?,?)",
                     (nome, _num(dados.get("preco") or 0, 0, 1000000, "preco"), categoria,
                      _num(dados.get("custo") or 0, 0, 1000000, "custo"),
                      _num(dados.get("estoque_minimo") or 0, 0, 1000000, "estoque minimo"),
                      1 if dados.get("controla_estoque", True) else 0,
-                     1 if dados.get("permite_meia") else 0, proxima))
+                     1 if dados.get("permite_meia") else 0, proxima,
+                     cat_row["impressora_id"] if cat_row else None))
                 if estoque_ini:
                     prod = conn.execute("SELECT * FROM produtos WHERE id=?",
                                         (cur.lastrowid,)).fetchone()
