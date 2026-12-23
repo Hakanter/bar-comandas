@@ -1158,7 +1158,7 @@ function botaoMesa(m) {
   if (!m.ocupada) return `<button class="${classe}" ${clique}>${nome}<small>livre</small></button>`;
   if (m.juntada_com) return `<button class="${classe}" ${clique}>${nome}` +
     `<small><span class="grupo">🔗 juntada com ${m.juntada_com}</span></small>` +
-    `<small>conta única em ${m.juntada_com}</small></button>';
+    `<small>conta única em ${m.juntada_com}</small></button>`;
   const grupo = (m.comanda.grupo_rotulos || [m.rotulo]);
   return `<button class="${classe}" ${clique}>${nome}` +
     (grupo.length > 1 ? `<small><span class="grupo">🔗 ${grupo.join(' + ')}</span></small>` : '') +

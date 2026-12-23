@@ -1,21 +1,21 @@
 {
-  "versao": "2.50",
-  "notas": "v2.50: cores mesas + legenda.",
+  "versao": "2.51",
+  "notas": "v2.51: corrige sintaxe.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "bf02769bcf309c35f9f99325504b1e2e21feb8bc2625e0253853e37d967d690a"
+      "sha256": "0a2d5d6be40ab397fec1c72fb055be7de4451abebedaf9a380ce9039351a2eb2"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "af48de75992888f5cc0542ce9356d8f0df432b30910c8e31498a7d557985e35b"
+      "sha256": "a0a61e0d08603505272fb294ae3dfdfcf70998e5e3a0bd2485e867217c7a37df"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "5ed4c4cef94ce868620d636e5fab75898004895381cde9d91666d9ae8c66468c"
+      "sha256": "ec971ede97909af055e95de048c76531eeeb39ec4bca9d18ec5e730e70418b38"
     },
     {
       "nome": "iniciar-bar.bat",
