@@ -1,21 +1,21 @@
 {
-  "versao": "2.49",
-  "notas": "v2.49: somatorio producao + fundo caixa.",
+  "versao": "2.50",
+  "notas": "v2.50: cores mesas + legenda.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "2ee0bc0c460ac38b2548211f81a71071c672d683520dca678d666ba66fe9946f"
+      "sha256": "bf02769bcf309c35f9f99325504b1e2e21feb8bc2625e0253853e37d967d690a"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "34ec0781c86f8571dece832866d1e1d7926490a8c9a4c3d8e4f03ca196fe7ad7"
+      "sha256": "af48de75992888f5cc0542ce9356d8f0df432b30910c8e31498a7d557985e35b"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "9e728cb60562a9243e66c790623ff17444b8b7b5669071906e3fbf118fb6d142"
+      "sha256": "5ed4c4cef94ce868620d636e5fab75898004895381cde9d91666d9ae8c66468c"
     },
     {
       "nome": "iniciar-bar.bat",

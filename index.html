@@ -106,7 +106,12 @@
   .mesa.conta-pedida { background: #e8a020; color: #141414; }
   .mesa .conta-pedida-selo { background: #141414; color: #e8a020;
     border-radius: 99px; padding: 1px 8px; }
-  .mesa.juntada { background: #7d3c98; outline: 3px dashed #d2b4de; outline-offset: -6px; }
+  .mesa.juntada { background: #d63384; outline: 3px dashed #f8bbd0; outline-offset: -6px; }
+  .mesa.sem-pedido { background: #f1c40f; color: #141414; }
+  .mesa.parada { background: #7d3c98; }
+  .legenda-mesas { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 4px 0 12px; font-size: 13px; }
+  .legenda-mesas span { display: inline-flex; align-items: center; gap: 6px; }
+  .legenda-mesas i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
   .mesa .grupo { background: #fff; color: #7d3c98; border-radius: 99px; padding: 1px 8px; }
   .mesa .pendente { background: #fff; color: #c0392b; border-radius: 99px; padding: 1px 8px; }
   /* v23: tempo de mesa na grade; sem pedido ha 30+ min ganha destaque */
@@ -1136,9 +1141,14 @@ function htmlTempoMesa(c) {
   return html;
 }
 function botaoMesa(m) {
-  let classe = 'mesa' + (m.tipo === 'delivery' ? ' delivery' : '') +
-    (m.ocupada ? (m.juntada_com ? ' juntada' : ' ocupada') : '') +
-    (m.ocupada && m.comanda.conta_pedida_em ? ' conta-pedida' : '');
+  const semLancamento = m.ocupada && m.comanda.ultimo_item_em
+    ? minutosDesde(m.comanda.ultimo_item_em) : null;
+  const estado = !m.ocupada ? ''
+    : m.comanda.conta_pedida_em ? ' conta-pedida'
+    : (m.juntada_com || (m.comanda.grupo_rotulos || []).length > 1) ? ' juntada'
+    : !m.comanda.ultimo_item_em ? ' sem-pedido'
+    : semLancamento >= 15 ? ' parada' : ' ocupada';
+  let classe = 'mesa' + (m.tipo === 'delivery' && !m.ocupada ? ' delivery' : '') + estado;
   if (modoMesas && modoMesas.origem && m.ocupada && m.principal &&
       m.comanda.id === modoMesas.origem.comanda_id) classe += ' selecionada';
   else if (modoMesas && modoMesas.origem)
@@ -1148,15 +1158,14 @@ function botaoMesa(m) {
   if (!m.ocupada) return `<button class="${classe}" ${clique}>${nome}<small>livre</small></button>`;
   if (m.juntada_com) return `<button class="${classe}" ${clique}>${nome}` +
     `<small><span class="grupo">🔗 juntada com ${m.juntada_com}</span></small>` +
-    `<small>conta única em ${m.juntada_com}</small>` + htmlTempoMesa(m.comanda) + '</button>';
+    `<small>conta única em ${m.juntada_com}</small></button>';
   const grupo = (m.comanda.grupo_rotulos || [m.rotulo]);
   return `<button class="${classe}" ${clique}>${nome}` +
     (grupo.length > 1 ? `<small><span class="grupo">🔗 ${grupo.join(' + ')}</span></small>` : '') +
     (m.tipo === 'delivery' && m.comanda.cliente_nome ? `<small>${esc(m.comanda.cliente_nome)}</small>` : '') +
     `<small>${m.comanda.total_pago ? 'saldo ' + fmt(m.comanda.saldo) : fmt(m.comanda.total_calculado)}</small><small>${esc(m.comanda.garcom)}</small>` +
-    (m.comanda.conta_pedida_em ? `<small><span class="conta-pedida-selo">🧾 conta pedida há ${minutosDesde(m.comanda.conta_pedida_em)} min</span></small>` : '') +
     (m.comanda.pendentes_cozinha ? `<small><span class="pendente">${m.comanda.pendentes_cozinha} p/ imprimir</span></small>` : '') +
-    htmlTempoMesa(m.comanda) + '</button>';
+    '</button>';
 }
 function renderMesas() {
   // v23: relogio da grade — redesenha a cada 30s so os tempos
@@ -1177,6 +1186,14 @@ function renderMesas() {
   const delivery = mesasEstado.filter(m => m.tipo === 'delivery');
   $('conteudo').innerHTML = barraBar() + barra +
     '<h2 class="titulo-secao">🍽️ Mesas do salão</h2>' +
+    `<div class="legenda-mesas">
+      <span><i style="background:#2a7d3b"></i>Livre</span>
+      <span><i style="background:#c0392b"></i>Ocupada</span>
+      <span><i style="background:#e8a020"></i>Conta solicitada</span>
+      <span><i style="background:#d63384"></i>Mesas juntas</span>
+      <span><i style="background:#f1c40f"></i>Aberta sem pedido</span>
+      <span><i style="background:#7d3c98"></i>Sem lançamento há 15+ min</span>
+    </div>` +
     '<div class="grade">' + salao.map(botaoMesa).join('') + '</div>' +
     (delivery.length
       ? '<h2 class="titulo-secao">🛵 Delivery — pedidos para entrega</h2>' +
