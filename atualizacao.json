@@ -1,21 +1,21 @@
 {
-  "versao": "2.51",
-  "notas": "v2.51: corrige sintaxe.",
+  "versao": "2.52",
+  "notas": "v2.52: laranja clarinho conta.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "0a2d5d6be40ab397fec1c72fb055be7de4451abebedaf9a380ce9039351a2eb2"
+      "sha256": "053601b19ddc6469073227ab70fecf26208604a82164fffee0e73f15b5484322"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "a0a61e0d08603505272fb294ae3dfdfcf70998e5e3a0bd2485e867217c7a37df"
+      "sha256": "55ba730076348bb6f6cac8b07d89e704e4d0d2df25c0da2ac24c8a4037954027"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "ec971ede97909af055e95de048c76531eeeb39ec4bca9d18ec5e730e70418b38"
+      "sha256": "ea9101f2a7f41dd66bbd3e2acbeb245a98a95c9b8fc6a14eecda4696a99807d5"
     },
     {
       "nome": "iniciar-bar.bat",
