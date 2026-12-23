@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.52
+# Sistema de Gestão do Bar — v2.53
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,17 +7,19 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.52) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.53) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
 
-- **v2.52** — conta solicitada em laranja bem clarinho, destacando do amarelo.
+- **v2.53** — rosa para conta pedida, vermelho escuro para mesas juntas.
 
-- **v2.52** — correção urgente de sintaxe da v2.50.
+- **v2.53** — conta solicitada em laranja bem clarinho, destacando do amarelo.
 
-- **v2.52** — mesas por cor com legenda: verde livre, vermelha ocupada, laranja conta solicitada, rosa juntas, amarela aberta sem pedido, roxa sem lançamento há 15+ min; cards enxutos (número, valor, garçom).
+- **v2.53** — correção urgente de sintaxe da v2.50.
+
+- **v2.53** — mesas por cor com legenda: verde livre, vermelha ocupada, laranja conta solicitada, rosa juntas, amarela aberta sem pedido, roxa sem lançamento há 15+ min; cards enxutos (número, valor, garçom).
 
 - **v2.49** — lateral na Produção com o somatório dos itens pedidos; coluna Fundo de troco no fechamento de caixa.
 
