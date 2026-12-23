@@ -1,11 +1,11 @@
 {
-  "versao": "2.59",
-  "notas": "v2.59: data fechamento dia abertura.",
+  "versao": "2.60",
+  "notas": "v2.60: data impressa abertura.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "e04e08d263c60f35dd036ca1298b9e179377907a6cc2b0658b7901fa1e02a0fe"
+      "sha256": "895af00be083bd90f3e8e272f9fd336c159463a86601ebcc2ec2ecab588bc275"
     },
     {
       "nome": "index.html",
@@ -15,7 +15,7 @@
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "2a981d3221876738ed38540e885d3fc5e9f92aadb492b9846a9c4c1f7a853166"
+      "sha256": "a347effaa5cf849d9f2791f29cef539ace68e665c272e3011dc7f6eefb7bd16f"
     },
     {
       "nome": "iniciar-bar.bat",

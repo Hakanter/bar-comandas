@@ -1,4 +1,4 @@
-# Sistema de Gestão do Bar — v2.59
+# Sistema de Gestão do Bar — v2.60
 
 Sistema local completo para o bar: mesas e comandas pelo celular dos
 garçons, estoque com baixa automática, caixa, relatórios, fornecedores e
@@ -7,11 +7,13 @@ só o Python 3 (python.org para Windows; marque "Add python.exe to PATH"
 ao instalar). A operação do dia a dia não precisa de internet; a
 internet só é usada, se houver, para a **atualização automática** (v19).
 
-**Esta é a versão atual (v2.59) e substitui todas as anteriores.**
+**Esta é a versão atual (v2.60) e substitui todas as anteriores.**
 A versão aparece no topo do sistema (ao lado do nome do bar), na tela de
 login e em Configurações.
 
 ## Histórico de versões
+
+- **v2.60** — data impressa do fechamento = dia da abertura; painel Salão/Delivery e prontos pelo dia de faturamento.
 
 - **v2.59** — data do fechamento = dia da abertura (fechar após meia-noite conta no dia anterior).
 

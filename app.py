@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.59"
+VERSAO = "2.60"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -1977,7 +1977,7 @@ def texto_relatorio_estoque(cfg, rel):
     linhas.append("RELATORIO DE ESTOQUE".center(L))
     linhas.append("Fechamento do bar".center(L))
     linhas.append("=" * L)
-    linhas.append(_linha_valor("Data", _fmt_data_hora(rel["fechamento"])[:10], L))
+    linhas.append(_linha_valor("Data", _fmt_data_hora(rel["abertura"])[:10], L))
     if rel["referencia_tipo"] == "abertura":
         linhas.append(_linha_valor("Saldo inicial em",
                                    _fmt_data_hora(rel["referencia"])[11:], L))
@@ -2561,7 +2561,7 @@ def texto_relatorio_dia(cfg, rel):
     linhas.append("RELATORIO DO DIA".center(L))
     linhas.append("Fechamento do bar".center(L))
     linhas.append("=" * L)
-    linhas.append(_linha_valor("Data", _fmt_data_hora(rel["fechamento"])[:10], L))
+    linhas.append(_linha_valor("Data", _fmt_data_hora(rel["abertura"])[:10], L))
     linhas.append(_linha_valor("Abertura", _fmt_data_hora(rel["abertura"])[11:], L))
     linhas.append(_linha_valor("Fechamento", _fmt_data_hora(rel["fechamento"])[11:], L))
     if rel.get("usuario_abertura"):
@@ -2861,9 +2861,11 @@ class Handler(BaseHTTPRequestHandler):
                         " ON c.id=i.comanda_id WHERE c.status='aberta'"
                         " AND i.pronto_em IS NULL"
                         " AND COALESCE(i.impressora_nome,'')<>''").fetchone()["c"],
-                    "prontos_hoje": conn.execute(
-                        "SELECT COUNT(*) c FROM itens WHERE date(pronto_em)=?",
-                        (hoje,)).fetchone()["c"]}
+                    "prontos_hoje": sum(
+                        1 for x in conn.execute(
+                            "SELECT pronto_em FROM itens"
+                            " WHERE pronto_em IS NOT NULL")
+                        if dia_negocio(_sessoes, x["pronto_em"]) == hoje)}
                 pedidos = []
                 for c in [x for x in conn.execute(
                         "SELECT * FROM comandas ORDER BY id DESC")
@@ -2894,9 +2896,11 @@ class Handler(BaseHTTPRequestHandler):
                     t["itens"].append(f'{i["qtd"]}x {i["nome"]}'
                                       + ((" + " + i["nome2"]) if i["nome2"] else ""))
                 producao_pendentes = list(_tickets.values())
-                canais = {t: conn.execute(
-                    "SELECT COUNT(*) c FROM comandas WHERE date(abertura)=?"
-                    " AND COALESCE(tipo,'salao')=?", (hoje, t)).fetchone()["c"]
+                canais = {t: sum(
+                    1 for x in conn.execute(
+                        "SELECT abertura, tipo FROM comandas")
+                    if dia_negocio(_sessoes, x["abertura"]) == hoje
+                    and (x["tipo"] or "salao") == t)
                     for t in ("salao", "delivery")}
                 return self.send_json({
                     "serie_14d": serie, "fila_estados": fila_estados,
