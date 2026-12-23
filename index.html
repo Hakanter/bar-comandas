@@ -442,7 +442,6 @@ function imprimirNoNavegador(texto) {
   // area oculta na tela; so aparece na pagina de impressao
   $('impressao').textContent = texto;
   window.print();
-  setTimeout(() => { $('impressao').textContent = ''; }, 1000);
 }
 function nomeItem(i) {
   if (i.nome2) return 'Meia ' + i.nome + ' + Meia ' + i.nome2;
@@ -715,7 +714,6 @@ function imprimirPedidosNoNavegador(d) {
     `<div class="imp-rodape">${esc(g.data_hora || '')}</div>` +
     '</div>').join('<div style="page-break-after:always"></div>');
   window.print();
-  setTimeout(() => { $('impressao').innerHTML = ''; }, 1000);
 }
 const TELAS = [
   ['inicio', 'Início', '🏠', true], ['mesas', 'Mesas', '🪑', false],
