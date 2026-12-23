@@ -1,21 +1,21 @@
 {
-  "versao": "2.55",
-  "notas": "v2.55: impressao sem pagina branca.",
+  "versao": "2.56",
+  "notas": "v2.56: fundo branco impressao.",
   "arquivos": [
     {
       "nome": "app.py",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/app.py",
-      "sha256": "56cd41ed74d43783441e63a41a293a9fc926d247ced641823c821558ab812a0e"
+      "sha256": "533407128305d6350ac7138349e6fa7745ecf22385296de1790cabe1f7d91e86"
     },
     {
       "nome": "index.html",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/index.html",
-      "sha256": "daa6a2a042063bf9607fe1e738da514bf34c05768ab7f867125ed3dbe53da74d"
+      "sha256": "c80c50eac21e92039471f2100ab6a26ffd3f6a95f3bb600a0bc1bab73a570de0"
     },
     {
       "nome": "README.md",
       "url": "https://raw.githubusercontent.com/Hakanter/bar-comandas/main/README.md",
-      "sha256": "a846b23956e9b51f6756a77c3ab555793a5a84517d592b519d5e209e1e18c8ea"
+      "sha256": "c7ac1b6c27d1159a2d44a7e8b6361816b3b45677275cf03d7b9040455eae39d1"
     },
     {
       "nome": "iniciar-bar.bat",

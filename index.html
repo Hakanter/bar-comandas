@@ -324,7 +324,7 @@
     color: #fff; text-align: center; font-weight: 900; letter-spacing: 2px;
     text-transform: uppercase; padding: 8px 10px; font-size: 15px;
     height: 34px; box-sizing: border-box; line-height: 18px; }
-  @media print { body > *:not(#impressao) { display: none !important; }
+  @media print { html, body { background: #fff !important; } body > *:not(#impressao) { display: none !important; }
     #impressao { display: block; color: #000; font-family: monospace; white-space: pre-wrap; }
     /* pedido da cozinha no fallback: mesmo visual da bobina */
     #impressao .imp-cozinha { font-family: Arial, Helvetica, sans-serif; white-space: normal;
