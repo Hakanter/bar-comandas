@@ -44,7 +44,7 @@ from urllib.parse import urlparse, parse_qs
 # (o atualizador antigo comparava 1.27 < 26.0 e nao aplicava
 # sozinho; Felipe topou instalar o .zip pelo "Forcar mesmo assim").
 # Da 1.27 em diante a atualizacao automatica funciona normalmente.
-VERSAO = "2.58"
+VERSAO = "2.59"
 # Forma de pagamento nao e perguntada (controle pela maquininha); pagamentos
 # novos sao gravados sem forma e agrupados neste rotulo nos relatorios/caixa.
 ROTULO_RECEBIDO = "Recebido (maquininha/outros)"
@@ -1947,7 +1947,7 @@ def gerar_relatorio_estoque(conn, sessao, fechamento, usuario_fechamento):
                               i["nome"].lower()))
     resumo = resumo_estoque(produtos)
     return {
-        "data": fechamento[:10],
+        "data": abertura[:10],
         "abertura": abertura, "fechamento": fechamento,
         "referencia": referencia, "referencia_tipo": referencia_tipo,
         "usuario_fechamento": usuario_fechamento,
@@ -2529,7 +2529,7 @@ def gerar_relatorio_dia(conn, cfg, sessao, fechamento, usuario_fechamento):
             "contado": contado, "diferenca": diferenca,
         }
     rel = {
-        "data": fechamento[:10],
+        "data": abertura[:10],
         "abertura": abertura, "fechamento": fechamento,
         "usuario_abertura": sessao["usuario_abertura"],
         "usuario_fechamento": usuario_fechamento,
